@@ -1,0 +1,98 @@
+name: Keirin data validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "main.py"
+      - "requirements.txt"
+      - ".github/workflows/validate.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "main.py"
+      - "requirements.txt"
+      - ".github/workflows/validate.yml"
+  workflow_dispatch:
+    inputs:
+      run_collection:
+        description: "Run live Keirin data collection (uses the external site)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keirin-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Python syntax and dependency validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Compile Python sources
+        run: python -m compileall -q main.py
+
+      - name: Verify runtime dependencies
+        run: |
+          python - <<'PY'
+          import requests
+          import bs4
+          print("requests:", requests.__version__)
+          print("beautifulsoup4:", bs4.__version__)
+          print("Dependency smoke test: OK")
+          PY
+
+  live-collection:
+    name: Optional live collection
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_collection == true }}
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run collector
+        env:
+          TZ: Asia/Tokyo
+        run: python main.py
+
+      - name: Upload collection artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: keirin-collection-${{ github.run_number }}
+          if-no-files-found: warn
+          path: |
+            response.html
+            race_urls.csv
+            collection_errors.csv
+            detail_raw/
