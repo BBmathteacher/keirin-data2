@@ -1,0 +1,39 @@
+name: ANALYTICS v1.0 Research Release Validation
+
+on:
+  push:
+    branches:
+      - release/scoring-v1.0-research
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run full test suite
+        run: python -m unittest discover -s . -p 'test_*.py' -v
+      - name: Verify release guardrails
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = json.loads(Path("model_rules.json").read_text(encoding="utf-8"))
+          assert p.get("provisional") is True
+          assert all(
+              model.get("rules", {}).get("aggregation", {}).get("allow_final", False) is False
+              for model in p.get("models", {}).values()
+              if "rules" in model
+          )
+          print("Research-only release guardrails verified.")
+          PY
