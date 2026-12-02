@@ -35,3 +35,4 @@ jobs:
             response.html
             race_urls.csv
             collection_errors.csv
+            detail_raw/
