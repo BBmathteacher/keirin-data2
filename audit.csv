@@ -1,4 +1,4 @@
-race_id,riders,challenge,line_rows,rate_checked,rate_mismatch,rate_unavailable,flags
+﻿race_id,riders,challenge,line_rows,rate_checked,rate_mismatch,rate_unavailable,flags
 2820261201020001,7,False,7,21,0,0,competition_unverified;snapshot_unverified
 2820261201020002,7,False,7,21,0,0,competition_unverified;snapshot_unverified
 2820261201020003,7,True,7,21,0,0,competition_unverified;snapshot_unverified
