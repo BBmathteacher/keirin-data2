@@ -1,0 +1,91 @@
+[
+  {
+    "model": "challenge_escape",
+    "nominal_cap": null,
+    "unresolved": [
+      "PDF discrepancies",
+      "final race points",
+      "bank list",
+      "maximum"
+    ],
+    "status": "research_only"
+  },
+  {
+    "model": "a_escape",
+    "nominal_cap": 110,
+    "unresolved": [
+      "partial lead points",
+      "partner points",
+      "line points",
+      "race points",
+      "strong opponent definition",
+      "bank points and lists"
+    ],
+    "status": "research_only"
+  },
+  {
+    "model": "a_makuri",
+    "nominal_cap": 110,
+    "unresolved": [
+      "partial lead points",
+      "partner points",
+      "line points",
+      "race points",
+      "strong opponent definition",
+      "bank points and lists"
+    ],
+    "status": "research_only"
+  },
+  {
+    "model": "a_sashi",
+    "nominal_cap": 110,
+    "unresolved": [
+      "partial lead points",
+      "partner points",
+      "line points",
+      "race points",
+      "strong opponent definition",
+      "bank points and lists"
+    ],
+    "status": "research_only"
+  },
+  {
+    "model": "s_escape",
+    "nominal_cap": 110,
+    "unresolved": [
+      "partial lead points",
+      "partner points",
+      "line points",
+      "race points",
+      "strong opponent definition",
+      "bank points and lists"
+    ],
+    "status": "research_only"
+  },
+  {
+    "model": "s_makuri",
+    "nominal_cap": 110,
+    "unresolved": [
+      "partial lead points",
+      "partner points",
+      "line points",
+      "race points",
+      "strong opponent definition",
+      "bank points and lists"
+    ],
+    "status": "research_only"
+  },
+  {
+    "model": "s_sashi",
+    "nominal_cap": 110,
+    "unresolved": [
+      "partial lead points",
+      "partner points",
+      "line points",
+      "race points",
+      "strong opponent definition",
+      "bank points and lists"
+    ],
+    "status": "research_only"
+  }
+]
