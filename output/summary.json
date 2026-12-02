@@ -1,0 +1,18 @@
+{
+  "version": "0.91",
+  "races": 70,
+  "riders": 485,
+  "groups": {
+    "out_of_scope": 69,
+    "challenge": 167,
+    "a_class": 153,
+    "s_class": 96
+  },
+  "statuses": {
+    "out_of_scope": 69,
+    "descriptive_only": 416
+  },
+  "line_missing": 21,
+  "snapshot_unverified": 70,
+  "rate_mismatch": 0
+}
