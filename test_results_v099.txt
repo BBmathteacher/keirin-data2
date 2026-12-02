@@ -15,7 +15,7 @@ ERROR: test_missing (test_analytics_readback_v099.Tests.test_missing)
 Traceback (most recent call last):
   File "/mnt/data/scoring_v099/test_analytics_readback_v099.py", line 35, in test_missing
     with self.assertRaises(FileNotFoundError): read_document("missing",firestore_client=Fake(None))
-                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+                                               ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/mnt/data/scoring_v099/scripts/verify_analytics.py", line 33, in read_document
     return validate_document(snap.to_dict(),run_id)
   File "/mnt/data/scoring_v099/scripts/verify_analytics.py", line 6, in validate_document
