@@ -1,4 +1,4 @@
-race_id,car,grade,status,meeting_status,source_status,total,missing,escape_share,makuri_share,sashi_share,mark_share
+﻿race_id,car,grade,status,meeting_status,source_status,total,missing,escape_share,makuri_share,sashi_share,mark_share
 3620261201020006,1,S2,descriptive_only,unverified,unverified_snapshot,4,,0.0,0.0,0.25,0.75
 3620261201020006,2,S2,descriptive_only,unverified,unverified_snapshot,7,,0.7142857142857143,0.14285714285714285,0.14285714285714285,0.0
 3620261201020006,3,S2,descriptive_only,unverified,unverified_snapshot,12,,0.25,0.5833333333333334,0.16666666666666666,0.0
