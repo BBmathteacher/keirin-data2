@@ -6,7 +6,7 @@ import re
 
 BASE = "https://keirin.kdreams.jp"
 
-print("=== Ver.0.3 ===")
+print("=== Ver.0.4 ===")
 
 # 開催一覧取得
 response = requests.get(
@@ -42,53 +42,44 @@ for url, text in cards.items():
 
 print("Total cards:", len(cards))
 
-# 熊本出走表の取得テスト
-test_url = next(
-    (url for url in cards if "/kumamoto/" in url),
-    None
-)
 
-if not test_url:
-    test_url = next(iter(cards), None)
+import csv
+import time
+from datetime import datetime, timezone
 
-if not test_url:
-    raise RuntimeError("No race cards found")
-
-r = requests.get(test_url, timeout=30)
-r.raise_for_status()
-
-race = BeautifulSoup(r.content, "html.parser")
-
-print("\n=== RACE CARD TEST ===")
-print("URL:", test_url)
-print("HTTP status:", r.status_code)
-print("HTML bytes:", len(r.content))
-
-print("\n=== RACE LINKS ===")
-
-seen = set()
-
-for a in race.find_all("a", href=True):
-    url = urljoin(r.url, a["href"])
-    parsed = urlparse(url)
-
-    if parsed.hostname != "keirin.kdreams.jp":
-        continue
-
-    if "/racedetail/" in parsed.path:
-        clean_url = BASE + parsed.path
-
-        if clean_url not in seen:
-            seen.add(clean_url)
-            print(a.get_text(" ", strip=True), "|", clean_url)
-
-print("\n=== TABLES ===")
-
-for i, table in enumerate(race.find_all("table")):
-    print("TABLE", i + 1)
-    print(table.get_text(" ", strip=True)[:3000])
-
-print("\n=== PAGE TEXT ===")
-print(race.get_text("\n", strip=True)[:15000])
-
-print("\n=== FINISHED ===")
+rows = {}
+errors = []
+for card_url in sorted(cards):
+    try:
+        time.sleep(1)
+        r = requests.get(card_url, timeout=30)
+        r.raise_for_status()
+        page = BeautifulSoup(r.content, "html.parser")
+        found = set()
+        for a in page.find_all("a", href=True):
+            p = urlparse(urljoin(r.url, a["href"]))
+            if p.hostname != "keirin.kdreams.jp":
+                continue
+            m = re.search(r"/racedetail/(\d+)/", p.path)
+            if not m:
+                continue
+            url = BASE + p.path[:m.end()]
+            found.add(url)
+            rows[url] = {"race_url": url, "race_id": m.group(1), "card_url": card_url,
+                         "collected_at": datetime.now(timezone.utc).isoformat()}
+        print(card_url, "race links:", len(found))
+        if not found:
+            errors.append({"card_url": card_url, "error": "No race detail links"})
+    except requests.RequestException as e:
+        errors.append({"card_url": card_url, "error": str(e)})
+for filename, fields, records in [
+    ("race_urls.csv", ["race_url","race_id","card_url","collected_at"], rows.values()),
+    ("collection_errors.csv", ["card_url","error"], errors)
+]:
+    with open(filename, "w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(records)
+print("Unique race URLs:", len(rows), "Errors:", len(errors))
+if not cards or not rows or errors:
+    raise RuntimeError("Incomplete discovery; inspect collection_errors.csv")
