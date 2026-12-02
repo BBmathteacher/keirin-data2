@@ -1,0 +1,4 @@
+Ver.1.0.0-research local validation
+Command: python -m unittest discover -s . -p 'test_*.py' -v
+Result: 134 tests passed
+Scope: local unit tests only; no live Firebase or frontend deployment test.
