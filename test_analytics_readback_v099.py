@@ -4,8 +4,9 @@ sys.path.insert(0, str(Path(__file__).parent / "scripts"))
 from verify_analytics import validate_document, read_document
 
 class Snapshot:
-    exists = True
-    def __init__(self, data): self.data = data
+    def __init__(self, data):
+        self.data = data
+        self.exists = data is not None
     def to_dict(self): return self.data
 class Doc:
     def __init__(self, data): self.data = data
