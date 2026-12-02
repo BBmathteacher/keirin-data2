@@ -6,7 +6,7 @@ import re
 
 BASE = "https://keirin.kdreams.jp"
 
-print("=== Ver.0.4 ===")
+print("=== Ver.0.5-alpha ===")
 
 # 開催一覧取得
 response = requests.get(
@@ -45,7 +45,13 @@ print("Total cards:", len(cards))
 
 import csv
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
+import os
+import json
+target = datetime.strptime(os.environ.get('TARGET_DATE', datetime.now(ZoneInfo('Asia/Tokyo')).strftime('%Y-%m-%d')), '%Y-%m-%d').date()
+print('Target date:', target)
+cards = {u:t for u,t in cards.items() if (datetime.strptime(re.search(r'/racecard/(\d{14})/',u).group(1)[2:10], '%Y%m%d').date() + timedelta(days=int(re.search(r'/racecard/(\d{14})/',u).group(1)[10:12])-1)) == target}
 
 rows = {}
 errors = []
@@ -61,7 +67,7 @@ for card_url in sorted(cards):
             if p.hostname != "keirin.kdreams.jp":
                 continue
             m = re.search(r"/racedetail/(\d+)/", p.path)
-            if not m:
+            if not m or len(m.group(1)) != 14 or m.group(1)[:12] != re.search(r'/racecard/(\d{14})/',card_url).group(1)[:12] or not 1 <= int(m.group(1)[12:]) <= 12:
                 continue
             url = BASE + p.path[:m.end()]
             found.add(url)
@@ -83,3 +89,24 @@ for filename, fields, records in [
 print("Unique race URLs:", len(rows), "Errors:", len(errors))
 if not cards or not rows or errors:
     raise RuntimeError("Incomplete discovery; inspect collection_errors.csv")
+
+out = Path("detail_raw")
+out.mkdir(exist_ok=True)
+manifest = []
+for row in rows.values():
+    try:
+        time.sleep(1)
+        res = requests.get(row["race_url"], timeout=30)
+        res.raise_for_status()
+        page = BeautifulSoup(res.content, "html.parser")
+        rid = row["race_id"]
+        (out / (rid + ".html")).write_bytes(res.content)
+        tables = [[[cell.get_text(" ", strip=True) for cell in tr.find_all(["th","td"])] for tr in table.find_all("tr")] for table in page.find_all("table")]
+        (out / (rid + ".json")).write_text(json.dumps(tables, ensure_ascii=False), encoding="utf-8")
+        manifest.append({"race_id":rid,"source":res.url,"fetched_at":datetime.now(timezone.utc).isoformat(),"tables":len(tables),"status":"raw_only_unverified"})
+        print(rid, "tables:", len(tables))
+    except requests.RequestException as e:
+        manifest.append({"race_id":row["race_id"],"source":row["race_url"],"status":"error","error":str(e)})
+(out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False,indent=2),encoding="utf-8")
+if any(x["status"]=="error" or not x.get("tables") for x in manifest):
+    raise RuntimeError("Detail collection incomplete")
