@@ -27,20 +27,33 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Test publisher
-        run: python -m unittest discover -s . -p 'test_firebase_analytics_v098.py' -v
-      - name: Check payload exists
-        run: test -f "${{ inputs.input_file }}"
+      - name: Test publisher and readback
+        run: python -m unittest test_firebase_analytics_v098 test_analytics_readback_v099 -v
+      - name: Validate payload without writing
+        env:
+          INPUT_FILE: ${{ inputs.input_file }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from scripts.publish_analytics import build_document
+          build_document(json.loads(Path(os.environ['INPUT_FILE']).read_text(encoding='utf-8')), os.environ['RUN_ID'])
+          print('Research payload validated')
+          PY
       - name: Install Firebase Admin
         if: ${{ inputs.publish_firestore }}
-        run: python -m pip install 'firebase-admin>=6.5,<8'
+        run: python -m pip install -r requirements-firebase.txt
       - name: Publish Firestore document
         if: ${{ inputs.publish_firestore }}
         env:
+          INPUT_FILE: ${{ inputs.input_file }}
+          RUN_ID: ${{ inputs.run_id }}
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
         run: |
-          python scripts/publish_analytics.py --input "${{ inputs.input_file }}" --run-id "${{ inputs.run_id }}"
+          python scripts/publish_analytics.py --input "$INPUT_FILE" --run-id "$RUN_ID"
+          python scripts/verify_analytics.py --run-id "$RUN_ID"
       - name: Upload source payload
         if: always()
         uses: actions/upload-artifact@v4
