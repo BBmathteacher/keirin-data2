@@ -1,4 +1,4 @@
-race_id,car,grade,source_status,status,total,escape,makuri,sashi,mark,escape_share,makuri_share,sashi_share,mark_share
+﻿race_id,car,grade,source_status,status,total,escape,makuri,sashi,mark,escape_share,makuri_share,sashi_share,mark_share
 3620261201020001,1,A1,unverified_snapshot,descriptive_only,10,0,1,3,6,0.0,0.1,0.3,0.6
 3620261201020001,2,A2,unverified_snapshot,descriptive_only,5,0,0,5,0,0.0,0.0,1.0,0.0
 3620261201020001,3,A2,unverified_snapshot,descriptive_only,4,2,2,0,0,0.5,0.5,0.0,0.0
