@@ -83,3 +83,16 @@ def evaluate_v04(lead, second=None, line=None, context=None, rules=None):
     result['provisional_subtotal'] = None if result['missing'] else sum(v['points'] for v in result['checks'].values() if v['points'] is not None)
     result['status'] = 'missing_data' if result['missing'] else 'rules_incomplete'
     return result
+
+
+def evaluate_v05(lead, second=None, line=None, context=None, rules=None):
+    """Research-only aggregate: no wagering recommendation or rank."""
+    rules = rules if rules is not None else json.loads(Path(__file__).with_name('rules.json').read_text())
+    result = evaluate_v04(lead, second, line, context, rules)
+    scored = {k: v['points'] for k,v in result['checks'].items() if v['points'] is not None}
+    result['audit'] = {'scored_components': scored, 'observed_subtotal': sum(scored.values()),
+                       'missing_components': list(result['missing']), 'rules_complete': False}
+    result['score'] = None
+    result['rank'] = None
+    result['status'] = 'missing_data' if result['missing'] else 'rules_incomplete'
+    return result
