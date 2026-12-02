@@ -1,0 +1,449 @@
+{
+  "version": "0.91",
+  "provisional": true,
+  "models": {
+    "challenge_escape": {
+      "source": "Ver.2.1 and existing 0.9 settings",
+      "rules": {
+        "version": "0.5-draft",
+        "confirmed_complete": false,
+        "metrics": {
+          "lead_top3": {
+            "threshold": 75,
+            "base": 10,
+            "step": 3,
+            "min_adjust": 0,
+            "max_adjust": 5
+          },
+          "lead_win": {
+            "threshold": 40,
+            "base": 10,
+            "step": 5,
+            "min_adjust": 0,
+            "max_adjust": 5
+          },
+          "second_top3": {
+            "threshold": 50,
+            "base": 10,
+            "step": 5,
+            "min_adjust": -10,
+            "max_adjust": 10
+          }
+        },
+        "minimum_escape": 5,
+        "second_rank_points": {
+          "1": 20,
+          "2": 15,
+          "3": 10,
+          "4": 5,
+          "other": 0
+        },
+        "provisional": true,
+        "line": {
+          "three": 5,
+          "four_plus": 10,
+          "escape_max": -5,
+          "rank_first": -5,
+          "win_base": -5,
+          "win_threshold": 40,
+          "win_step": 5,
+          "win_extra_cap": 5,
+          "young_each": -5,
+          "solo": -5,
+          "contest": -20
+        },
+        "context": {
+          "bank_tier_points": {
+            "positive": 20,
+            "negative": -10,
+            "mild_negative": -5,
+            "neutral": 0
+          },
+          "bank_tiers": {
+            "防府": "positive",
+            "四日市": "negative",
+            "松阪": "mild_negative"
+          },
+          "race_points": {
+            "予選": 10,
+            "準決勝": 5,
+            "一般": 5,
+            "選抜": 5
+          }
+        },
+        "aggregation": {
+          "mode": "research_only",
+          "allow_final": false
+        }
+      },
+      "unresolved": [
+        "PDF discrepancies",
+        "final race points",
+        "bank list",
+        "maximum"
+      ]
+    },
+    "a_escape": {
+      "source": "A/S Ver.0.2",
+      "meeting": "F1",
+      "caps": {
+        "lead": 40,
+        "partner": 35,
+        "line": 15,
+        "bank": 10,
+        "race": 10
+      },
+      "lead_role": "first",
+      "partner_role": "second",
+      "lead_full_conditions": {
+        "dominant_method": {
+          "method": "escape",
+          "minimum": 5,
+          "points": 10
+        },
+        "race_first": {
+          "field": "B",
+          "points": 10
+        },
+        "win": {
+          "minimum": 50,
+          "points": 10
+        },
+        "top3": {
+          "minimum": 80,
+          "points": 5
+        },
+        "score_rank_first": 5
+      },
+      "partner_priority": [
+        "sashi",
+        "mark",
+        "score",
+        "top3"
+      ],
+      "opponent_penalties": {
+        "strong_escape": -10,
+        "strong_makuri": -10,
+        "strong_sashi": -5,
+        "rank_first": -5,
+        "contest": -20
+      },
+      "bank": {
+        "top_count": 7,
+        "bottom_count": 3,
+        "separate_by_grade_and_method": true
+      },
+      "unresolved": [
+        "partial lead points",
+        "partner points",
+        "line points",
+        "race points",
+        "strong opponent definition",
+        "bank points and lists"
+      ],
+      "allow_final": false
+    },
+    "a_makuri": {
+      "source": "A/S Ver.0.2",
+      "meeting": "F1",
+      "caps": {
+        "lead": 40,
+        "partner": 35,
+        "line": 15,
+        "bank": 10,
+        "race": 10
+      },
+      "lead_role": "first",
+      "partner_role": "second",
+      "lead_full_conditions": {
+        "dominant_method": {
+          "method": "makuri",
+          "minimum": 5,
+          "points": 10
+        },
+        "race_first": {
+          "field": "makuri",
+          "points": 10
+        },
+        "win": {
+          "minimum": 50,
+          "points": 10
+        },
+        "top3": {
+          "minimum": 80,
+          "points": 5
+        },
+        "score_rank_first": 5
+      },
+      "partner_priority": [
+        "mark",
+        "sashi",
+        "score",
+        "top3"
+      ],
+      "opponent_penalties": {
+        "strong_escape": -5,
+        "strong_makuri": -10,
+        "strong_sashi": -5,
+        "rank_first": -5,
+        "contest": -20
+      },
+      "bank": {
+        "top_count": 7,
+        "bottom_count": 3,
+        "separate_by_grade_and_method": true
+      },
+      "unresolved": [
+        "partial lead points",
+        "partner points",
+        "line points",
+        "race points",
+        "strong opponent definition",
+        "bank points and lists"
+      ],
+      "allow_final": false
+    },
+    "a_sashi": {
+      "source": "A/S Ver.0.2",
+      "meeting": "F1",
+      "caps": {
+        "lead": 40,
+        "partner": 35,
+        "line": 15,
+        "bank": 10,
+        "race": 10
+      },
+      "lead_role": "second",
+      "partner_role": "first",
+      "lead_full_conditions": {
+        "dominant_method": {
+          "method": "sashi",
+          "minimum": 5,
+          "points": 10
+        },
+        "race_first": {
+          "field": "sashi",
+          "points": 10
+        },
+        "win": {
+          "minimum": 40,
+          "points": 10
+        },
+        "top3": {
+          "minimum": 70,
+          "points": 5
+        },
+        "score_rank_first": 5
+      },
+      "partner_priority": [
+        "escape",
+        "makuri",
+        "B",
+        "score",
+        "top3"
+      ],
+      "opponent_penalties": {
+        "strong_escape": -10,
+        "strong_makuri": -10,
+        "strong_sashi": -5,
+        "rank_first": -5,
+        "contest": -20
+      },
+      "bank": {
+        "top_count": 7,
+        "bottom_count": 3,
+        "separate_by_grade_and_method": true
+      },
+      "unresolved": [
+        "partial lead points",
+        "partner points",
+        "line points",
+        "race points",
+        "strong opponent definition",
+        "bank points and lists"
+      ],
+      "allow_final": false
+    },
+    "s_escape": {
+      "source": "A/S Ver.0.2",
+      "meeting": "F1",
+      "caps": {
+        "lead": 35,
+        "partner": 40,
+        "line": 25,
+        "bank": 5,
+        "race": 5
+      },
+      "lead_role": "first",
+      "partner_role": "second",
+      "lead_full_conditions": {
+        "dominant_method": {
+          "method": "escape",
+          "minimum": 5,
+          "points": 10
+        },
+        "race_first": {
+          "field": "B",
+          "points": 5
+        },
+        "win": {
+          "minimum": 40,
+          "points": 10
+        },
+        "top3": {
+          "minimum": 70,
+          "points": 5
+        },
+        "score_rank_first": 5
+      },
+      "partner_priority": [
+        "sashi",
+        "mark",
+        "score",
+        "top3"
+      ],
+      "opponent_penalties": {
+        "strong_escape": -10,
+        "strong_makuri": -10,
+        "strong_sashi": -5,
+        "rank_first": -5,
+        "contest": -20
+      },
+      "bank": {
+        "top_count": 7,
+        "bottom_count": 3,
+        "separate_by_grade_and_method": true
+      },
+      "unresolved": [
+        "partial lead points",
+        "partner points",
+        "line points",
+        "race points",
+        "strong opponent definition",
+        "bank points and lists"
+      ],
+      "allow_final": false
+    },
+    "s_makuri": {
+      "source": "A/S Ver.0.2",
+      "meeting": "F1",
+      "caps": {
+        "lead": 35,
+        "partner": 40,
+        "line": 25,
+        "bank": 5,
+        "race": 5
+      },
+      "lead_role": "first",
+      "partner_role": "second",
+      "lead_full_conditions": {
+        "dominant_method": {
+          "method": "makuri",
+          "minimum": 5,
+          "points": 10
+        },
+        "race_first": {
+          "field": "makuri",
+          "points": 5
+        },
+        "win": {
+          "minimum": 40,
+          "points": 10
+        },
+        "top3": {
+          "minimum": 70,
+          "points": 5
+        },
+        "score_rank_first": 5
+      },
+      "partner_priority": [
+        "mark",
+        "sashi",
+        "score",
+        "top3"
+      ],
+      "opponent_penalties": {
+        "strong_escape": -5,
+        "strong_makuri": -10,
+        "strong_sashi": -5,
+        "rank_first": -5,
+        "contest": -20
+      },
+      "bank": {
+        "top_count": 7,
+        "bottom_count": 3,
+        "separate_by_grade_and_method": true
+      },
+      "unresolved": [
+        "partial lead points",
+        "partner points",
+        "line points",
+        "race points",
+        "strong opponent definition",
+        "bank points and lists"
+      ],
+      "allow_final": false
+    },
+    "s_sashi": {
+      "source": "A/S Ver.0.2",
+      "meeting": "F1",
+      "caps": {
+        "lead": 35,
+        "partner": 40,
+        "line": 25,
+        "bank": 5,
+        "race": 5
+      },
+      "lead_role": "second",
+      "partner_role": "first",
+      "lead_full_conditions": {
+        "dominant_method": {
+          "method": "sashi",
+          "minimum": 5,
+          "points": 10
+        },
+        "race_first": {
+          "field": "sashi",
+          "points": 5
+        },
+        "win": {
+          "minimum": 30,
+          "points": 10
+        },
+        "top3": {
+          "minimum": 60,
+          "points": 5
+        },
+        "score_rank_first": 5
+      },
+      "partner_priority": [
+        "escape",
+        "makuri",
+        "B",
+        "score",
+        "top3"
+      ],
+      "opponent_penalties": {
+        "strong_escape": -10,
+        "strong_makuri": -10,
+        "strong_sashi": -5,
+        "rank_first": -5,
+        "contest": -20
+      },
+      "bank": {
+        "top_count": 7,
+        "bottom_count": 3,
+        "separate_by_grade_and_method": true
+      },
+      "unresolved": [
+        "partial lead points",
+        "partner points",
+        "line points",
+        "race points",
+        "strong opponent definition",
+        "bank points and lists"
+      ],
+      "allow_final": false
+    }
+  }
+}
