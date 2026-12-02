@@ -1,0 +1,63 @@
+name: Publish scoring result to Firebase Analytics
+on:
+  workflow_dispatch:
+    inputs:
+      input_file:
+        description: "Path to a prepared research-only JSON payload"
+        required: true
+        default: "analytics_payload.json"
+        type: string
+      run_id:
+        description: "Unique Firestore document ID"
+        required: true
+        type: string
+      publish_firestore:
+        description: "Write to Firestore (requires repository secrets)"
+        required: true
+        default: false
+        type: boolean
+permissions:
+  contents: read
+jobs:
+  validate-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test publisher and readback
+        run: python -m unittest test_firebase_analytics_v098 test_analytics_readback_v099 -v
+      - name: Validate payload without writing
+        env:
+          INPUT_FILE: ${{ inputs.input_file }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from scripts.publish_analytics import build_document
+          build_document(json.loads(Path(os.environ['INPUT_FILE']).read_text(encoding='utf-8')), os.environ['RUN_ID'])
+          print('Research payload validated')
+          PY
+      - name: Install Firebase Admin
+        if: ${{ inputs.publish_firestore }}
+        run: python -m pip install -r requirements-firebase.txt
+      - name: Publish Firestore document
+        if: ${{ inputs.publish_firestore }}
+        env:
+          INPUT_FILE: ${{ inputs.input_file }}
+          RUN_ID: ${{ inputs.run_id }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          python scripts/publish_analytics.py --input "$INPUT_FILE" --run-id "$RUN_ID"
+          python scripts/verify_analytics.py --run-id "$RUN_ID"
+      - name: Upload source payload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scoring-analytics-${{ github.run_number }}
+          if-no-files-found: warn
+          path: ${{ inputs.input_file }}
