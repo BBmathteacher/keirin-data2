@@ -6,7 +6,7 @@ import re
 
 BASE = "https://keirin.kdreams.jp"
 
-print("=== Ver.0.5-alpha ===")
+print("=== Ver.0.5-alpha2 ===")
 
 # 開催一覧取得
 response = requests.get(
@@ -67,7 +67,15 @@ for card_url in sorted(cards):
             if p.hostname != "keirin.kdreams.jp":
                 continue
             m = re.search(r"/racedetail/(\d+)/", p.path)
-            if not m or len(m.group(1)) != 14 or m.group(1)[:12] != re.search(r'/racecard/(\d{14})/',card_url).group(1)[:12] or not 1 <= int(m.group(1)[12:]) <= 12:
+            if not m:
+                continue
+            rid = m.group(1)
+            print("Candidate:", p.path, "ID length:", len(rid))
+            card_id = re.search(r"/racecard/(\d{14})/", card_url).group(1)
+            if not rid.startswith(card_id[:12]):
+                continue
+            suffix = rid[12:]
+            if not suffix or not 1 <= int(suffix) <= 12:
                 continue
             url = BASE + p.path[:m.end()]
             found.add(url)
