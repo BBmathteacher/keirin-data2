@@ -21,8 +21,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run full test suite
-        run: python -m unittest discover -s . -p 'test_*.py' -v
+      - name: Check release files and run full test suite
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import unittest
+          required = ["model_rules.json", "model_rules.py", "integration_v096.py", "scoring_engine.py", "context_scoring.py"]
+          missing = [p for p in required if not Path(p).is_file()]
+          if missing:
+              raise SystemExit("Missing release files: " + ", ".join(missing))
+          suite = unittest.defaultTestLoader.discover(".", pattern="test_*.py")
+          count = suite.countTestCases()
+          if count < 134:
+              raise SystemExit(f"Incomplete test suite: {count}/134")
+          if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
+              raise SystemExit(1)
+          PY
       - name: Verify release guardrails
         run: |
           python - <<'PY'
