@@ -2,6 +2,9 @@ name: Publish scoring result to Firebase Analytics
 on:
   workflow_dispatch:
     inputs:
+      replay_archive_id:
+        description: "Read an existing encrypted archive for scoring validation"
+        type: string
       archive_date:
         description: "Archive research data for this date (YYYY-MM-DD); no publication"
         type: string
@@ -44,7 +47,7 @@ permissions:
 
 jobs:
   validate-and-publish:
-    if: ${{ inputs.archive_date == '' }}
+    if: ${{ inputs.archive_date == '' && inputs.replay_archive_id == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -186,7 +189,7 @@ jobs:
 
   deploy-pages:
     needs: validate-and-publish
-    if: ${{ inputs.deploy_pages && github.ref == 'refs/heads/release/scoring-v1.0-research' }}
+    if: ${{ inputs.replay_archive_id == '' && inputs.deploy_pages && github.ref == 'refs/heads/release/scoring-v1.0-research' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -200,7 +203,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
   archive-research:
-    if: ${{ inputs.archive_date != '' && github.ref == 'refs/heads/release/scoring-v1.0-research' }}
+    if: ${{ inputs.replay_archive_id == '' && inputs.archive_date != '' && github.ref == 'refs/heads/release/scoring-v1.0-research' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -244,3 +247,24 @@ jobs:
         with:
           name: research-archive-receipt-${{ github.run_id }}-${{ github.run_attempt }}
           path: archive-summary.json
+
+  replay-research-scoring:
+    if: ${{ inputs.replay_archive_id != '' && github.ref == 'refs/heads/feature/research-scoring-evidence' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies and run tests
+        run: |
+          python -m pip install -r requirements.txt -r requirements-firebase.txt
+          python -m unittest discover
+      - name: Verify a saved pre-race snapshot and print aggregate evidence
+        env:
+          REPLAY_ARCHIVE_ID: ${{ inputs.replay_archive_id }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          python research_scoring_replay.py --archive-id "$REPLAY_ARCHIVE_ID" --out scoring-replay

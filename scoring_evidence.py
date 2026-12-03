@@ -39,6 +39,7 @@ def race_positions(rows):
     for field in RACE_METRICS:
         values = {row["car"]: number(row.get(field), integer=field != "score") for row in active}
         incomplete = any(value is None for value in values.values())
+        ordered = sorted(values.values(), reverse=True) if not incomplete else []
         for row in rows:
             car = row["car"]
             value = values.get(car)
@@ -48,14 +49,20 @@ def race_positions(rows):
                        "incomplete_race_field" if incomplete else None))
             position = None
             tied = False
+            cross_check = None
             if reason is None:
                 position = 1 + sum(peer > value for peer in values.values())
-                tied = sum(peer == value for peer in values.values()) > 1
+                cross_check = ordered.index(value) + 1
+                if position != cross_check:
+                    raise ValueError(f"Rank verification failed for {field}/{car}")
+                tied = ordered.count(value) > 1
                 if tied:
                     reason = "tie_rule_not_approved"
             ranks[car][field] = {
                 "observed": row.get(field), "position": position, "tied": tied,
                 "reason": reason, "active_count": len(active),
+                "rank_check": {"sorted_position": cross_check, "matched": True}
+                if cross_check is not None else None,
                 "missing_cars": [key for key, value in values.items() if value is None],
             }
     return ranks
@@ -63,28 +70,34 @@ def race_positions(rows):
 
 def line_evidence(row, participants):
     groups = row.get("line_prediction") or []
-    cars = [car for group in groups for car in group]
     evidence = {"kind": "prediction" if groups else "missing", "confirmed": None,
                 "groups": [], "own_group": None, "other_groups": [], "reason": None,
                 "source_label": "並び予想"}
     if not groups:
         evidence["reason"] = "line_prediction_missing"
         return evidence
+    if (not isinstance(groups, list) or
+            any(not isinstance(group, list) or not group or
+                any(not isinstance(car, str) for car in group) for group in groups)):
+        evidence["reason"] = "invalid_line_structure"
+        return evidence
+    cars = [car for group in groups for car in group]
     active = {car for car, withdrawn in participants.items() if not withdrawn}
     if len(cars) != len(set(cars)) or set(cars) - participants.keys():
         evidence["reason"] = "invalid_line_membership"
         return evidence
+    evidence["unlisted_active_cars"] = sorted(active - set(cars))
     if active - set(cars):
         evidence["reason"] = "line_coverage_incomplete"
     for index, cars_in_line in enumerate(groups):
-        if not cars_in_line:
-            continue
         entries = [
             {"car": car, "role": ("withdrawn" if participants[car] else
+                                  "solo" if len(cars_in_line) == 1 else
                                   ("lead", "second")[position] if position < 2 else "following")}
             for position, car in enumerate(cars_in_line)
         ]
-        evidence["groups"].append({"group": index + 1, "members": entries})
+        evidence["groups"].append({"group": index + 1, "members": entries,
+                                   "withdrawal_present": any(participants[car] for car in cars_in_line)})
         if row["car"] in cars_in_line:
             evidence["own_group"] = index + 1
         else:
@@ -130,8 +143,15 @@ def model_evidence(name, model, row, evidence):
                            "status": ("unavailable" if reason else
                                       "met" if met is True else "not_met" if met is False else "unresolved"),
                            "rate_audit": evidence["rates"].get(field),
+                           "awarded_points": check.get("points"),
                            "reason": reason}
-        return {"rule_version": model["version"], "checks": checks}
+        subtotal = sum(check["awarded_points"] for check in checks.values()
+                       if check["awarded_points"] is not None)
+        observed = model["audit"]["observed_subtotal"]
+        if subtotal != observed:
+            raise ValueError("Point verification failed for challenge_escape")
+        return {"rule_version": model["version"], "checks": checks,
+                "subtotal_check": {"recalculated": subtotal, "engine": observed, "matched": True}}
 
     lead = model["lead"]
     checks = {}
@@ -162,4 +182,14 @@ def model_evidence(name, model, row, evidence):
                        "status": status, "reason": reason}
     for section in ("partner", "line", "bank", "race_type"):
         checks[section] = {"status": "unresolved", "reason": "verified_context_not_connected"}
-    return {"rule_version": lead["version"], "checks": checks}
+    points = {key: item["points"] for key, item in lead["components"].items()
+              if item["points"] is not None}
+    subtotal = sum(points.values())
+    if subtotal != lead["known_lead_subtotal"]:
+        raise ValueError(f"Point verification failed for {name}")
+    for key, decision in checks.items():
+        if key in lead["components"]:
+            decision["awarded_points"] = points.get(key)
+    return {"rule_version": lead["version"], "checks": checks,
+            "subtotal_check": {"recalculated": subtotal, "engine": lead["known_lead_subtotal"],
+                               "matched": True}}
