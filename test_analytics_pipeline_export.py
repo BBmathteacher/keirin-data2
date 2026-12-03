@@ -88,6 +88,22 @@ class AnalyticsPipelineExportTest(unittest.TestCase):
             export(self.output, "mismatch", publish=True, firestore_client=client)
         self.assertFalse((self.output / "firebase" / "readback.json").exists())
 
+    def test_retry_verifies_an_identical_existing_document_without_overwriting(self):
+        from analytics_pipeline_export import build_payload
+        from scripts.publish_analytics import build_document
+
+        self.prepare()
+        document = build_document(build_payload(self.output), "retry", source="run_pipeline")
+        document["published_at"] = "2026-12-03T00:00:00+00:00"
+        client = Mock()
+        reference = client.collection.return_value.document.return_value
+        reference.get.return_value.exists = True
+        reference.get.return_value.to_dict.return_value = document
+        self.assertEqual(export(self.output, "retry", publish=True, resume=True,
+                                firestore_client=client)["status"], "verified")
+        reference.create.assert_not_called()
+        reference.set.assert_not_called()
+
     def test_existing_document_is_not_replaced(self):
         self.prepare()
         client, reference = self.client()

@@ -87,7 +87,7 @@
 
   window.analyticsView = {status, results, audit};
   window.render();
-  fetch("/api/analytics/latest", {cache: "no-store"})
+  window.analyticsRefresh = () => fetch("/api/analytics/latest", {cache: "no-store"})
     .then(response => {
       if (!response.ok) throw new Error("analytics unavailable");
       return response.json();
@@ -97,5 +97,15 @@
       state = data ? "ready" : "empty";
     })
     .catch(() => { state = "error"; })
-    .finally(() => window.render());
+    .finally(() => {
+      // Preserve in-progress entries and operation controls on the admin page.
+      const adminStatus = document.getElementById("admin-public-status");
+      if (adminStatus) {
+        adminStatus.innerHTML = status();
+        document.getElementById("admin-public-audit").innerHTML = audit();
+      } else {
+        window.render();
+      }
+    });
+  window.analyticsRefresh();
 })();

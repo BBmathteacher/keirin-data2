@@ -79,7 +79,7 @@ def build_payload(output):
     }
 
 
-def export(output, run_id, *, publish=False, firestore_client=None):
+def export(output, run_id, *, publish=False, firestore_client=None, resume=False):
     payload = build_payload(output)
     document = build_document(payload, run_id, source="run_pipeline")
     validate_document(document, run_id)
@@ -91,8 +91,18 @@ def export(output, run_id, *, publish=False, firestore_client=None):
                                                         encoding="utf-8")
     if publish:
         try:
-            publish_document(document, firestore_client=firestore_client, create_only=True)
-            retrieved = read_document(run_id, firestore_client=firestore_client)
+            retrieved = None
+            if resume:
+                try:
+                    retrieved = read_document(run_id, firestore_client=firestore_client)
+                except FileNotFoundError:
+                    pass
+            if retrieved is None:
+                publish_document(document, firestore_client=firestore_client, create_only=True)
+                retrieved = read_document(run_id, firestore_client=firestore_client)
+            elif retrieved.get("published_at"):
+                # On a retry the existing document retains its original publication time.
+                document["published_at"] = retrieved["published_at"]
         except Exception as exc:
             # SDK errors can contain request or credential details.
             raise RuntimeError(

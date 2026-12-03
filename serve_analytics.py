@@ -1,11 +1,14 @@
 """Serve the KP Analytics UI and a read-only Firestore projection."""
 import argparse
 from collections import Counter
+from hmac import compare_digest
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 
+from admin_runs import Conflict, Runs
 from provenance import timestamp
 from scripts.publish_analytics import ALLOWED_MODELS
 from scripts.verify_analytics import COLLECTION_DEFAULT, get_firestore_client, validate_document
@@ -14,6 +17,7 @@ ROOT = Path(__file__).resolve().parent / "kp-analytics"
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/admin.js": ("admin.js", "text/javascript; charset=utf-8"),
     "/analytics.js": ("analytics.js", "text/javascript; charset=utf-8"),
     "/assets/banner.png": ("assets/banner.png", "image/png"),
 }
@@ -105,7 +109,10 @@ def latest_view(client):
     return None
 
 
-def create_server(host, port, load=None):
+def create_server(host, port, load=None, *, runs=None, admin_token=None):
+    if admin_token is not None and (len(admin_token) < 32 or not admin_token.isascii()
+                                    or not admin_token.isalnum()):
+        raise ValueError("ANALYTICS_ADMIN_TOKEN requires 32 or more ASCII letters or digits")
     if load is None:
         load = lambda: latest_view(get_firestore_client())
 
@@ -119,8 +126,48 @@ def create_server(host, port, load=None):
             self.end_headers()
             self.wfile.write(body)
 
+        def send_json(self, status, data):
+            body = json.dumps(data, ensure_ascii=False, allow_nan=False).encode()
+            self.send_content(status, "application/json; charset=utf-8", body)
+
+        def authorize_admin(self):
+            if not (runs is not None and admin_token):
+                self.send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "管理者実行は未設定です。"})
+                return False
+            headers = self.headers.get_all("Authorization", [])
+            expected = f"Bearer {admin_token}".encode("ascii")
+            if len(headers) != 1 or not compare_digest(headers[0].encode("latin-1"), expected):
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"error": "管理者認証が必要です。"})
+                return False
+            return True
+
+        def do_POST(self):
+            if self.path != "/api/admin/runs":
+                self.send_error(HTTPStatus.NOT_FOUND)
+                return
+            if not self.authorize_admin():
+                return
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 2048 or self.headers.get_content_type() != "application/json":
+                    raise ValueError("無効なリクエストです。")
+                request = json.loads(self.rfile.read(size))
+                if not isinstance(request, dict) or set(request) - {"action", "target", "run_id"}:
+                    raise ValueError("無効なリクエストです。")
+                run_id = runs.start(request.get("action"), request.get("target"),
+                                    request.get("run_id"))
+            except Conflict as exc:
+                self.send_json(HTTPStatus.CONFLICT, {"error": str(exc)})
+            except (ValueError, TypeError) as exc:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            else:
+                self.send_json(HTTPStatus.ACCEPTED, {"run_id": run_id})
+
         def do_GET(self):
-            if self.path == "/api/analytics/latest":
+            if self.path == "/api/admin/runs":
+                if self.authorize_admin():
+                    self.send_json(HTTPStatus.OK, runs.history())
+            elif self.path == "/api/analytics/latest":
                 try:
                     body = json.dumps({"run": load()}, ensure_ascii=False, allow_nan=False).encode()
                     status = HTTPStatus.OK
@@ -142,6 +189,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", default=3000, type=int)
+    parser.add_argument("--admin-state", type=Path, help="Persistent directory for private admin runs")
     args = parser.parse_args()
-    with create_server(args.host, args.port) as server:
+    token = os.environ.get("ANALYTICS_ADMIN_TOKEN")
+    if args.admin_state and not token:
+        parser.error("--admin-state requires ANALYTICS_ADMIN_TOKEN")
+    runs = Runs(args.admin_state) if args.admin_state else None
+    with create_server(args.host, args.port, runs=runs, admin_token=token) as server:
         server.serve_forever()

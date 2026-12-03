@@ -287,6 +287,32 @@ def analyze(rows, output, errors):
     })
 
 
+def collect(output, target_date=None, archive=None, *, pass_fds=(), timeout=None):
+    raw = output / "raw"
+    if archive:
+        shutil.copytree(archive, raw, dirs_exist_ok=True)
+    else:
+        env = os.environ.copy()
+        for key in ("FIREBASE_SERVICE_ACCOUNT_JSON", "FIREBASE_PROJECT_ID",
+                    "ANALYTICS_ADMIN_TOKEN"):
+            env.pop(key, None)
+        if target_date:
+            env["TARGET_DATE"] = target_date.isoformat()
+        collector = Path(__file__).resolve().with_name("main.py")
+        with (output / "errors" / "collector.log").open("w", encoding="utf-8") as log:
+            subprocess.run([sys.executable, str(collector)], cwd=raw, env=env,
+                           stdout=log, stderr=subprocess.STDOUT, check=True,
+                           pass_fds=pass_fds, timeout=timeout)
+
+
+def convert_and_analyze(raw, output, errors):
+    rows = extract(raw)
+    write(output / "converted" / "riders.csv",
+          [{key: row.get(key) for key in RIDER_FIELDS} for row in rows], RIDER_FIELDS)
+    analyze(rows, output, errors)
+    return len(rows)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path, help="New directory for this run")
@@ -312,24 +338,9 @@ def main(argv=None):
     stage = "collection"
     with (output / "errors" / "pipeline.log").open("w", encoding="utf-8") as errors:
         try:
-            if archive:
-                shutil.copytree(archive, raw, dirs_exist_ok=True)
-            else:
-                env = os.environ.copy()
-                env.pop("FIREBASE_SERVICE_ACCOUNT_JSON", None)
-                env.pop("FIREBASE_PROJECT_ID", None)
-                if args.date:
-                    env["TARGET_DATE"] = args.date.isoformat()
-                collector = Path(__file__).resolve().with_name("main.py")
-                with (output / "errors" / "collector.log").open("w", encoding="utf-8") as log:
-                    subprocess.run([sys.executable, str(collector)], cwd=raw, env=env,
-                                   stdout=log, stderr=subprocess.STDOUT, check=True)
-            stage = "conversion"
-            rows = extract(raw)
-            write(output / "converted" / "riders.csv",
-                  [{key: row.get(key) for key in RIDER_FIELDS} for row in rows], RIDER_FIELDS)
-            stage = "analysis"
-            analyze(rows, output, errors)
+            collect(output, target_date=args.date, archive=archive)
+            stage = "conversion/analysis"
+            convert_and_analyze(raw, output, errors)
             stage = "firebase"
             result = export(output, run_id, publish=args.publish_firestore)
             save_json(output / "firebase" / "status.json", result)
