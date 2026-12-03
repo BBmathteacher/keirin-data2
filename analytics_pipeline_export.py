@@ -44,6 +44,7 @@ def build_payload(output):
     descriptive = load(output / "analysis" / "riders.csv")
     snapshots = load(output / "audit" / "snapshots.csv")
     races = load(output / "audit" / "races.csv")
+    details = json.loads((output / "audit" / "race_details.json").read_text(encoding="utf-8"))
     if len(snapshots) != summary["converted_rows"] or len(races) != summary["races"]:
         raise ValueError("Pipeline audit counts do not match exported records")
     return {
@@ -59,7 +60,13 @@ def build_payload(output):
         "audit": {
             "summary": summary,
             "evaluated_rows": evaluated_rows,
-            "races": races,
+            "races": [
+                dict(row, race_name=details[row["race_id"]]["race_name"],
+                     start_at=details[row["race_id"]]["start_at"],
+                     line_prediction=[{"cars": group}
+                                      for group in (details[row["race_id"]]["line_prediction"] or [])])
+                for row in races
+            ],
             "snapshots": [
                 {key: row[key] for key in ("race_id", "car", "snapshot_status", "captured_at",
                                            "start_at", "missing_fields", "eligible_for_review")}

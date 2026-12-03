@@ -15,19 +15,21 @@ def validate_document(doc: dict[str, Any], expected_run_id: str):
         if model.get("score") is not None or model.get("rank") is not None: raise ValueError(f"{mid}: score/rank must remain null")
         if model.get("final_score_allowed") is True: raise ValueError(f"{mid}: final scoring not approved")
     return doc
+def get_firestore_client():
+    try:
+        import firebase_admin
+        from firebase_admin import credentials,firestore
+    except ImportError as exc: raise RuntimeError("Install firebase-admin") from exc
+    if not firebase_admin._apps:
+        raw=os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON")
+        if not raw: raise RuntimeError("FIREBASE_SERVICE_ACCOUNT_JSON secret missing")
+        account=json.loads(raw)
+        firebase_admin.initialize_app(credentials.Certificate(account),{"projectId":os.environ.get("FIREBASE_PROJECT_ID") or account.get("project_id")})
+    return firestore.client()
 def read_document(run_id,firestore_client=None,collection=COLLECTION_DEFAULT):
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}",run_id): raise ValueError("invalid run_id")
     if firestore_client is None:
-        try:
-            import firebase_admin
-            from firebase_admin import credentials,firestore
-        except ImportError as exc: raise RuntimeError("Install firebase-admin") from exc
-        if not firebase_admin._apps:
-            raw=os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON")
-            if not raw: raise RuntimeError("FIREBASE_SERVICE_ACCOUNT_JSON secret missing")
-            account=json.loads(raw)
-            firebase_admin.initialize_app(credentials.Certificate(account),{"projectId":os.environ.get("FIREBASE_PROJECT_ID") or account.get("project_id")})
-        firestore_client=firestore.client()
+        firestore_client = get_firestore_client()
     snap=firestore_client.collection(collection).document(run_id).get()
     if not snap.exists: raise FileNotFoundError(f"Firestore document not found: {run_id}")
     return validate_document(snap.to_dict(),run_id)

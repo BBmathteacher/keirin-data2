@@ -37,3 +37,11 @@ python run_pipeline.py --out runs/firebase --publish-firestore
 ```
 
 この実行は `keirin_analytics_runs` に新規文書を作成し、読み戻した文書全体を保存前の内容と照合します。一致した場合に `firebase/readback.json` を生成します。`--run-id` を指定する場合は未使用のIDを選びます。文書がサイズ上限に近い場合は保存前にエラーになります。
+
+### KP Analytics 画面
+
+既存の Firebase 認証変数をサーバーに設定し、Firebase Admin SDK を導入した環境で `python serve_analytics.py` を実行します。既定の接続先はローカルのポート3000です。読み取り専用 API は Firestore の公開時刻の降順で分析結果を調べ、研究用スキーマと監査件数が整合する最新の結果を表示します。Firebase の認証情報はサーバーで扱います。
+
+レース名・発走予定時刻・ライン構成は収集原本の表示を使います。原本に掲載されているライン構成は「並び予想」と表示します。これらの項目を持たない既存の Firestore 文書は、該当項目を未取得と表示します。既存の管理者プレビューには件数と除外理由を表示します。この切り替えは認可機能ではありません。
+
+GitHub Actions の `Publish scoring result to Firebase Analytics` で `verify_ui` を選ぶと、Chromium で実際の Firestore を読み、研究用画面と監査を検証します。`publish_firestore` も選ぶと、その実行で保存した文書を画面で検証します。既存の GitHub Pages は静的配信のため、この読み取り API にはサーバーの稼働が必要です。

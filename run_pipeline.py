@@ -69,15 +69,33 @@ def has_results(tables):
 def original_metadata(html, entry, tables):
     metadata = {key: entry.get(key, "") for key in METADATA}
     metadata.update(source_url=entry.get("source", ""), captured_at=entry.get("fetched_at", ""))
-    if metadata["record_type"] == "result" or has_results(tables):
-        metadata["record_type"] = "result"
-        return metadata
-
-    # Read only the explicitly labeled race date, scheduled start, and meeting grade.
+    is_result = metadata["record_type"] == "result" or has_results(tables)
     page = BeautifulSoup(html.read_bytes(), "html.parser")
     grade = page.select_one(".raceinfo_contents-title .icon_grade")
     if grade and not metadata["meeting_grade"]:
         metadata["meeting_grade"] = unicodedata.normalize("NFKC", grade.get_text(strip=True))
+    title = page.select_one(".racecard_header h2.title")
+    metadata["race_name"] = " ".join(
+        text.strip() for text in title.find_all(string=True, recursive=False) if text.strip()
+    ) if title else ""
+    metadata["line_prediction"] = []
+    groups = metadata["line_prediction"]
+    line = page.select_one(".racecard_footer-contents .line_position")
+    if line:
+        group = []
+        for marker in line.select(":scope > .icon_p"):
+            if "space" in marker.get("class", []):
+                if group:
+                    groups.append(group)
+                    group = []
+            else:
+                car = marker.find("span", class_=re.compile(r"^p00[1-9]$"))
+                if car and re.fullmatch(r"[1-9]", car.get_text(strip=True)):
+                    group.append(car.get_text(strip=True))
+        if group:
+            groups.append(group)
+    if is_result:
+        metadata["record_type"] = "result"
     race_date = page.select_one(".kaisai-detail_contents-header")
     start = page.select_one(".racecard_header .time dt.start + dd")
     if not (race_date and start and metadata["source_url"] and metadata["captured_at"]):
@@ -96,8 +114,9 @@ def original_metadata(html, entry, tables):
             return metadata
         if metadata["start_at"] and timestamp(metadata["start_at"]) != timestamp(observed):
             raise ValueError(f"Conflicting scheduled start: {entry['race_id']}")
-        metadata.update(start_at=observed, record_type="pre_race",
-                        source_status="verified_pre_race")
+        metadata["start_at"] = observed
+        if not is_result:
+            metadata.update(record_type="pre_race", source_status="verified_pre_race")
     return metadata
 
 
@@ -253,6 +272,11 @@ def analyze(rows, output, errors):
                         }
         results.append(result)
 
+    race_details = {
+        row["race_id"]: {key: row.get(key) for key in ("race_name", "start_at", "line_prediction")}
+        for row in rows
+    }
+    save_json(output / "audit" / "race_details.json", race_details)
     save_json(output / "analysis" / "models.json", results)
     save_json(output / "audit" / "summary.json", {
         "races": len(races),
@@ -302,7 +326,8 @@ def main(argv=None):
                                    stdout=log, stderr=subprocess.STDOUT, check=True)
             stage = "conversion"
             rows = extract(raw)
-            write(output / "converted" / "riders.csv", rows, RIDER_FIELDS)
+            write(output / "converted" / "riders.csv",
+                  [{key: row.get(key) for key in RIDER_FIELDS} for row in rows], RIDER_FIELDS)
             stage = "analysis"
             analyze(rows, output, errors)
             stage = "firebase"

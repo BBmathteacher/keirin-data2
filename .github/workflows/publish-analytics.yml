@@ -11,6 +11,10 @@ on:
       run_id:
         description: "Firestore document ID (blank generates a unique ID)"
         type: string
+      verify_ui:
+        description: "Verify the ANALYTICS screen in Chromium against Firestore"
+        default: false
+        type: boolean
       publish_firestore:
         description: "Write to Firestore and verify readback"
         default: false
@@ -33,7 +37,7 @@ jobs:
       - name: Run tests
         run: python -m unittest discover -v
       - name: Install Firebase Admin
-        if: ${{ inputs.publish_firestore }}
+        if: ${{ inputs.publish_firestore || inputs.verify_ui }}
         run: python -m pip install -r requirements-firebase.txt
       - name: Run integrated pipeline
         if: ${{ inputs.input_file == '' }}
@@ -76,6 +80,30 @@ jobs:
           run_id="${RUN_ID:-pipeline-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}}"
           python scripts/publish_analytics.py --input "$INPUT_FILE" --run-id "$run_id"
           python scripts/verify_analytics.py --run-id "$run_id"
+      - name: Install browser test dependencies
+        if: ${{ inputs.verify_ui }}
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+      - name: Verify ANALYTICS against live Firestore
+        if: ${{ inputs.verify_ui }}
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          VERIFY_JUST_PUBLISHED: ${{ inputs.publish_firestore && inputs.input_file == '' }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          if [[ "$VERIFY_JUST_PUBLISHED" == true ]]; then
+            export EXPECTED_RUN_ID="${RUN_ID:-pipeline-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}}"
+          fi
+          python -m scripts.check_analytics_ui
+      - name: Upload browser verification
+        if: always() && inputs.verify_ui
+        uses: actions/upload-artifact@v7
+        with:
+          name: analytics-ui-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ui-verification/
+          if-no-files-found: ignore
       - name: Upload pipeline reports
         if: always() && inputs.input_file == ''
         uses: actions/upload-artifact@v7
