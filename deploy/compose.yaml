@@ -18,10 +18,20 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import ProxyHandler, build_opener; build_opener(ProxyHandler({})).open('http://127.0.0.1:3000/', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
     restart: unless-stopped
   proxy:
     image: caddy:2-alpine
+    depends_on:
+      analytics:
+        condition: service_healthy
     environment:
+      NO_PROXY: analytics,localhost,127.0.0.1
+      no_proxy: analytics,localhost,127.0.0.1
       ANALYTICS_HOST: ${ANALYTICS_HOST:?Set the dedicated ANALYTICS hostname}
       ANALYTICS_ADMIN_CIDR: ${ANALYTICS_ADMIN_CIDR:?Set the trusted administrator CIDR}
     ports:
