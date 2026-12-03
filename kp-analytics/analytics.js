@@ -13,6 +13,7 @@
     line_missing: "検証済みラインなし", rate_mismatch: "率の検算不一致",
     rate_unavailable: "率の検算不能", duplicate_car: "車番重複",
   };
+  const staticMode = Boolean(document.querySelector('meta[name="analytics-mode"]'));
   const escape = value => String(value ?? "").replace(/[&<>"']/g,
     ch => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[ch]);
   const label = value => escape(labels[value] || value);
@@ -39,7 +40,9 @@
 
   function status() {
     if (state !== "ready") return '<p role="status">' + loadingMessage() + "</p>";
-    return '<dl><dt>処理状況</dt><dd>処理完了（研究用）</dd><dt>データ取得時刻（最新）</dt><dd>' +
+    const counts = data.counts || data.audit;
+    return '<dl><dt>取得件数</dt><dd>' + escape(counts.collected_races) + " レース・" +
+      escape(counts.collected_rows) + ' 行</dd><dt>処理状況</dt><dd>処理完了（研究用）</dd><dt>データ取得時刻（最新）</dt><dd>' +
       time(data.captured_at) + "</dd><dt>最終更新時刻</dt><dd>" + time(data.published_at) + "</dd></dl>";
   }
 
@@ -48,7 +51,8 @@
     if (!data.races.length) return '<p role="status">表示できるレースがありません。</p>';
     return data.races.map(race => {
       const snapshots = race.snapshots.map(item => row([
-        escape(item.car), label(item.status), list(item.missing) || "監査項目の欠損なし",
+        escape(item.car), ...(staticMode ? [] : [label(item.status)]),
+        list(item.missing) || "欠損なし",
       ])).join("");
       const models = race.models.map(item => row([
         escape(item.car), label(item.model), label(item.status),
@@ -64,18 +68,20 @@
         '</strong> <span class="muted">' + escape(race.id) + " ｜ " + time(race.start) +
         "</span></summary><p>発走予定 " + time(race.start) + "</p><p>ライン構成（原本の並び予想） " +
         (lines || "未取得") + "</p>" +
-        (race.flags.length ? "<p>監査 " + list(race.flags) + "</p>" : "") +
+        (race.flags?.length ? "<p>監査 " + list(race.flags) + "</p>" : "") +
         "<h3>研究モデルの評価状況</h3>" +
         (models ? table(["車番", "モデル", "状況", "欠損", "未解決項目"], models)
           : "<p>モデル評価対象なし</p>") +
         (descriptive ? "<h3>決まり手構成比</h3>" +
           table(["車番", "級班", "状況", "逃げ", "捲り", "差し", "マーク"], descriptive) : "") +
-        "<h3>取得時点・欠損</h3>" + table(["車番", "状況", "欠損項目"], snapshots) + "</details>";
+        (staticMode ? "<h3>欠損</h3>" : "<h3>取得時点・欠損</h3>") +
+        table(staticMode ? ["車番", "欠損項目"] : ["車番", "状況", "欠損項目"], snapshots) + "</details>";
     }).join("");
   }
 
   function audit() {
     if (state !== "ready") return status();
+    if (staticMode) return "<p>実行履歴と監査集計は GitHub Actions で確認してください。</p>";
     const item = data.audit;
     const reasons = Object.entries(item.reasons).map(([key, count]) => row([label(key), escape(count)])).join("");
     return table(["区分", "件数"], [
@@ -87,7 +93,7 @@
 
   window.analyticsView = {status, results, audit};
   window.render();
-  window.analyticsRefresh = () => fetch("/api/analytics/latest", {cache: "no-store"})
+  window.analyticsRefresh = () => fetch(staticMode ? "./latest.json" : "/api/analytics/latest", {cache: "no-store"})
     .then(response => {
       if (!response.ok) throw new Error("analytics unavailable");
       return response.json();

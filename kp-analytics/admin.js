@@ -1,4 +1,9 @@
 (() => {
+  if (document.querySelector('meta[name="analytics-mode"]')) {
+    window.adminJobs = () => '<p>GitHub にログインし、リポジトリの書き込み権限で一括実行します。</p>' +
+      '<a class="plain" href="https://github.com/BBmathteacher/keirin-data2/actions/workflows/publish-analytics.yml">GitHub Actions で一括実行</a>';
+    return;
+  }
   let token = "";
   let selected = "";
   let timer;
