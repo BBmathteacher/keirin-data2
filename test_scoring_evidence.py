@@ -42,15 +42,27 @@ class ScoringEvidenceTest(unittest.TestCase):
         self.assertEqual(positions["2"]["score"]["position"], 2)
         self.assertEqual(positions["3"]["score"]["reason"], "withdrawn")
 
-    def test_shared_first_place_is_recorded_but_does_not_award_points(self):
-        models, evidence = self.run_analysis([
-            rider("1", "105.90"), rider("2", "105.9"), rider("3", "103"),
-        ])
+    def test_shared_first_place_awards_equal_points_for_both_rank_conditions(self):
+        rows = [rider("1", "105.90"), rider("2", "105.9"), dict(rider("3", "103"), B="3")]
+        models, evidence = self.run_analysis(rows)
         self.assertEqual([row["race_fields"]["score"]["position"] for row in evidence],
                          [1, 1, 3])
-        self.assertEqual(evidence[0]["models"]["a_escape"]["checks"]["score_rank_first"]["reason"],
-                         "tie_rule_not_approved")
-        self.assertNotIn("score_rank_first", models[0]["models"]["a_escape"]["confirmed_components"])
+        for model, item in zip(models[:2], evidence[:2]):
+            components = model["models"]["a_escape"]["confirmed_components"]
+            self.assertEqual((components["score_rank_first"], components["race_first"]), (5, 10))
+            self.assertTrue(item["race_fields"]["score"]["tied"])
+            self.assertIsNone(item["race_fields"]["score"]["reason"])
+        self.assertNotIn("score_rank_first", models[2]["models"]["a_escape"]["confirmed_components"])
+        self.assertNotIn("race_first", models[2]["models"]["a_escape"]["confirmed_components"])
+
+    def test_shared_second_place_has_no_first_place_points(self):
+        rows = [dict(rider("1", "106"), B="5"), rider("2", "105"), rider("3", "105")]
+        models, evidence = self.run_analysis(rows)
+        for model, item in zip(models[1:], evidence[1:]):
+            decision = item["models"]["a_escape"]["checks"]["race_first"]
+            self.assertEqual(decision["used_value"], 2)
+            self.assertEqual(decision["status"], "not_met")
+            self.assertNotIn("race_first", model["models"]["a_escape"]["confirmed_components"])
 
     def test_missing_peer_blocks_the_field_but_other_checks_remain(self):
         models, evidence = self.run_analysis([rider("1", "105.90"), rider("2", "")])

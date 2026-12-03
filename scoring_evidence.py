@@ -25,7 +25,7 @@ def number(value, *, integer=False):
 
 
 def race_positions(rows):
-    """Competition ranking of complete pre-race fields; ties never activate points."""
+    """Competition ranking of complete pre-race fields; tied values share a rank."""
     active = [row for row in rows if not row.get("withdrawn")]
     duplicate = any(count > 1 for count in Counter(row["car"] for row in rows).values())
     timestamps = {(row.get("source_url"), row.get("captured_at"), row.get("start_at"))
@@ -56,8 +56,6 @@ def race_positions(rows):
                 if position != cross_check:
                     raise ValueError(f"Rank verification failed for {field}/{car}")
                 tied = ordered.count(value) > 1
-                if tied:
-                    reason = "tie_rule_not_approved"
             ranks[car][field] = {
                 "observed": row.get(field), "position": position, "tied": tied,
                 "reason": reason, "active_count": len(active),
