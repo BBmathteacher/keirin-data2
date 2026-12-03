@@ -23,7 +23,7 @@ render();</script><script type="module">
 const dialog=document.getElementById('login'),status=document.getElementById('authStatus'),form=document.getElementById('loginForm');let auth,signIn,signOut;
 document.getElementById('closeLogin').onclick=()=>dialog.close();
 document.getElementById('mode').onclick=async()=>{if(admin&&auth){await signOut(auth);return;}dialog.showModal();};
-form.onsubmit=async e=>{e.preventDefault();if(!auth){status.textContent='Firebase設定が未完了です。';return;}try{await signIn(auth,document.getElementById('email').value,document.getElementById('password').value);document.getElementById('password').value='';}catch{status.textContent='ログインできませんでした。認証情報を確認してください。';}};
+form.onsubmit=async e=>{e.preventDefault();if(!auth){status.textContent='Firebase設定が未完了です。';return;}try{await signIn(auth,document.getElementById('email').value,document.getElementById('password').value);document.getElementById('password').value='';}catch(err){const code=err.code||'unknown';const messages={'auth/invalid-credential':'メールアドレスまたはパスワードを確認してください。','auth/invalid-api-key':'Firebase APIキーの設定を確認してください。','auth/operation-not-allowed':'メール／パスワード認証が無効です。','auth/unauthorized-domain':'Firebaseの承認済みドメインを確認してください。','auth/network-request-failed':'通信エラーです。'};status.textContent=(messages[code]||'ログインできませんでした。')+' ('+code+')';}};
 try{
 const cfg=await fetch('./auth-config.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()});
 if(!cfg.firebase?.apiKey||!cfg.adminUid)throw Error();
