@@ -25,3 +25,15 @@ python run_pipeline.py --raw-dir /path/to/collector-output --out runs/replay
 再処理には既存の収集形式 `detail_raw/manifest.json` と、各レースの `<race_id>.html` および `<race_id>.json` が必要です。抽出済みテーブルのうち、車番・級班と決まり手を含む出走者表、または「直近4ヶ月の成績」の複数行見出しを持つ出走者表を使います。識別できない表は変換エラーとして記録します。
 
 モデル評価には、確認済みの原本に付与された `record_type: pre_race`、`source_status: verified_pre_race`、タイムゾーン付きの `fetched_at`・`start_at` が必要です。A級・S級の F1 モデルには明示的な `meeting_grade: F1` も必要です。ライブ収集では、原本に明記された開催日・発走予定時刻と取得時刻を照合します。時刻を確認できない場合は未確認のままとし、結果表がある原本は分析対象から外します。取得時点が未確認のデータの記述統計には、その状態が付きます。欠損は補完せず、ライン情報は欠損として監査します。研究モデルの結果には、A/S の明文化された条件を満たした項目の点数のみ掲載し、チャレンジの暫定配点・総合得点・最終ランクは掲載しません。
+
+### Firebase と読み戻し
+
+通常の実行では `firebase/payload.json` と `firebase/status.json` を生成し、Firestore へ接続せずに文書形式を検証します。JSON には、研究モデルの結果とレース・取得時点の監査を収録します。出走者名、収集原本、認証情報は収録しません。モデル対象が0件でも監査のみの文書を生成できます。
+
+既存の認証変数が設定された環境では、Firebase Admin SDK（`python -m pip install -r requirements-firebase.txt`）を導入し、次のように実行できます。
+
+```bash
+python run_pipeline.py --out runs/firebase --publish-firestore
+```
+
+この実行は `keirin_analytics_runs` に新規文書を作成し、読み戻した文書全体を保存前の内容と照合します。一致した場合に `firebase/readback.json` を生成します。`--run-id` を指定する場合は未使用のIDを選びます。文書がサイズ上限に近い場合は保存前にエラーになります。

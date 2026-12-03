@@ -11,9 +11,11 @@ import shutil
 import subprocess
 import sys
 import unicodedata
+from uuid import uuid4
 
 from bs4 import BeautifulSoup
 
+from analytics_pipeline_export import export
 from audit_v06 import audit
 from integration_v096 import evaluate_grade
 from pipeline import run, write
@@ -267,7 +269,11 @@ def main(argv=None):
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--raw-dir", type=Path, help="Replay a collector output directory")
     source.add_argument("--date", type=date.fromisoformat, help="Live target date in Japan")
+    parser.add_argument("--run-id", help="Unique Firestore document ID (default: generated)")
+    parser.add_argument("--publish-firestore", action="store_true",
+                        help="Create a Firestore document and verify its full readback")
     args = parser.parse_args(argv)
+    run_id = args.run_id or uuid4().hex
     output = args.out.resolve()
     raw = output / "raw"
     archive = args.raw_dir.resolve() if args.raw_dir else None
@@ -286,6 +292,8 @@ def main(argv=None):
                 shutil.copytree(archive, raw, dirs_exist_ok=True)
             else:
                 env = os.environ.copy()
+                env.pop("FIREBASE_SERVICE_ACCOUNT_JSON", None)
+                env.pop("FIREBASE_PROJECT_ID", None)
                 if args.date:
                     env["TARGET_DATE"] = args.date.isoformat()
                 collector = Path(__file__).resolve().with_name("main.py")
@@ -297,8 +305,11 @@ def main(argv=None):
             write(output / "converted" / "riders.csv", rows, RIDER_FIELDS)
             stage = "analysis"
             analyze(rows, output, errors)
+            stage = "firebase"
+            result = export(output, run_id, publish=args.publish_firestore)
+            save_json(output / "firebase" / "status.json", result)
         except (OSError, ValueError, TypeError, KeyError, AttributeError,
-                subprocess.CalledProcessError) as exc:
+                RuntimeError, subprocess.CalledProcessError) as exc:
             errors.write(f"{stage}: {exc}\n")
             print(f"{stage}: {exc}; see {output / 'errors'}", file=sys.stderr)
             return 1

@@ -27,7 +27,10 @@ def validate_payload(payload: dict[str, Any]) -> dict[str, Any]:
     if version not in {"0.96", "0.98"}:
         raise ValueError("unsupported payload version")
     models = payload.get("models")
-    if not isinstance(models, dict) or not models:
+    audit = payload.get("audit")
+    empty_pipeline = (payload.get("format") == "research_pipeline_v1"
+                      and isinstance(audit, dict) and audit.get("evaluated_rows") == 0)
+    if not isinstance(models, dict) or (not models and not empty_pipeline):
         raise ValueError("models must be a non-empty object")
     unknown = set(models) - ALLOWED_MODELS
     if unknown:
@@ -59,7 +62,7 @@ def build_document(payload: dict[str, Any], run_id: str, source: str = "github-a
 
 
 def publish_document(document: dict[str, Any], *, firestore_client=None,
-                     collection: str = COLLECTION_DEFAULT):
+                     collection: str = COLLECTION_DEFAULT, create_only: bool = False):
     if firestore_client is None:
         try:
             import firebase_admin
@@ -78,7 +81,11 @@ def publish_document(document: dict[str, Any], *, firestore_client=None,
                 "projectId": os.environ.get("FIREBASE_PROJECT_ID") or service_account.get("project_id")
             })
         firestore_client = firestore.client()
-    firestore_client.collection(collection).document(document["run_id"]).set(document, merge=True)
+    reference = firestore_client.collection(collection).document(document["run_id"])
+    if create_only:
+        reference.create(document)
+    else:
+        reference.set(document, merge=True)
     return {"collection": collection, "document_id": document["run_id"], "status": "published"}
 
 

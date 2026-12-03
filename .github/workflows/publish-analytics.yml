@@ -2,34 +2,57 @@ name: Publish scoring result to Firebase Analytics
 on:
   workflow_dispatch:
     inputs:
+      target_date:
+        description: "Pipeline collection date in Japan (YYYY-MM-DD; blank uses today)"
+        type: string
       input_file:
-        description: "Path to a prepared research-only JSON payload"
-        required: true
-        default: "analytics_payload.json"
+        description: "Optional prepared payload path (blank runs the pipeline)"
         type: string
       run_id:
-        description: "Unique Firestore document ID"
-        required: true
+        description: "Firestore document ID (blank generates a unique ID)"
         type: string
       publish_firestore:
-        description: "Write to Firestore (requires repository secrets)"
-        required: true
+        description: "Write to Firestore and verify readback"
         default: false
         type: boolean
+
 permissions:
   contents: read
+
 jobs:
   validate-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Test publisher and readback
-        run: python -m unittest test_firebase_analytics_v098 test_analytics_readback_v099 -v
-      - name: Validate payload without writing
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run tests
+        run: python -m unittest discover -v
+      - name: Install Firebase Admin
+        if: ${{ inputs.publish_firestore }}
+        run: python -m pip install -r requirements-firebase.txt
+      - name: Run integrated pipeline
+        if: ${{ inputs.input_file == '' }}
+        env:
+          TARGET_DATE_INPUT: ${{ inputs.target_date }}
+          RUN_ID: ${{ inputs.run_id }}
+          PUBLISH_FIRESTORE: ${{ inputs.publish_firestore }}
+          FIREBASE_PROJECT_ID: ${{ inputs.publish_firestore && secrets.FIREBASE_PROJECT_ID || '' }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ inputs.publish_firestore && secrets.FIREBASE_SERVICE_ACCOUNT_JSON || '' }}
+        run: |
+          args=(--out pipeline-output --run-id "${RUN_ID:-pipeline-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}}")
+          if [[ -n "$TARGET_DATE_INPUT" ]]; then args+=(--date "$TARGET_DATE_INPUT"); fi
+          if [[ "$PUBLISH_FIRESTORE" == true ]]; then
+            : "${FIREBASE_SERVICE_ACCOUNT_JSON:?FIREBASE_SERVICE_ACCOUNT_JSON secret is missing}"
+            args+=(--publish-firestore)
+          fi
+          python run_pipeline.py "${args[@]}"
+      - name: Validate prepared payload
+        if: ${{ inputs.input_file != '' }}
         env:
           INPUT_FILE: ${{ inputs.input_file }}
           RUN_ID: ${{ inputs.run_id }}
@@ -38,26 +61,33 @@ jobs:
           import json, os
           from pathlib import Path
           from scripts.publish_analytics import build_document
-          build_document(json.loads(Path(os.environ['INPUT_FILE']).read_text(encoding='utf-8')), os.environ['RUN_ID'])
-          print('Research payload validated')
+          run_id = os.environ["RUN_ID"] or f"pipeline-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
+          build_document(json.loads(Path(os.environ["INPUT_FILE"]).read_text(encoding="utf-8")), run_id)
+          print("Research payload validated")
           PY
-      - name: Install Firebase Admin
-        if: ${{ inputs.publish_firestore }}
-        run: python -m pip install -r requirements-firebase.txt
-      - name: Publish Firestore document
-        if: ${{ inputs.publish_firestore }}
+      - name: Publish prepared payload
+        if: ${{ inputs.input_file != '' && inputs.publish_firestore }}
         env:
           INPUT_FILE: ${{ inputs.input_file }}
           RUN_ID: ${{ inputs.run_id }}
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
         run: |
-          python scripts/publish_analytics.py --input "$INPUT_FILE" --run-id "$RUN_ID"
-          python scripts/verify_analytics.py --run-id "$RUN_ID"
-      - name: Upload source payload
-        if: always()
+          run_id="${RUN_ID:-pipeline-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}}"
+          python scripts/publish_analytics.py --input "$INPUT_FILE" --run-id "$run_id"
+          python scripts/verify_analytics.py --run-id "$run_id"
+      - name: Upload pipeline reports
+        if: always() && inputs.input_file == ''
         uses: actions/upload-artifact@v7
         with:
-          name: scoring-analytics-${{ github.run_number }}
+          name: scoring-analytics-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: ignore
+          path: |
+            pipeline-output/firebase/
+      - name: Upload prepared payload
+        if: always() && inputs.input_file != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: scoring-analytics-${{ github.run_id }}-${{ github.run_attempt }}
           if-no-files-found: warn
           path: ${{ inputs.input_file }}
