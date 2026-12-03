@@ -73,3 +73,11 @@ docker compose -f deploy/compose.yaml up -d --build
 ```
 
 GitHub Actions の手動実行で `verify_admin` を選ぶと、既存 GitHub Secrets を使い、両経路のロック競合、認証済み管理者の一括実行、Firebase 保存・読み戻し、画面反映を検証します。定時実行は設定していません。
+
+### 研究データの永続保存
+
+Actions の手動実行で研究版ブランチを選び、`archive_date` に日本時間の対象日（例 `2026-12-01`）を入力します。このモードは公開用コレクションと Pages を更新しません。集計の受領書だけを Actions の成果物にし、原本・変換結果・監査・エラーは別の Firestore コレクション `keirin_research_archive_v1` に保存します。 CLI では `python research_archive.py --date 2026-12-01 --out research-dec01 --store` を使えます。
+
+復元後の `indexed/YYYY-MM-DD/場コード/RR/` に発走前・結果・事後に取得した選手表・取得情報を個別に配置します。`raw/`、`converted/`、`analysis/`、`audit/`、`errors/` と処理時間も同じアーカイブに保存します。「ライン」は原本の並び予想を保持します。確定結果の取得から発走前の情報は復元しません。
+
+原本と成果物は圧縮後に暗号化し、内容ハッシュで分割保存します。既存チャンクを上書きせず、読み戻して復号・一致確認した後だけアーカイブの目録を登録します。当該実行で使ったサービスアカウントの鍵が復号に必要です。鍵を更新する場合、元の鍵を秘密管理下で保持してください。その鍵をサーバー側で設定した環境で `python research_archive.py --restore <archive-id> --out restored-run` を実行できます。データ量の報告は暗号化したチャンクの実測値で、Firestore の索引・文書などの管理用オーバーヘッドは含みません。

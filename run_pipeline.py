@@ -287,7 +287,7 @@ def analyze(rows, output, errors):
     })
 
 
-def collect(output, target_date=None, archive=None, *, pass_fds=(), timeout=None):
+def collect(output, target_date=None, archive=None, *, pass_fds=(), timeout=None, historical=False):
     raw = output / "raw"
     if archive:
         shutil.copytree(archive, raw, dirs_exist_ok=True)
@@ -297,6 +297,8 @@ def collect(output, target_date=None, archive=None, *, pass_fds=(), timeout=None
                     "ANALYTICS_ADMIN_TOKEN", "ANALYTICS_ADMIN_TOKEN_FILE",
                     "FIREBASE_SERVICE_ACCOUNT_JSON_FILE", "FIREBASE_PROJECT_ID_FILE"):
             env.pop(key, None)
+        if historical:
+            env["HISTORICAL_LIST"] = "1"
         if target_date:
             env["TARGET_DATE"] = target_date.isoformat()
         collector = Path(__file__).resolve().with_name("main.py")
