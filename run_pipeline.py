@@ -20,11 +20,13 @@ from audit_v06 import audit
 from integration_v096 import evaluate_grade
 from pipeline import run, write
 from provenance import FEATURES, inspect, timestamp
+from scoring_evidence import (attach_eligible_inputs, model_evidence, race_positions,
+                              rider_evidence)
 
 
 METADATA = ("record_type", "source_status", "source_url", "captured_at", "start_at",
             "meeting_grade")
-RIDER_FIELDS = tuple(dict.fromkeys((*FEATURES, *METADATA)))
+RIDER_FIELDS = tuple(dict.fromkeys((*FEATURES, *METADATA, "withdrawn")))
 ALIASES = {
     "車番": "car", "級班": "grade", "選手名": "name", "府県": "prefecture",
     "年齢": "age", "期別": "term", "競走得点": "score", "脚質": "style",
@@ -173,6 +175,11 @@ def extract(raw):
                 raise ValueError(f"Unexpected rider row width: {race_id}")
             row = {key: value.strip() for key, value in zip(names, cells)
                    if key in FEATURES or key == "rider_identity"}
+            row["source_table"] = "直近4ヶ月の成績" if grouped else "出走者表"
+            row["withdrawn"] = any(
+                re.search(r"[（(]\s*欠車\s*[）)]", cell) or cell.strip() == "欠車"
+                for cell in cells
+            )
             identity = row.pop("rider_identity", "")
             if identity:
                 match = re.fullmatch(r"(.+)[ \t]+([^ \t/]+)/(\d+)/(\d+)(?:\s+（欠車）)?",
@@ -206,12 +213,14 @@ def model_input(row):
 
 def analyze(rows, output, errors):
     checks, research = [], []
+    by_race = {}
     meetings = {}
     for row in rows:
         check = inspect(row)
         status = check["snapshot_status"]
         checks.append({key: row[key] for key in ("race_id", "car", *METADATA)} | check)
         row = dict(row, source_status=status)
+        by_race.setdefault(row["race_id"], []).append(row)
         if status != "result_excluded":
             research.append(row)
             if row["meeting_grade"]:
@@ -225,21 +234,33 @@ def analyze(rows, output, errors):
                    for row, check in zip(rows, checks)], [])
     write(output / "audit" / "races.csv", races, AUDIT_FIELDS)
     _, descriptive = run(
-        [row for row in research if row["source_status"] in ("verified_pre_race", "unverified")],
+        [row for row in research if row["source_status"] in ("verified_pre_race", "unverified") and not row.get("withdrawn")],
         [], meetings,
     )
     write(output / "analysis" / "riders.csv", descriptive, ANALYSIS_FIELDS)
 
     blocked = {race["race_id"] for race in races
                if race["rate_mismatch"] or "duplicate_car" in race["flags"].split(";")}
-    results = []
+    results, all_evidence = [], []
+    positions = {race_id: race_positions(group) for race_id, group in by_race.items()}
+    participants = {race_id: {row["car"]: bool(row.get("withdrawn")) for row in group}
+                    for race_id, group in by_race.items()}
+    for row in (row for group in by_race.values() for row in group
+                if row["source_status"] == "result_excluded"):
+        race_id = row["race_id"]
+        item = rider_evidence(row, positions[race_id][row["car"]], participants[race_id])
+        all_evidence.append(dict(item, race_id=race_id, car=row["car"], status="result_excluded"))
     for race in races:
         if race["race_id"] in blocked:
             errors.write(f"audit {race['race_id']}: {race['flags']}\n")
     for row in research:
         result = {key: row[key] for key in ("race_id", "car", "grade", "source_status")}
         result.update(models={}, final_score_allowed=False)
-        if row["source_status"] != "verified_pre_race":
+        race_id = row["race_id"]
+        item = rider_evidence(row, positions[race_id][row["car"]], participants[race_id])
+        if row.get("withdrawn"):
+            result["status"] = "withdrawn"
+        elif row["source_status"] != "verified_pre_race":
             result["status"] = "snapshot_not_verified"
         elif row["race_id"] in blocked:
             result["status"] = "audit_failed"
@@ -247,7 +268,10 @@ def analyze(rows, output, errors):
             result["status"] = "meeting_not_confirmed_f1"
         else:
             try:
-                evaluation = evaluate_grade(row["grade"], model_input(row),
+                checked_row = dict(row, **{field: None for field in RATES
+                                           if item["rates"][field]["status"] != "matched"})
+                values = attach_eligible_inputs(model_input(checked_row), item)
+                evaluation = evaluate_grade(row["grade"], values,
                                             meeting=row["meeting_grade"] or None)
             except (ValueError, OverflowError) as exc:
                 errors.write(f"analysis {row['race_id']}/{row['car']}: {exc}\n")
@@ -255,6 +279,7 @@ def analyze(rows, output, errors):
             else:
                 result["status"] = evaluation["status"]
                 for name, model in evaluation["models"].items():
+                    item["models"][name] = model_evidence(name, model, row, item)
                     if name == "challenge_escape":
                         result["models"][name] = {"status": model["status"],
                                                   "missing": model["missing"]}
@@ -271,6 +296,7 @@ def analyze(rows, output, errors):
                             },
                         }
         results.append(result)
+        all_evidence.append(dict(item, race_id=race_id, car=row["car"], status=result["status"]))
 
     race_details = {
         row["race_id"]: {key: row.get(key) for key in ("race_name", "start_at", "line_prediction")}
@@ -278,6 +304,7 @@ def analyze(rows, output, errors):
     }
     save_json(output / "audit" / "race_details.json", race_details)
     save_json(output / "analysis" / "models.json", results)
+    save_json(output / "analysis" / "evidence.json", all_evidence)
     save_json(output / "audit" / "summary.json", {
         "races": len(races),
         "converted_rows": len(rows),

@@ -72,7 +72,7 @@ def evaluate_model(model_id, lead, partner=None, *, meeting="F1", config=None):
 
     # Rank field is explicit: <field>_rank=1 means highest count in this race.
     rank_value = _number(lead, f"{race_field}_rank", integer=True)
-    first_points = cond["race_first"]["points"] if rank_value == 1 else None
+    first_points = cond["race_first"]["points"] if race_count is not None and rank_value == 1 else None
     components["race_first"] = {"field": race_field, "value": race_count, "rank": rank_value,
                                  "points": first_points}
 

@@ -7,6 +7,47 @@ from pathlib import Path
 def load(path):
     with open(path, encoding='utf-8-sig', newline='') as f: return list(csv.DictReader(f))
 
+COUNT_FIELDS = ("first", "second", "third", "other")
+RATE_FIELDS = {"win": 1, "top2": 2, "top3": 3}
+
+
+def check_rate(row, field):
+    """Return source values, the checked denominator, and the audit outcome."""
+    counts = {key: row.get(key) for key in COUNT_FIELDS}
+    result = {"reported": row.get(field), "counts": counts, "denominator": None,
+              "status": "unavailable", "reason": None, "recalculated": None}
+    if any(value in (None, "") for value in counts.values()):
+        result["reason"] = "missing_finish_counts"
+        return result
+    try:
+        parsed = [int(value) for value in counts.values()]
+        if min(parsed) < 0:
+            raise ValueError
+    except (TypeError, ValueError):
+        result["reason"] = "invalid_finish_counts"
+        return result
+    result["denominator"] = sum(parsed)
+    if not result["denominator"]:
+        result["reason"] = "zero_denominator"
+        return result
+    if result["reported"] in (None, ""):
+        result["reason"] = "missing_reported_rate"
+        return result
+    try:
+        reported = Decimal(result["reported"])
+        if not reported.is_finite() or not 0 <= reported <= 100:
+            raise ValueError
+    except (InvalidOperation, TypeError, ValueError):
+        result["reason"] = "invalid_reported_rate"
+        return result
+    expected = Decimal(100) * sum(parsed[:RATE_FIELDS[field]]) / result["denominator"]
+    result["recalculated"] = str(expected)
+    result["status"] = ("mismatch" if abs(expected - reported) > Decimal("0.1") else "matched")
+    if result["status"] == "mismatch":
+        result["reason"] = "outside_rate_tolerance"
+    return result
+
+
 def audit(riders, lines):
     races=defaultdict(list); groups=defaultdict(list)
     for r in riders: races[r['race_id']].append(r)
@@ -21,13 +62,13 @@ def audit(riders, lines):
         if ls and any(l.get('competition_status')!='verified' for l in ls): flags.append('competition_unverified')
         if any(r.get('source_status')!='verified_pre_race' for r in rs): flags.append('snapshot_unverified')
         for r in rs:
-            for field,n in [('win',1),('top2',2),('top3',3)]:
-                try:
-                    counts=[int(r[k]) for k in ('first','second','third','other')]; rate=Decimal(r[field]); total=sum(counts)
-                    if min(counts)<0 or not total or not rate.is_finite() or not 0<=rate<=100: raise ValueError()
-                    checked+=1
-                    if abs(100*Decimal(sum(counts[:n]))/total-rate)>Decimal('0.1'): mismatch+=1
-                except (ValueError,InvalidOperation,KeyError,TypeError): unavailable+=1
+            if r.get("withdrawn") in (True, "True"):
+                continue
+            for field in RATE_FIELDS:
+                status = check_rate(r, field)["status"]
+                checked += status != "unavailable"
+                mismatch += status == "mismatch"
+                unavailable += status == "unavailable"
         if mismatch: flags.append('rate_mismatch')
         if unavailable: flags.append('rate_unavailable')
         output.append(dict(race_id=rid,riders=len(rs),challenge=all(r['grade']=='A3' for r in rs),line_rows=len(ls),rate_checked=checked,rate_mismatch=mismatch,rate_unavailable=unavailable,flags=';'.join(flags)))
