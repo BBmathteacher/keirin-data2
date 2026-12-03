@@ -7,3 +7,21 @@ Ver.0.4の既存評価処理を維持し、研究用の項目別集計と欠損�
 0.7: A1/A2 descriptive decision-type counts and shares only. No predictive scoring. Shares use sum of four recorded counts, not race starts. Source snapshot unverified.
 
 0.8: S級の決まり手構成比を集計。F1開催区分・発走前時点は実データでは未確認。正式採点なし。実行: python audit_s_class.py riders.csv
+
+## 研究版の統合実行
+
+Python 3.12 で `python -m pip install -r requirements.txt` を実行してから、ライブ収集または保存済み原本の再処理を選びます。
+
+```bash
+python run_pipeline.py --date 2026-12-02 --out runs/live
+python run_pipeline.py --raw-dir /path/to/collector-output --out runs/replay
+```
+
+`--date` を省略すると、収集プログラムは `TARGET_DATE` または日本時間の当日を使います。出力先には新しいディレクトリを指定します。
+
+- `raw/` に収集した開催一覧・出走表・詳細 HTML と既存の抽出データを保存します。
+- `converted/` に出走者 CSV、`audit/` に取得時点・欠損・着順回数からの率の検算、`analysis/` に記述統計と研究モデルの結果、`errors/` にログを保存します。
+
+再処理には既存の収集形式 `detail_raw/manifest.json` と、各レースの `<race_id>.html` および `<race_id>.json` が必要です。抽出済みテーブルのうち、車番・級班と決まり手を含む出走者表、または「直近4ヶ月の成績」の複数行見出しを持つ出走者表を使います。識別できない表は変換エラーとして記録します。
+
+モデル評価には、確認済みの原本に付与された `record_type: pre_race`、`source_status: verified_pre_race`、タイムゾーン付きの `fetched_at`・`start_at` が必要です。A級・S級の F1 モデルには明示的な `meeting_grade: F1` も必要です。ライブ収集では、原本に明記された開催日・発走予定時刻と取得時刻を照合します。時刻を確認できない場合は未確認のままとし、結果表がある原本は分析対象から外します。取得時点が未確認のデータの記述統計には、その状態が付きます。欠損は補完せず、ライン情報は欠損として監査します。研究モデルの結果には、A/S の明文化された条件を満たした項目の点数のみ掲載し、チャレンジの暫定配点・総合得点・最終ランクは掲載しません。

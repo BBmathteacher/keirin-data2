@@ -60,6 +60,10 @@ for card_url in sorted(cards):
         time.sleep(1)
         r = requests.get(card_url, timeout=30)
         r.raise_for_status()
+        card_dir = Path("card_raw")
+        card_dir.mkdir(exist_ok=True)
+        card_id = re.search(r"/racecard/(\d{14})/", card_url).group(1)
+        (card_dir / (card_id + ".html")).write_bytes(r.content)
         page = BeautifulSoup(r.content, "html.parser")
         found = set()
         for a in page.find_all("a", href=True):
@@ -71,7 +75,6 @@ for card_url in sorted(cards):
                 continue
             rid = m.group(1)
             print("Candidate:", p.path, "ID length:", len(rid))
-            card_id = re.search(r"/racecard/(\d{14})/", card_url).group(1)
             if not rid.startswith(card_id[:12]):
                 continue
             suffix = rid[12:]
