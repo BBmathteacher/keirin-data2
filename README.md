@@ -52,8 +52,24 @@ GitHub Actions の `Publish scoring result to Firebase Analytics` で `verify_ui
 
 工程別に開始・終了時刻、件数、エラーを保存します。件数の単位は収集がレース、分析・監査が出走者行、保存・読み戻しが文書です。履歴は状態ディレクトリに保存し、画面に直近30実行を表示します。一括実行で失敗したときは後続工程を停止します。失敗工程を再実行した後は、残りの工程を個別に実行できます。Firebase の読み戻しに失敗した場合は、再実行時に同じ文書 ID と保存内容を照合し、既存文書を上書きしません。
 
-管理画面と CLI／GitHub Actions は収集・分析・保存処理を共用します。画面経由の実行は同じ状態ディレクトリのロックで排他制御し、GitHub Actions の手動実行は同じブランチ内で直列化します。別ホストの CLI／Actions 実行までロックは共有されないため、運用で実行経路を重ねないでください。
+管理画面と CLI／GitHub Actions は収集・分析・保存処理を共用します。管理画面と、Firestore へ書き込む GitHub Actions の手動実行は、同じ Firebase プロジェクトの `keirin_analytics_operations/active_run` を共有します。既存文書がある間は新しい実行を拒否し、連続実行中は収集前から保存・読み戻しまで保持します。書き込みなしのテストモードは Firestore に接続せず、共有ロックの対象外です。ライブ CLI を併用するときは `python -m analytics_lock run --executor cli -- python run_pipeline.py --out runs/live --publish-firestore` を使います。
+
+ロックに自動有効期限はありません。実行ホストが落ちた場合は、`python -m analytics_lock inspect` で実行元と所有者を確認します。元のプロセスと Actions が停止済みであることを確認した管理者だけが、`python -m analytics_lock release --stopped-owner <owner>` で解除してください。Firebase アカウントには、この文書の作成・読み取り・削除権限が必要です。ブラウザーには渡しません。
 
 ### 公開構成
 
 既存 GitHub Pages は `main` の静的配信で、サーバー側の Firebase 認証や履歴を扱えません。画面と API は同じ HTTPS オリジンのサーバーに配置し、Pages からそこへリンクする構成を推奨します。リバースプロキシで TLS、アクセス制限とレート制限を適用し、Python サーバーは外部へ直接公開しません。管理者状態は単一サーバーの永続ストレージへ置きます。認証情報はサーバーの秘密管理に保管します。参照専用の公開構成を分離する場合は専用の読み取り権限を使い、管理者用の書き込み権限を共有しません。Pages、Firebase のルール、既存の公開設定はこの実装では変更していません。
+
+`deploy/compose.yaml` は、単一の Linux ホストに Caddy とアプリを配置する構成です。既存ホストを利用できれば追加サーバー契約は不要です。Caddy のみ80/443番を公開し、管理者 API を指定 CIDR とサーバーのトークン認証で制限します。アプリと Firestore の認証はサーバー内部で行い、実行履歴は名前付きボリュームへ保存します。プロキシ直前に CDN 等を追加せず、管理者は固定 IP または VPN の出口 IP を指定します。
+
+公開ホストを用意できたら、DNS をそのホストへ向け、リポジトリ外の2つの秘密ファイルをコンテナの UID 10001 だけが読めるように配置します。一方にランダムな管理者トークン、もう一方に既存 Firebase プロジェクト用サービスアカウント JSON を設定します。次の4つの環境変数を設定し、研究版ブランチからデプロイします。
+
+```bash
+export ANALYTICS_HOST=analytics.example.org
+export ANALYTICS_ADMIN_CIDR=203.0.113.10/32
+export ANALYTICS_ADMIN_TOKEN_PATH=/protected/kp-admin-token
+export ANALYTICS_FIREBASE_ACCOUNT_PATH=/protected/kp-firebase-account.json
+docker compose -f deploy/compose.yaml up -d --build
+```
+
+GitHub Actions の手動実行で `verify_admin` を選ぶと、既存 GitHub Secrets を使い、両経路のロック競合、認証済み管理者の一括実行、Firebase 保存・読み戻し、画面反映を検証します。定時実行は設定していません。

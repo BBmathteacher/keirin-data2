@@ -10,6 +10,7 @@ from threading import Thread
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
+from analytics_lock import Busy, LockUnavailable
 from analytics_pipeline_export import export
 from run_pipeline import collect, convert_and_analyze
 
@@ -51,10 +52,11 @@ def execute_stage(stage, output, earlier, target, run_id, *, lock_fd):
 
 
 class Runs:
-    def __init__(self, directory, execute=execute_stage):
+    def __init__(self, directory, execute=execute_stage, *, shared_lock=None):
         self.root = Path(directory).resolve()
         self.root.mkdir(parents=True, mode=0o700, exist_ok=True)
         self.execute = execute
+        self.shared_lock = shared_lock
         with closing(self.connect()) as db, db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS runs (
@@ -77,14 +79,17 @@ class Runs:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                return
+                return True
             with closing(self.connect()) as db, db:
                 db.execute("""UPDATE events SET status='failed', finished=?,
                            error='サーバー停止により中断されました。' WHERE status='running'""", (now(),))
 
+        return False
+
     def history(self):
-        self.recover_interrupted()
+        locked = self.recover_interrupted()
         with closing(self.connect()) as db:
+            db.execute("BEGIN")
             runs = [dict(row) for row in db.execute(
                 "SELECT * FROM runs ORDER BY created DESC LIMIT 30"
             )]
@@ -95,7 +100,7 @@ class Runs:
             running = db.execute(
                 "SELECT EXISTS(SELECT 1 FROM events WHERE status = 'running')"
             ).fetchone()[0]
-        return {"runs": runs, "busy": bool(running)}
+        return {"runs": runs, "busy": locked or bool(running)}
 
     def start(self, action, target=None, run_id=None):
         if action not in (*STAGES, "all", "retry"):
@@ -108,6 +113,7 @@ class Runs:
         if run_id is not None and not isinstance(run_id, str):
             raise ValueError("無効な実行 ID です。")
         lock = (self.root / "active.lock").open("a")
+        owner = None
         try:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -141,11 +147,20 @@ class Runs:
                     if STAGES.index(action) and STAGES[STAGES.index(action) - 1] not in earlier:
                         raise Conflict("前の工程を完了してください。")
                     stages = (action,)
+                if self.shared_lock is not None:
+                    try:
+                        owner = self.shared_lock.acquire(f"admin:{run_id}")
+                    except Busy as exc:
+                        raise Conflict(str(exc)) from None
                 event_id = self.begin(db, run_id, stages[0])
-            Thread(target=self.work, args=(lock, run_id, target, stages, earlier, event_id),
+            Thread(target=self.work, args=(lock, run_id, target, stages, earlier, event_id, owner),
                    daemon=True).start()
         except BaseException:
-            lock.close()
+            try:
+                if owner is not None:
+                    self.shared_lock.release(owner)
+            finally:
+                lock.close()
             raise
         return run_id
 
@@ -156,26 +171,40 @@ class Runs:
             (run_id, stage, now()),
         ).lastrowid
 
-    def work(self, lock, run_id, target, stages, earlier, event_id):
+    def work(self, lock, run_id, target, stages, earlier, event_id, owner):
         with lock, closing(self.connect()) as db:
-            for index, stage in enumerate(stages):
-                output = self.root / run_id / str(event_id)
-                try:
-                    count = self.execute(stage, output, earlier, target, run_id, lock_fd=lock.fileno())
-                except Exception as exc:
-                    # Keep credentials and dependency exception contents out of HTTP responses.
-                    error = f"{type(exc).__name__}: {STAGE_LABELS[stage]}に失敗しました。"
-                    if isinstance(exc, subprocess.CalledProcessError):
-                        error += f" 収集プログラム終了コード {exc.returncode}。"
-                    elif isinstance(exc, subprocess.TimeoutExpired):
-                        error += " 収集が制限時間を超過しました。"
-                    with db:
-                        db.execute("UPDATE events SET status='failed', finished=?, error=? WHERE id=?",
-                                   (now(), error, event_id))
-                    return
-                earlier[stage] = output
+            try:
+                self.run_stages(db, lock, run_id, target, stages, earlier, event_id)
+            finally:
+                if owner is not None:
+                    try:
+                        self.shared_lock.release(owner)
+                    except LockUnavailable as exc:
+                        with db:
+                            db.execute(
+                                "UPDATE events SET error=? WHERE id=(SELECT MAX(id) FROM events WHERE run_id=?)",
+                                (str(exc), run_id),
+                            )
+
+    def run_stages(self, db, lock, run_id, target, stages, earlier, event_id):
+        for index, stage in enumerate(stages):
+            output = self.root / run_id / str(event_id)
+            try:
+                count = self.execute(stage, output, earlier, target, run_id, lock_fd=lock.fileno())
+            except Exception as exc:
+                # Keep credentials and dependency exception contents out of HTTP responses.
+                error = f"{type(exc).__name__}: {STAGE_LABELS[stage]}に失敗しました。"
+                if isinstance(exc, subprocess.CalledProcessError):
+                    error += f" 収集プログラム終了コード {exc.returncode}。"
+                elif isinstance(exc, subprocess.TimeoutExpired):
+                    error += " 収集が制限時間を超過しました。"
                 with db:
-                    db.execute("UPDATE events SET status='succeeded', finished=?, count=? WHERE id=?",
-                               (now(), count, event_id))
-                    if index + 1 < len(stages):
-                        event_id = self.begin(db, run_id, stages[index + 1])
+                    db.execute("UPDATE events SET status='failed', finished=?, error=? WHERE id=?",
+                               (now(), error, event_id))
+                return
+            earlier[stage] = output
+            with db:
+                db.execute("UPDATE events SET status='succeeded', finished=?, count=? WHERE id=?",
+                           (now(), count, event_id))
+                if index + 1 < len(stages):
+                    event_id = self.begin(db, run_id, stages[index + 1])

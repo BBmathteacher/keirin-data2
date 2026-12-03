@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 
 from admin_runs import Conflict, Runs
+from analytics_lock import FirebaseRunLock, LockUnavailable
 from provenance import timestamp
 from scripts.publish_analytics import ALLOWED_MODELS
 from scripts.verify_analytics import COLLECTION_DEFAULT, get_firestore_client, validate_document
@@ -156,6 +157,8 @@ def create_server(host, port, load=None, *, runs=None, admin_token=None):
                     raise ValueError("無効なリクエストです。")
                 run_id = runs.start(request.get("action"), request.get("target"),
                                     request.get("run_id"))
+            except LockUnavailable as exc:
+                self.send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": str(exc)})
             except Conflict as exc:
                 self.send_json(HTTPStatus.CONFLICT, {"error": str(exc)})
             except (ValueError, TypeError) as exc:
@@ -191,9 +194,11 @@ if __name__ == "__main__":
     parser.add_argument("--port", default=3000, type=int)
     parser.add_argument("--admin-state", type=Path, help="Persistent directory for private admin runs")
     args = parser.parse_args()
+    from deployment_secrets import load_secrets
+    load_secrets()
     token = os.environ.get("ANALYTICS_ADMIN_TOKEN")
     if args.admin_state and not token:
         parser.error("--admin-state requires ANALYTICS_ADMIN_TOKEN")
-    runs = Runs(args.admin_state) if args.admin_state else None
+    runs = Runs(args.admin_state, shared_lock=FirebaseRunLock()) if args.admin_state else None
     with create_server(args.host, args.port, runs=runs, admin_token=token) as server:
         server.serve_forever()

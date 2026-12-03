@@ -294,7 +294,8 @@ def collect(output, target_date=None, archive=None, *, pass_fds=(), timeout=None
     else:
         env = os.environ.copy()
         for key in ("FIREBASE_SERVICE_ACCOUNT_JSON", "FIREBASE_PROJECT_ID",
-                    "ANALYTICS_ADMIN_TOKEN"):
+                    "ANALYTICS_ADMIN_TOKEN", "ANALYTICS_ADMIN_TOKEN_FILE",
+                    "FIREBASE_SERVICE_ACCOUNT_JSON_FILE", "FIREBASE_PROJECT_ID_FILE"):
             env.pop(key, None)
         if target_date:
             env["TARGET_DATE"] = target_date.isoformat()
