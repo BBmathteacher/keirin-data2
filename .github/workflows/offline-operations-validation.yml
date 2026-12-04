@@ -10,10 +10,12 @@ on:
   pull_request:
     branches:
       - release/scoring-v1.0-research
+      - fix/kr-step5a-pipeline
     paths:
       - ".github/workflows/offline-operations-validation.yml"
       - "operations/**"
       - "test_offline_pipeline.py"
+      - "test_library_csv.py"
       - "collection/**"
       - "backtest/**"
       - "scoring/**"
@@ -93,6 +95,34 @@ jobs:
           assert latest["final_score_allowed"] is False
           print("Seven stages completed once; saved results reused")
           PY
+      - name: Verify normalized CSV round trip on saved data
+        shell: bash
+        run: |
+          python - <<'PY'
+          import csv
+          import os
+          from pathlib import Path
+          from collection.replay import SCHEMAS
+          from operations.offline_pipeline import execute, read_json
+          root = Path(os.environ["RUNNER_TEMP"]) / "kr-operations"
+          exports = root / "csv-fixtures"
+          exports.mkdir()
+          kinds = ("pre_race_snapshot", "observed_racecard", "official_result")
+          for kind in kinds:
+              with (exports / f"{kind}.csv").open("x", encoding="utf-8-sig", newline="") as handle:
+                  writer = csv.DictWriter(handle, SCHEMAS[kind])
+                  writer.writeheader()
+                  for source in sorted((root / "validation/normalize").glob(f"*/*/*/*/{kind}.csv")):
+                      with source.open(encoding="utf-8-sig", newline="") as input_file:
+                          writer.writerows(csv.DictReader(input_file))
+          execute(root, "csv-replay", library_csv=sorted(exports.glob("*.csv")))
+          original = read_json(root / "validation/display/management.json")
+          converted = read_json(root / "csv-replay/display/management.json")
+          assert converted["inventory"] == original["inventory"]
+          assert converted["coverage"] == original["coverage"]
+          assert converted["validation"] == original["validation"]
+          print("Normalized CSV round trip matches archived coverage and pairing diagnostics")
+          PY
       - name: Upload local management aggregates
         if: always()
         uses: actions/upload-artifact@v7
@@ -102,4 +132,5 @@ jobs:
             ${{ runner.temp }}/kr-operations/validation/events.jsonl
             ${{ runner.temp }}/kr-operations/validation/display/management.json
             ${{ runner.temp }}/kr-operations/validation/display/latest.json
+            ${{ runner.temp }}/kr-operations/validation/display/coverage.csv
           if-no-files-found: ignore

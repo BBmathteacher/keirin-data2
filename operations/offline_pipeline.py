@@ -1,5 +1,6 @@
 """Run the research pipeline against saved inputs with restartable local stages."""
 import argparse
+from collections import Counter
 from datetime import datetime, timezone
 import fcntl
 import json
@@ -13,9 +14,11 @@ from backtest.engine import digest, encode, evaluate, read_rows, save_report
 from backtest.parallel import report
 from collection.replay import PARSER_VERSION, replay
 from scoring.formal import load_catalog
+from operations.coverage import aggregate, write_csv
+from operations.library_csv import import_csv
 
 STAGES = ("collect", "normalize", "validate", "store", "score", "reconcile", "display")
-VERSION = "1"
+VERSION = "2"
 SEAL = "complete.json"
 
 
@@ -74,7 +77,14 @@ def collect(run, target, config):
         count = len(read_rows(target / "predictions.json"))
     else:
         count = 0
-    return {"archives": len(config["sources"]), "manifest_entries": entries, "prediction_rows": count}
+    for index, source_name in enumerate(config["library_csv"], 1):
+        source = Path(source_name)
+        data = source.read_bytes()
+        with (target / f"library-{index:04}.csv").open("xb") as handle:
+            handle.write(data)
+        if data != source.read_bytes():
+            raise ValueError("CSV changed during offline import")
+    return {"archives": len(config["sources"]), "manifest_entries": entries, "prediction_rows": count, "library_csv_files": len(config["library_csv"])}
 
 
 def normalize(run, target, config):
@@ -86,6 +96,11 @@ def normalize(run, target, config):
         counts["archives"] += 1
         counts["saved_races"] += totals.get("saved_races", 0)
         counts["archives_with_issues"] += bool(status)
+    for path in sorted((run / "collect").glob("library-*.csv")):
+        result = import_csv(path, target / f"source-{path.stem}")
+        counts["saved_races"] += result["saved_races"]
+        counts["library_csv_rows"] = counts.get("library_csv_rows", 0) + result["input_rows"]
+        counts["library_csv_invalid_rows"] = counts.get("library_csv_invalid_rows", 0) + result["invalid_rows"]
     return counts
 
 
@@ -158,9 +173,15 @@ def display(run, target, config):
         "eligible_research_predictions": matching["eligible_research_predictions"],
         "formal_models_held": len(score_report["models"]),
     })
+    diagnostics = read_json(run / "validate" / "diagnostics" / "report.json")
+    coverage = aggregate(saved_groups(run / "store"), diagnostics)
+    write_csv(target / "coverage.csv", coverage)
     write_json(target / "management.json", {"run_id": config["run_id"], "inventory": inventory,
-                                             "reconciliation": matching, "scoring": score_report})
-    return {"display_records": 1, "management_reports": 1}
+        "reconciliation": matching, "scoring": score_report,
+        "coverage": {"denominator": "unique_rider_keys_observed_in_supplied_archives", "groups": coverage},
+        "validation": {"reasons": dict(Counter(row["reason"] for row in diagnostics["races"])),
+                       "unkeyed_input_errors": diagnostics["unkeyed_input_errors"]}})
+    return {"display_records": 1, "management_reports": 1, "coverage_groups": len(coverage)}
 
 
 TASKS = dict(zip(STAGES, (collect, normalize, validate, store, score, reconcile, display)))
@@ -210,7 +231,7 @@ def run_stage(run, stage, config):
     return marker
 
 
-def execute(root, run_id, *, sources=None, predictions=None, prediction_sha=None, stage=None):
+def execute(root, run_id, *, sources=None, library_csv=None, predictions=None, prediction_sha=None, stage=None):
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}", run_id):
         raise ValueError("invalid run ID")
     if stage is not None and stage not in TASKS:
@@ -237,14 +258,17 @@ def execute(root, run_id, *, sources=None, predictions=None, prediction_sha=None
                 raise ValueError("run versions changed; use a new run ID")
             if sources is not None and config["sources"] != [str(source.resolve()) for source in sources]:
                 raise ValueError("archive inputs differ from the saved run")
+            if library_csv is not None and config["library_csv"] != [str(path.resolve()) for path in library_csv]:
+                raise ValueError("CSV inputs differ from the saved run")
             if predictions is not None and (config["predictions"] != str(predictions.resolve()) or
                                              config["prediction_sha256"] != prediction_sha):
                 raise ValueError("prediction input differs from the saved run")
         else:
-            if not sources:
-                raise ValueError("provide archived inputs when creating a run")
+            if not (sources or library_csv):
+                raise ValueError("provide archived or CSV inputs when creating a run")
             config = versions | {"run_id": run_id, "created_at": now(),
-                "sources": [str(source.resolve()) for source in sources],
+                "sources": [str(source.resolve()) for source in sources or []],
+                "library_csv": [str(path.resolve()) for path in library_csv or []],
                 "predictions": str(predictions.resolve()) if predictions else None,
                 "prediction_sha256": prediction_sha}
             # If the process is interrupted, publish either the complete manifest or none.
@@ -260,12 +284,13 @@ def main():
     cli.add_argument("--root", type=Path, required=True)
     cli.add_argument("--run-id", required=True)
     cli.add_argument("--raw-dir", type=Path, action="append")
+    cli.add_argument("--library-csv", type=Path, action="append")
     cli.add_argument("--predictions", type=Path)
     cli.add_argument("--prediction-sha256")
     cli.add_argument("--stage", choices=STAGES)
     args = cli.parse_args()
     try:
-        markers = execute(args.root, args.run_id, sources=args.raw_dir, stage=args.stage,
+        markers = execute(args.root, args.run_id, sources=args.raw_dir, library_csv=args.library_csv, stage=args.stage,
                           predictions=args.predictions, prediction_sha=args.prediction_sha256)
         print(encode([{key: val for key, val in marker.items() if key != "files"}
                        for marker in markers]).decode(), end="")

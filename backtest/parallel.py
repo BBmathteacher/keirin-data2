@@ -53,8 +53,11 @@ def normalized_sources(roots, result_source=None):
                 if not event.get("error") and not event.get("issues"):
                     continue
                 try:
-                    date, venue, number = identity(event["race_id"]).values()
-                    race = (date, venue, int(number))
+                    if "race_key" in event and "race_id" not in event:
+                        race = key(dict(zip(KEY, (*event["race_key"], 1))))[:3]
+                    else:
+                        date, venue, number = identity(event["race_id"]).values()
+                        race = (date, venue, int(number))
                 except (TypeError, ValueError, KeyError):
                     counters[None]["unkeyed_errors"] += 1
                     continue
