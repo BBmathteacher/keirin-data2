@@ -23,12 +23,12 @@ def bank_reference(registry, venue, day, decision):
                   for v in registry if v["period_end"] < day
                   and datetime.fromisoformat(v["available_at"]) <= datetime.fromisoformat(decision)]
     if not candidates:
-        return 0, None, True
+        return 0, None, True, False
     newest, version, venues = max(candidates, key=lambda entry: entry[0])
     if sum(x[0] == newest for x in candidates) != 1:
-        return None, None, True
+        return None, None, True, False
     if venue not in venues:
-        return 0, version, True
+        return 0, version, True, False
     ranks = venues[venue]
     # Reconstruct competition ranks from the underlying counts.
     rate = Fraction(ranks["wins"], ranks["winner_count"])
@@ -37,8 +37,8 @@ def bank_reference(registry, venue, day, decision):
     down = sorted(rates).index(rate) + 1
     bonus = 20 if up < 5 else 10 if up < 10 else 5 if up < 13 else 0
     if down <= 7:
-        return (None if bonus else -10), version, False
-    return bonus, version, False
+        return (0 if bonus else -10), version, False, bool(bonus)
+    return bonus, version, False, False
 
 
 def stepped(value, reference, step, base):
@@ -49,19 +49,22 @@ def stepped(value, reference, step, base):
 def reference(rows, cutoff, registry, annotation):
     cars = {row["car_number"]: row for row in rows if not row["withdrawn"]}
     grades = {datum(row, "grade") for row in cars.values()}
-    result = dict(status="excluded", reason="outside_challenge", score=None, selected_car_number=None,
-                  candidates={}, bank_data_version=None, bank_missing=None, missing=[])
+    result = dict(status="excluded", reason="outside_challenge", score=None, raw_sum=None,
+                  selected_car_number=None, candidates={}, bank_data_version=None, bank_missing=None,
+                  bank_overlap=None, contest=None, missing=[])
     if not cars or grades - {"A3", None}:
         return result
     if None in grades:
         return result | dict(status="unscored", reason="grade_unknown", missing=["grade"])
+    contest = annotation.get("contest")
+    result["contest"] = contest
+    if contest is True:
+        return result | dict(reason="direct_contest_confirmed")
     f = {car: {key: datum(row, key) for key in
                ("term", "score", "escape", "top3", "win", "mark", "first", "second", "third", "other")}
          for car, row in cars.items()}
-    if any(fields["term"] is None for fields in f.values()):
-        return result | dict(status="unscored", reason="term_unknown", missing=["term"])
     eligible = sorted(car for car, fields in f.items() if fields["term"] in YOUNG)
-    if not eligible:
+    if not eligible and all(fields["term"] is not None for fields in f.values()):
         return result | dict(reason="no_eligible_term")
     lines = defaultdict(list)
     valid_lines = True
@@ -78,35 +81,38 @@ def reference(rows, cutoff, registry, annotation):
         valid_lines &= [pos for pos, _ in members] == list(range(1, len(members) + 1))
     ordered = {car: [member for _, member in members]
                for members in lines.values() for _, car in members}
-    bank, version, absent = bank_reference(registry, rows[0]["venue_code"], rows[0]["race_date"], cutoff)
-    result.update(bank_data_version=version, bank_missing=absent)
+    if not valid_lines:
+        return result | dict(status="unscored", reason="line_unknown",
+                             missing=["line"] if contest is False else ["line", "contest"])
+    leads = {members[0][1] for members in lines.values() if len(members) >= 2}
+    if any(f[car]["term"] is None for car in leads):
+        return result | dict(status="unscored", reason="term_unknown", missing=["term"])
+    eligible = [car for car in eligible if car in leads]
+    if not eligible:
+        return result | dict(reason="no_eligible_lead")
+    if contest is None:
+        return result | dict(status="unscored", reason="direct_contest_unknown", missing=["contest"])
+    bank, version, absent, overlap = bank_reference(registry, rows[0]["venue_code"], rows[0]["race_date"], cutoff)
+    result.update(bank_data_version=version, bank_missing=absent, bank_overlap=overlap)
     stage = {"予選": 10, "準決勝": 5, "一般": 5, "選抜": 5, "決勝": 0}.get(annotation.get("race_type"))
     tie_keys = []
     for car in eligible:
         entry = {"status": "unscored", "score": None, "second_car_number": None, "items": {}, "missing": []}
         result["candidates"][car] = entry
-        if not valid_lines:
-            entry.update(reason="line_unknown", missing=["line"])
-            continue
         main = ordered[car]
-        if len(main) == 1:
-            entry.update(status="excluded", reason="solo")
-            continue
-        if main[0] != car:
-            entry.update(reason="lead_or_second_unresolved", missing=["second"])
-            continue
+        rivals = set(f) - set(main)
         second = main[1]
         entry["second_car_number"] = second
         missing = {f"car_{number}.{key}" for number, fields in f.items()
-                   for key in ("escape", "score", "win", "term") if fields[key] is None}
+                   for key in ("escape", "score", "win") if fields[key] is None}
+        missing.update(f"car_{number}.term" for number in rivals if f[number]["term"] is None)
         missing.update(f"car_{number}.{key}" for number, keys in
                        ((car, ("top3",)), (second, ("top3", "mark")))
                        for key in keys if f[number][key] is None)
         counts = [f[car][key] for key in ("first", "second", "third", "other")]
         if None in counts:
             missing.add(f"car_{car}.starts")
-        contest = annotation.get("contest", {}).get(str(car))
-        for key, value in (("contest", contest), ("bank", bank), ("race_type", stage)):
+        for key, value in (("bank", bank), ("race_type", stage)):
             if value is None:
                 missing.add(key)
         if missing:
@@ -119,7 +125,6 @@ def reference(rows, cutoff, registry, annotation):
             tied = list(group)
             ranking.update(dict.fromkeys(tied, offset))
             offset += len(tied)
-        rivals = set(f) - set(main)
         high_win = max(v["win"] for v in f.values())
         winning_rivals = [n for n in rivals if f[n]["win"] > 40 or f[n]["win"] == high_win]
         lead, follower = f[car], f[second]
@@ -133,7 +138,6 @@ def reference(rows, cutoff, registry, annotation):
             "second_top3": stepped(follower["top3"], 50, 5, 10),
             "second_mark": min(10, int(follower["mark"])),
             "main_size": min(10, 5 * (len(main) - 2)),
-            "contest": -20 * contest,
             "rival_escape": -5 * sum(f[n]["escape"] >= 5 for n in rivals),
             "rival_rank": -5 * any(ranking[n] == 1 for n in rivals),
             "rival_win": -5 * len(winning_rivals),
@@ -143,17 +147,12 @@ def reference(rows, cutoff, registry, annotation):
             "race_type": stage,
         }
         total = sum(scores.values())
-        if total < 0:
-            entry.update(reason="negative_total_policy_unconfirmed", missing=["negative_total_policy"],
-                         items=scores, raw_sum=total)
-        else:
-            entry.update(status="scored", reason="complete", score=total, items=scores)
-            tie_keys.append((total, lead["top3"], follower["top3"], lead["score"], -car))
+        final = total if total >= 0 else 0
+        entry.update(status="scored", reason="complete", score=final, items=scores, raw_sum=total)
+        tie_keys.append((final, lead["top3"], follower["top3"], lead["score"], -car))
     gaps = sorted({gap for entry in result["candidates"].values() for gap in entry["missing"]})
     if gaps:
         return result | dict(status="unscored", reason="candidate_comparison_incomplete", missing=gaps)
-    if not tie_keys:
-        return result | dict(reason="all_candidates_solo")
     tie_keys.sort(reverse=True)
     best = tie_keys[0]
     why = "only_scored_candidate"
@@ -161,4 +160,4 @@ def reference(rows, cutoff, registry, annotation):
         criteria = ("score", "lead_top3", "second_top3", "lead_competition_score", "car_number")
         why = next(field for field, a, b in zip(criteria, best, tie_keys[1], strict=True) if a != b)
     return result | dict(status="scored", score=best[0], selected_car_number=-best[-1],
-                         reason=why)
+                         raw_sum=result["candidates"][-best[-1]]["raw_sum"], reason=why)

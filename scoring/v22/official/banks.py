@@ -16,12 +16,12 @@ JST = ZoneInfo("Asia/Tokyo")
 INITIAL = "2026-11"
 
 
-def bank_points(ranks, policy):
+def bank_adjustment(ranks, policy):
     upper = next((points for threshold, points in policy["top"] if ranks["rank"] <= threshold), 0)
     bottom = ranks["bottom_rank"] <= policy["bottom"]
     if upper and bottom:
-        return None
-    return policy["bottom_points"] if bottom else upper
+        return 0, True
+    return (policy["bottom_points"] if bottom else upper), False
 
 
 def period_for(month):
@@ -69,7 +69,8 @@ def build_version(path, version, *, initial=False, published_at=None):
     for code, value in ratios.items():
         venues[code].update(rank=1 + sum(other > value for other in ratios.values()),
                             bottom_rank=1 + sum(other < value for other in ratios.values()))
-        venues[code]["points"] = bank_points(venues[code], policy)
+        points, overlap = bank_adjustment(venues[code], policy)
+        venues[code].update(points=points, overlap=overlap)
     return dict(version=version, period_start=period[0], period_end=period[1],
                 available_at=available.astimezone(JST).isoformat(), source_sha256=sha256(raw).hexdigest(),
                 point_policy=policy, venues=dict(sorted(venues.items())))

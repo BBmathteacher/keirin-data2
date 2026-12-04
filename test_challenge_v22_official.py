@@ -28,8 +28,8 @@ def make_rows():
     return [a3(n, **spec) for n, spec in enumerate(specs, 1)]
 
 
-def annotation(contest=None, phase="予選"):
-    return {"race_type": phase, "contest": {"1": False} if contest is None else contest,
+def annotation(contest=False, phase="予選"):
+    return {"race_type": phase, "contest": contest,
             "source_sha256": "b"*64, "capture_id": "a"*64, "evidence": "synthetic fixture"}
 
 
@@ -60,7 +60,7 @@ class OfficialChallengeTests(unittest.TestCase):
         self.assertEqual((result["score"], result["maximum"], result["selected_car_number"]), (120, 120, 1))
         self.assertEqual({key: item["points"] for key, item in result["candidates"][0]["items"].items()}, {
             "lead_escape": 5, "lead_escape_rank": 5, "lead_top3": 15, "lead_win": 10, "lead_starts": 0,
-            "second_rank": 20, "second_top3": 15, "second_mark": 10, "main_size": 10, "contest": 0,
+            "second_rank": 20, "second_top3": 15, "second_mark": 10, "main_size": 10,
             "rival_escape": 0, "rival_rank": 0, "rival_win": 0, "rival_win_extra": 0, "rival_young": 0,
             "bank": 20, "race_type": 10,
         })
@@ -126,19 +126,19 @@ class OfficialChallengeTests(unittest.TestCase):
         update(rows, 2, score=75)
         self.assertEqual(self.run_score(rows)["candidates"][0]["items"]["second_rank"]["points"], 10)
 
-    def test_main_size_and_direct_contest(self):
+    def test_main_size_and_solo_exclusion(self):
         for size, expected in [(1, None), (2, 0), (3, 5), (4, 10), (5, 10)]:
             with self.subTest(size=size):
                 rows = make_rows()
                 for i in range(1, 6):
                     update(rows, i, line=f"1:{i}" if i <= size else f"2:{i-size}")
-                result = self.run_score(rows, annotation({"1": True}))
-                candidate = result["candidates"][0]
+                result = self.run_score(rows)
                 if expected is None:
-                    self.assertEqual(candidate["reason"], "solo")
+                    self.assertEqual((result["reason"], result["candidates"]), ("no_eligible_lead", []))
                 else:
+                    candidate = result["candidates"][0]
                     self.assertEqual(candidate["items"]["main_size"]["points"], expected)
-                    self.assertEqual(candidate["items"]["contest"]["points"], -20)
+                    self.assertNotIn("contest", candidate["items"])
                     self.assertIsNotNone(result["score"])
 
     def test_rival_penalties_stack_and_win_base_is_not_doubled(self):
@@ -182,11 +182,14 @@ class OfficialChallengeTests(unittest.TestCase):
         data[0]["period_end"] = "2026-12-03"
         self.assertTrue(evaluate_bank(context, data)["inputs"]["missing"])
 
-    def test_bank_overlap_is_held(self):
+    def test_bank_overlap_is_scored_as_zero(self):
         data = registry()
         data[0]["venues"] = {"01": {"rank": 1, "bottom_rank": 1, "wins": 0, "winner_count": 2}}
         result = self.run_score(banks=data)
-        self.assertEqual((result["score"], result["missing"]), (None, ["bank"]))
+        self.assertEqual((result["score"], result["missing"]), (100, []))
+        self.assertFalse(result["bank_missing"])
+        self.assertTrue(result["bank_overlap"])
+        self.assertEqual(result["shared_items"]["bank"]["condition"], "bank_rank_overlap_neutralized")
 
     def test_saved_november_snapshot_has_independent_bank_agreement(self):
         from scoring.v22.official.oracle import bank_reference
@@ -198,8 +201,8 @@ class OfficialChallengeTests(unittest.TestCase):
                 ctx = {"venue_code": code, "race_date": "2026-12-05",
                        "cutoff": "2026-12-05T10:00:00+09:00"}
                 result = evaluate_bank(ctx, data)
-                self.assertEqual((result["points"], result["inputs"]["version"], result["inputs"]["missing"]),
-                                 bank_reference(data, code, ctx["race_date"], ctx["cutoff"]))
+                self.assertEqual((result["points"], result["inputs"]["version"], result["inputs"]["missing"],
+                                  result["inputs"]["overlap"]), bank_reference(data, code, ctx["race_date"], ctx["cutoff"]))
 
     def test_equal_totals_use_the_full_comparison_order(self):
         rows = make_rows()[:4]
@@ -209,7 +212,7 @@ class OfficialChallengeTests(unittest.TestCase):
         rows[3] = a3(4, **{k: v["value"] for k, v in rows[1]["features"].items()})
         for car, position in enumerate(("1:1", "1:2", "2:1", "2:2"), 1):
             update(rows, car, line=position)
-        result = self.run_score(rows[::-1], annotation({"1": False, "3": False}))
+        result = self.run_score(rows[::-1], annotation())
         self.assertEqual([c["score"] for c in result["candidates"]], [85, 85])
         self.assertEqual((result["selected_car_number"], result["reason"]), (1, "car_number"))
 
@@ -225,7 +228,7 @@ class OfficialChallengeTests(unittest.TestCase):
         update(rows, 5, term=125, line="2:1", top3=88, win=45, escape=6)
         rows.append(a3(6, term=80, line="2:2", top3=60, win=5, escape=1, score=67, mark=1,
                        first=1, second=1, third=1, other=8))
-        result = self.run_score(rows, annotation({"1": False, "5": False}))
+        result = self.run_score(rows, annotation())
         # Car 5 earns 25 lead + 13 second + 30 context, then loses
         # 5 escape + 5 rank + 5 win + 5 win steps + 5 young rival.
         self.assertEqual([(c["car_number"], c["score"]) for c in result["candidates"]], [(1, 104), (5, 43)])
@@ -245,7 +248,7 @@ class OfficialChallengeTests(unittest.TestCase):
 
     def test_missing_is_not_zero_and_other_models_are_excluded(self):
         for car, field, expected in [(1, "first", "car_1.starts"), (2, "mark", "car_2.mark"),
-                                     (1, "line", "line"), (5, "term", "term"),
+                                     (1, "line", "line"), (5, "term", "car_5.term"),
                                      (5, "escape", "car_5.escape"), (5, "win", "car_5.win")]:
             with self.subTest(field=field):
                 rows = make_rows()
@@ -254,22 +257,80 @@ class OfficialChallengeTests(unittest.TestCase):
         rows = make_rows()
         update(rows, 1, term=127, line="1:2")
         update(rows, 2, line="1:1")
-        self.assertEqual(self.run_score(rows)["missing"], ["second"])
+        self.assertEqual(self.run_score(rows)["reason"], "no_eligible_lead")
         update(rows, 1, term=126)
         self.assertEqual(self.run_score(rows)["reason"], "no_eligible_term")
         update(rows, 1, grade="A2")
         self.assertEqual(self.run_score(rows)["reason"], "outside_challenge")
-        self.assertEqual(self.run_score(context=annotation({}))["missing"], ["contest"])
+        self.assertEqual(self.run_score(context=annotation(None))["missing"], ["contest"])
 
-    def test_negative_total_is_held_for_policy(self):
+    def test_negative_total_is_scored_at_zero_with_raw_sum(self):
         rows = make_rows()
         update(rows, 1, top3=10, win=0, escape=0, score=64, first=0, second=0, third=0, other=0)
         update(rows, 2, top3=5, score=65, mark=0)
         for i in (3, 4, 5):
             update(rows, i, term=129, win=90, escape=10, line=f"{i}:1")
-        result = self.run_score(rows, context=annotation({"1": True}, "決勝"), banks=[])
-        self.assertIn("negative_total_policy", result["missing"])
+        result = self.run_score(rows, context=annotation(False, "決勝"), banks=[])
+        self.assertEqual((result["score"], result["missing"]), (0, []))
         self.assertLess(result["candidates"][0]["raw_sum"], 0)
+        self.assertEqual(result["raw_sum"], result["candidates"][0]["raw_sum"])
+
+    def test_floor_at_minus_one_zero_and_plus_one(self):
+        for mark, raw, points in [(3, -1, 0), (4, 0, 0), (5, 1, 1)]:
+            with self.subTest(raw=raw):
+                rows = make_rows()
+                update(rows, 1, top3=10, win=0, escape=0, score=64, first=0, second=0, third=0, other=0)
+                update(rows, 2, top3=5, score=65, mark=mark)
+                update(rows, 5, term=125, win=60, escape=10, score=78)
+                result = self.run_score(rows, context=annotation(phase="決勝"), banks=[])
+                self.assertEqual((result["score"], result["raw_sum"], result["selected_car_number"]),
+                                 (points, raw, 1))
+
+    def test_eligible_terms_in_second_third_and_solo_positions_are_not_candidates(self):
+        rows = make_rows()
+        for car, term in [(2, 125), (3, 127), (5, 129)]:
+            update(rows, car, term=term)
+        result = self.run_score(rows)
+        self.assertEqual([entry["car_number"] for entry in result["candidates"]], [1])
+        update(rows, 1, term=124)
+        result = self.run_score(rows)
+        self.assertEqual((result["status"], result["reason"], result["candidates"]),
+                         ("excluded", "no_eligible_lead", []))
+
+    def test_contest_race_gate_precedes_candidate_scoring_and_missing_positions(self):
+        rows = make_rows()
+        update(rows, 1, line=None)
+        result = self.run_score(rows, annotation(True))
+        self.assertEqual((result["status"], result["reason"], result["candidates"], result["score"]),
+                         ("excluded", "direct_contest_confirmed", [], None))
+        result = self.run_score(context=annotation(None))
+        self.assertEqual((result["status"], result["reason"], result["missing"], result["score"]),
+                         ("unscored", "direct_contest_unknown", ["contest"], None))
+        with self.assertRaises(ValueError):
+            score_race(make_rows(), CUTOFF, registry(), annotation({"1": False}))
+
+    def test_missing_term_affects_only_eligibility_or_a_required_rival_input(self):
+        rows = make_rows()
+        update(rows, 2, term=None)
+        self.assertEqual(self.run_score(rows)["score"], 120)
+        update(rows, 1, term=124)
+        self.assertEqual(self.run_score(rows)["reason"], "no_eligible_lead")
+        update(rows, 1, term=None)
+        self.assertEqual(self.run_score(rows)["reason"], "term_unknown")
+
+    def test_overlap_only_neutralizes_affected_banks_and_is_distinct_from_missing(self):
+        data = registry()
+        data[0]["venues"] = {f"{i:02d}": {"rank": i, "bottom_rank": 14-i, "wins": 14-i, "winner_count": 14}
+                            for i in range(1, 14)}
+        data[0]["venues"]["07"]["points"] = None  # Immutable legacy artifact.
+        context = {"cutoff": CUTOFF, "race_date": "2026-12-03"}
+        cases = [("06", 10, False, False), ("07", 0, True, False),
+                 ("12", 0, True, False), ("13", -10, False, False), ("14", 0, False, True)]
+        for venue, points, overlap, missing in cases:
+            with self.subTest(venue=venue):
+                result = evaluate_bank(context | {"venue_code": venue}, data)
+                self.assertEqual((result["points"], result["inputs"].get("overlap", False),
+                                  result["inputs"]["missing"]), (points, overlap, missing))
 
     def test_reject_invalid_and_post_race_input(self):
         for field, value in [("top3", 100.01), ("escape", -1), ("mark", 0.5), ("win", float("inf"))]:

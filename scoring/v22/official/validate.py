@@ -23,7 +23,8 @@ def encode(value):
 
 
 def compare(result, independent):
-    fields = ("status", "reason", "score", "selected_car_number", "bank_data_version", "bank_missing", "missing")
+    fields = ("status", "reason", "score", "raw_sum", "selected_car_number", "bank_data_version",
+              "bank_missing", "bank_overlap", "contest", "missing")
     for field in fields:
         yield None, field, independent[field], result[field]
     actual = {c["car_number"]: c for c in result["candidates"]}
@@ -46,7 +47,31 @@ def save(path, rows, fields):
         writer.writerows(rows)
 
 
-def report(archives, registry, annotations, output):
+def compare_revision(baseline, races, output):
+    fields = ("status", "score", "selected_car", "reason")
+    with baseline.open(encoding="utf-8-sig", newline="") as handle:
+        before = list(csv.DictReader(handle))
+    old = {(row["race"], row["capture_id"], row["cutoff"]): row for row in before}
+    if len(old) != len(before) or set(old) != {(r["race"], r["capture_id"], r["cutoff"]) for r in races}:
+        raise ValueError("baseline must contain exactly the same race captures and cutoffs")
+    changes = Counter()
+    rows = []
+    for after in races:
+        key = (after["race"], after["capture_id"], after["cutoff"])
+        previous = old[key]
+        row = {field: after[field] for field in ("race", "capture_id", "cutoff")}
+        for field in fields:
+            value = "" if after[field] is None else str(after[field])
+            different = previous[field] != value
+            row.update({f"{field}_before": previous[field], f"{field}_after": value,
+                        f"{field}_changed": different})
+            changes[field] += different
+        rows.append(row)
+    save(output / "revision_comparison.csv", rows, " ".join(rows[0]))
+    return {"races": len(rows), **{f"{key}_changes": changes[key] for key in fields}}
+
+
+def report(archives, registry, annotations, output, baseline=None):
     counts = Counter()
     race_rows, items, gaps, differences = [], [], [], []
     used = set()
@@ -91,9 +116,11 @@ def report(archives, registry, annotations, output):
             race_rows.append(dict(race=race, capture_id=capture, cutoff=cutoff,
                                   status=result["status"], reason=result["reason"],
                                   score=result["score"], independent_score=independent["score"],
+                                  raw_sum=result["raw_sum"], independent_raw_sum=independent["raw_sum"],
                                   selected_car=result["selected_car_number"],
                                   independent_car=independent["selected_car_number"],
                                   bank_version=result["bank_data_version"], bank_missing=result["bank_missing"],
+                                  bank_overlap=result["bank_overlap"], contest=result["contest"],
                                   agreement=not diff, reproducible=same_replay))
             for candidate in result["candidates"]:
                 car = candidate["car_number"]
@@ -101,6 +128,7 @@ def report(archives, registry, annotations, output):
                     items.append(dict(race=race, capture_id=capture, car=car, second=candidate["second_car_number"],
                                       item=key, points=item["points"], inputs=encode(item["inputs"]),
                                       condition=item["condition"], candidate_score=candidate["score"],
+                                      candidate_raw_sum=candidate["raw_sum"],
                                       independent_points=independent["candidates"].get(car, {}).get("items", {}).get(key)))
                 if candidate["status"] != "scored":
                     gaps.append(dict(race=race, car=car, status=candidate["status"], reason=candidate["reason"],
@@ -115,9 +143,10 @@ def report(archives, registry, annotations, output):
         raise ValueError("missing input archive or annotation capture")
     output.mkdir(exist_ok=True, parents=True)
     save(output / "races.csv", race_rows,
-         "race capture_id cutoff status reason score independent_score selected_car independent_car bank_version bank_missing agreement reproducible")
+         "race capture_id cutoff status reason score independent_score raw_sum independent_raw_sum "
+         "selected_car independent_car bank_version bank_missing bank_overlap contest agreement reproducible")
     save(output / "race_items.csv", sorted(items, key=lambda item: (item["race"], item["car"], item["item"])),
-         "race capture_id car second item points inputs condition candidate_score independent_points")
+         "race capture_id car second item points inputs condition candidate_score candidate_raw_sum independent_points")
     save(output / "unscored_missing.csv", gaps, "race car status reason missing")
     save(output / "discrepancies.csv", differences, "race car item expected actual reason")
     summary = {
@@ -135,6 +164,8 @@ def report(archives, registry, annotations, output):
         "bank_registry_sha256": sha256(encode(registry).encode()).hexdigest(),
         "annotations_sha256": sha256(encode(annotations).encode()).hexdigest(),
     }
+    if baseline is not None:
+        summary["revision_comparison"] = compare_revision(baseline, race_rows, output)
     (output / "validation.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if differences:
         raise ValueError("independent comparison failed; see discrepancies.csv")
@@ -145,10 +176,11 @@ def main():
     cli.add_argument("--archive", type=Path, action="append", required=True)
     cli.add_argument("--bank-dir", type=Path, action="append", default=[])
     cli.add_argument("--annotations", type=Path, required=True)
+    cli.add_argument("--baseline", type=Path, help="pre-change races.csv for the same captures")
     cli.add_argument("--out", type=Path, required=True)
     args = cli.parse_args()
     report(args.archive, load_registry([HERE / "banks", *args.bank_dir]),
-           json.loads(args.annotations.read_text(encoding="utf-8")), args.out)
+           json.loads(args.annotations.read_text(encoding="utf-8")), args.out, args.baseline)
 
 
 if __name__ == "__main__":

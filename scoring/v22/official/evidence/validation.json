@@ -4,18 +4,25 @@
   "scored_races": 13,
   "unscored_races": 7,
   "excluded_races": 6,
-  "bank_zero_fallback_races": 20,
+  "bank_zero_fallback_races": 13,
   "all_races_matching": 26,
   "scored_races_matching": 13,
   "scored_race_agreement_pct": 100.0,
-  "scored_item_comparisons": 323,
-  "scored_item_matches": 323,
-  "comparisons": 697,
-  "comparison_matches": 697,
+  "scored_item_comparisons": 304,
+  "scored_item_matches": 304,
+  "comparisons": 678,
+  "comparison_matches": 678,
   "discrepancies": 0,
   "reproducible_races": 26,
-  "official_output_sha256": "a2ecacaab8486cc65162fe263c22709a1042fc74616ac081cb9fc0a30f3013a7",
-  "rules_sha256": "e9b1bfc7c868223907d0a294133c0580663e5b4ef926d0fc55f475865546ce2c",
+  "official_output_sha256": "7b4891f9eec9da82b60f9a1f00a56fbbbf97305a9802f8567114eb1c6752022e",
+  "rules_sha256": "7e94f20110755e4a13fde3ea7ec9ba3f7ef07cb4c484afc45e98dec1c52270db",
   "bank_registry_sha256": "03185ba368b437bc48cc19b02e610e8371fdfd6335f78254526b6d22ebba6f3e",
-  "annotations_sha256": "ccf094881246d21014a441b2964cb9eeebed19951c8f12a54e3dee468feb132f"
+  "annotations_sha256": "dd30997f455cd5f0dd045e6dfe52963dd5c8a90fe7e1e6bad380cb197043e69b",
+  "revision_comparison": {
+    "races": 26,
+    "status_changes": 0,
+    "score_changes": 0,
+    "selected_car_changes": 0,
+    "reason_changes": 7
+  }
 }

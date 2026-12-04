@@ -10,7 +10,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 from provenance import timestamp
 from scoring.formal import feature, snapshot_context
-from scoring.v22.official.banks import bank_points, load_registry
+from scoring.v22.official.banks import bank_adjustment, load_registry
 
 RULES = json.loads(Path(__file__).with_name("rules.json").read_text(encoding="utf-8"))
 START_FIELDS = ("first", "second", "third", "other")
@@ -61,12 +61,11 @@ def evaluate_second(second, rank):
     }
 
 
-def evaluate_line(size, contest):
+def evaluate_line(size):
     cfg = RULES["line"]
     return {
         "main_size": audit(cfg["four_plus"] if size >= 4 else cfg["three"] if size == 3 else 0,
                            size, "main line size"),
-        "contest": audit(cfg["contest"] if contest else 0, contest, "direct contest on candidate line"),
     }
 
 
@@ -110,12 +109,13 @@ def evaluate_bank(context, registry):
         return audit(0, inputs, "venue unavailable in chosen snapshot")
     if version.get("point_policy", RULES["bank"]) != RULES["bank"]:
         raise ValueError("bank artifact has a different Ver.2.2 point policy")
-    points = bank_points(bank, RULES["bank"])
-    if bank.get("points", points) != points:
+    points, overlap = bank_adjustment(bank, RULES["bank"])
+    # Preserve historical artifacts that stored an unresolved overlap as null.
+    stored = bank.get("points", points)
+    if (stored != points and not (overlap and stored is None)) or bank.get("overlap", overlap) != overlap:
         raise ValueError("stored bank adjustment differs from Ver.2.2")
-    if points is None:
-        return audit(None, inputs, "top and bottom overlap; precedence unspecified")
-    return audit(points, inputs, "escape rate competition rank")
+    return audit(points, inputs | {"overlap": overlap},
+                 "bank_rank_overlap_neutralized" if overlap else "escape rate competition rank")
 
 
 def evaluate_race_type(race_type):
@@ -158,39 +158,30 @@ def validate_annotation(annotation, context):
     if (set(annotation) != fields or annotation["capture_id"] != context["capture_id"]
             or annotation["source_sha256"] != context["source_sha256"]
             or not isinstance(annotation["evidence"], str) or not annotation["evidence"].strip()
-            or not isinstance(annotation["contest"], dict)
-            or any(not re.fullmatch("[1-9]", car) or type(value) is not bool
-                   for car, value in annotation["contest"].items())
+            or (annotation["contest"] is not None and type(annotation["contest"]) is not bool)
             or annotation["race_type"] is not None and not isinstance(annotation["race_type"], str)):
         raise ValueError("context annotation must identify the same pre-race original")
     return annotation
 
 
-def missing_fields(data, car, second):
+def missing_fields(data, car, second, rivals):
     required = defaultdict(set)
     for number in data:
-        required[number].update(("escape", "score", "win", "term"))
+        required[number].update(("escape", "score", "win"))
+    for number in rivals:
+        required[number].add("term")
     required[car].update(("starts", "top3"))
     required[second].update(("top3", "mark"))
     return [f"car_{number}.{key}" for number in sorted(required) for key in sorted(required[number])
             if data[number][key] is None]
 
 
-def score_candidate(car, data, positions, annotation, common):
+def score_candidate(car, data, positions, common):
     candidate = {"car_number": car, "second_car_number": None, "score": None, "items": {}, "missing": []}
-    if positions is None:
-        return candidate | {"status": "unscored", "reason": "line_unknown", "missing": ["line"]}
-    first, second, main = positions[car]
-    if len(main) == 1:
-        return candidate | {"status": "excluded", "reason": "solo"}
-    if first != car or second is None:
-        return candidate | {"status": "unscored", "reason": "lead_or_second_unresolved", "missing": ["second"]}
+    _, second, main = positions[car]
     candidate["second_car_number"] = second
     rivals = {number: values for number, values in data.items() if number not in main}
-    missing = missing_fields(data, car, second)
-    contested = annotation.get("contest", {}).get(str(car))
-    if contested is None:
-        missing.append("contest")
+    missing = missing_fields(data, car, second, rivals)
     missing.extend(key for key, result in common.items() if result["points"] is None)
     if missing:
         return candidate | {"status": "unscored", "reason": "required_input_missing", "missing": missing}
@@ -199,17 +190,15 @@ def score_candidate(car, data, positions, annotation, common):
     items = {
         **evaluate_lead(data[car], max(v["escape"] for v in data.values())),
         **evaluate_second(data[second], ranking[second]),
-        **evaluate_line(len(main), contested),
+        **evaluate_line(len(main)),
         **evaluate_rivals(rivals, ranking, max(v["win"] for v in data.values())),
         **common,
     }
     total = sum(entry["points"] for entry in items.values())
     if total > RULES["maximum"]:
         raise ValueError("sum exceeds the official maximum")
-    if total < 0:
-        return candidate | {"status": "unscored", "reason": "negative_total_policy_unconfirmed",
-                            "missing": ["negative_total_policy"], "items": items, "raw_sum": total}
-    return candidate | {"status": "scored", "reason": "complete", "score": total, "items": items}
+    return candidate | {"status": "scored", "reason": "complete",
+                        "score": max(RULES["minimum"], total), "items": items, "raw_sum": total}
 
 
 def compare_candidates(candidates, data):
@@ -238,39 +227,52 @@ def score_race(rows, cutoff, registry, annotation=None):
     active = {row["car_number"]: row for row in sorted(rows, key=lambda r: r["car_number"]) if not row["withdrawn"]}
     grades = {feature(row, "grade") for row in active.values()}
     result = context | {"model_id": RULES["model"], "model_version": RULES["version"],
-                        "maximum": RULES["maximum"], "candidates": [], "score": None,
+                        "minimum": RULES["minimum"], "maximum": RULES["maximum"],
+                        "candidates": [], "score": None, "raw_sum": None,
                         "selected_car_number": None, "missing": [],
-                        "bank_data_version": None, "bank_missing": None}
+                        "bank_data_version": None, "bank_missing": None, "bank_overlap": None, "contest": None}
     if not active or grades - {"A3", None}:
         return result | {"status": "excluded", "reason": "outside_challenge"}
     if None in grades:
         return result | {"status": "unscored", "reason": "grade_unknown", "missing": ["grade"]}
+    contest = annotation.get("contest")
+    result.update(contest=contest, annotation_evidence=annotation.get("evidence"))
+    if contest is True:
+        return result | {"status": "excluded", "reason": "direct_contest_confirmed"}
     data = read_inputs(active)
     eligible = [car for car, values in data.items() if values["term"] in RULES["terms"]]
-    if any(values["term"] is None for values in data.values()):
-        return result | {"status": "unscored", "reason": "term_unknown", "missing": ["term"]}
-    if not eligible:
+    unknown_terms = [car for car, values in data.items() if values["term"] is None]
+    if not eligible and not unknown_terms:
         return result | {"status": "excluded", "reason": "no_eligible_term"}
     positions = line_positions(active)
+    if positions is None:
+        return result | {"status": "unscored", "reason": "line_unknown",
+                         "missing": ["line"] if contest is False else ["line", "contest"]}
+    leads = {car for car, (first, second, _) in positions.items() if first == car and second is not None}
+    if leads.intersection(unknown_terms):
+        return result | {"status": "unscored", "reason": "term_unknown", "missing": ["term"]}
+    eligible = [car for car in eligible if car in leads]
+    if not eligible:
+        return result | {"status": "excluded", "reason": "no_eligible_lead"}
+    if contest is None:
+        return result | {"status": "unscored", "reason": "direct_contest_unknown", "missing": ["contest"]}
     bank = evaluate_bank(context, registry)
     common = {"bank": bank, "race_type": evaluate_race_type(annotation.get("race_type"))}
-    candidates = [score_candidate(car, data, positions, annotation, common) for car in eligible]
+    candidates = [score_candidate(car, data, positions, common) for car in eligible]
     result.update(candidates=candidates, bank_data_version=bank["inputs"]["version"],
-                  bank_missing=bank["inputs"]["missing"], shared_items=common,
-                  annotation_evidence=annotation.get("evidence"))
+                  bank_missing=bank["inputs"]["missing"], bank_overlap=bank["inputs"].get("overlap", False),
+                  shared_items=common)
     missing = sorted({field for c in candidates for field in c["missing"]})
     if missing:
         return result | {"status": "unscored", "reason": "candidate_comparison_incomplete", "missing": missing}
     ordered = compare_candidates(candidates, data)
-    if not ordered:
-        return result | {"status": "excluded", "reason": "all_candidates_solo"}
     best = ordered[0]
     comparisons = [selection_inputs(candidate, data) for candidate in ordered]
     reason = "only_scored_candidate"
     if len(comparisons) > 1:
         reason = next(key for key, value in comparisons[0].items() if value != comparisons[1][key])
     return result | {"status": "scored", "score": best["score"], "selected_car_number": best["car_number"],
-                     "reason": reason, "selection_order": comparisons}
+                     "raw_sum": best["raw_sum"], "reason": reason, "selection_order": comparisons}
 
 
 def main():
