@@ -40,7 +40,7 @@ def race_key_from_path(path, root):
     return key(dict(zip(KEY, (day, venue, int(race), 1))))[:3]
 
 
-def normalized_sources(roots):
+def normalized_sources(roots, result_source=None):
     buckets = defaultdict(lambda: defaultdict(list))
     counters = defaultdict(Counter)
     for root in roots:
@@ -66,7 +66,10 @@ def normalized_sources(roots):
                 elif set(event["issues"]) - {"legacy"}:
                     counters[race]["structural_errors"] += 1
         found = False
-        for kind in KINDS:
+        kinds = KINDS
+        if result_source is not None:
+            kinds = ("official_result",) if root == result_source else KINDS[:2]
+        for kind in kinds:
             for path in sorted(root.glob(f"*/*/*/{kind}.json")):
                 found = True
                 race = race_key_from_path(path, root)
@@ -290,8 +293,8 @@ def convert_research(accepted, reasons):
             "scores": frozen_scores, "prediction_evidence": prediction_evidence}, [outcome_index[entry] for entry in sorted(outcome_index)]
 
 
-def report(roots, output, predictions=(), expected=(), prediction_digest=None):
-    buckets, counters = normalized_sources(roots)
+def report(roots, output, predictions=(), expected=(), prediction_digest=None, *, result_source=None):
+    buckets, counters = normalized_sources(roots, result_source)
     expected_keys = {key({**race, "car_number": 1})[:3] for race in expected}
     races = sorted(set(buckets) | (set(counters) - {None}) | expected_keys)
     diagnostics, pairs = [], {}

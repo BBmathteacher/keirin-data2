@@ -13,6 +13,7 @@ on:
       - fix/kr-step25-replay
       - fix/kr-step3b-evidence
       - fix/kr-step4a-backtest
+      - fix/kr-step4b-parallel
       - release/scoring-v1.0-research
       - main
     paths:
@@ -22,6 +23,7 @@ on:
       - "backtest/**"
       - "test_backtest_engine.py"
       - "test_backtest_parallel.py"
+      - "test_research_archive_reuse.py"
       - "test_formal_scoring.py"
       - "run_pipeline.py"
       - "research_archive.py"
