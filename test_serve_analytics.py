@@ -5,7 +5,7 @@ from unittest.mock import Mock
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from serve_analytics import create_server, latest_view, view_document
+from serve_analytics import ROOT, create_server, latest_view, view_document
 
 
 def document(run_id="working"):
@@ -82,6 +82,13 @@ class ServeAnalyticsTest(unittest.TestCase):
             finally:
                 server.shutdown()
                 thread.join()
+
+    def test_research_server_keeps_original_html_on_both_routes(self):
+        content = (ROOT / "research.html").read_bytes()
+        self.assertNotEqual(content, (ROOT / "index.html").read_bytes())
+        for route in ("/", "/index.html"):
+            with self.subTest(route=route):
+                self.assertEqual(self.request(lambda: None, route), content)
 
     def test_empty_api(self):
         self.assertEqual(json.loads(self.request(lambda: None)), {"run": None})
