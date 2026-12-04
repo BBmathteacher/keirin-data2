@@ -9,10 +9,10 @@ on:
         description: "Pipeline collection date in Japan (YYYY-MM-DD; blank uses today)"
         type: string
       input_file:
-        description: "Optional prepared payload path (blank runs the pipeline)"
+        description: "Prepared payload (main defaults to analytics_payload.json, research runs the pipeline when blank)"
         type: string
       run_id:
-        description: "Firestore document ID (blank generates a unique ID)"
+        description: "Firestore document ID (required on main, generated on research when blank)"
         type: string
       build_pages_preview:
         description: "Build a static Pages preview artifact without deploying"
@@ -43,8 +43,62 @@ permissions:
   contents: read
 
 jobs:
+  validate-main-payload:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Validate main workflow mode
+        env:
+          RESEARCH_OPTIONS: ${{ inputs.archive_date != '' || inputs.target_date != '' || inputs.build_pages_preview || inputs.deploy_pages || inputs.verify_admin || inputs.verify_ui }}
+        run: |
+          if [[ "$RESEARCH_OPTIONS" == true ]]; then
+            echo "Research pipeline options require a research branch."
+            exit 1
+          fi
+      - name: Test publisher and readback
+        run: python -m unittest test_firebase_analytics_v098 test_analytics_readback_v099 -v
+      - name: Validate payload without writing
+        env:
+          INPUT_FILE: ${{ inputs.input_file || 'analytics_payload.json' }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from scripts.publish_analytics import build_document
+          if not os.environ['RUN_ID'].strip():
+              raise SystemExit('run_id is required on main')
+          build_document(json.loads(Path(os.environ['INPUT_FILE']).read_text(encoding='utf-8')), os.environ['RUN_ID'])
+          print('Research payload validated')
+          PY
+      - name: Install Firebase Admin
+        if: ${{ inputs.publish_firestore }}
+        run: python -m pip install -r requirements-firebase.txt
+      - name: Publish Firestore document
+        if: ${{ inputs.publish_firestore }}
+        env:
+          INPUT_FILE: ${{ inputs.input_file || 'analytics_payload.json' }}
+          RUN_ID: ${{ inputs.run_id }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          python scripts/publish_analytics.py --input "$INPUT_FILE" --run-id "$RUN_ID"
+          python scripts/verify_analytics.py --run-id "$RUN_ID"
+      - name: Upload source payload
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: scoring-analytics-${{ github.run_number }}
+          if-no-files-found: warn
+          path: ${{ inputs.input_file || 'analytics_payload.json' }}
+
   validate-and-publish:
-    if: ${{ inputs.archive_date == '' }}
+    if: ${{ github.ref != 'refs/heads/main' && inputs.archive_date == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

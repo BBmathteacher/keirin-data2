@@ -15,9 +15,10 @@ from scripts.publish_analytics import ALLOWED_MODELS
 from scripts.verify_analytics import COLLECTION_DEFAULT, get_firestore_client, validate_document
 
 ROOT = Path(__file__).resolve().parent / "kp-analytics"
+RESEARCH_TEMPLATE = "research.html"
 STATIC = {
-    "/": ("index.html", "text/html; charset=utf-8"),
-    "/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/": (RESEARCH_TEMPLATE, "text/html; charset=utf-8"),
+    "/index.html": (RESEARCH_TEMPLATE, "text/html; charset=utf-8"),
     "/admin.js": ("admin.js", "text/javascript; charset=utf-8"),
     "/analytics.js": ("analytics.js", "text/javascript; charset=utf-8"),
     "/assets/banner.png": ("assets/banner.png", "image/png"),
