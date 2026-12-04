@@ -1,0 +1,28 @@
+{
+  "evaluation_items": 16,
+  "formal_functional_items": 0,
+  "unresolved_items": 16,
+  "research_items_checked": 5,
+  "formal_scored_races": 0,
+  "formal_matches": 0,
+  "formal_scoring_possible": false,
+  "formal_independent_comparison": "not_run_no_approved_rules",
+  "races": 26,
+  "differences": 0,
+  "research_item_comparisons": 905,
+  "research_item_matches": 905,
+  "research_races_matched": 26,
+  "derived_rank_comparisons": 181,
+  "derived_rank_matches": 181,
+  "reproducible_races": 26,
+  "verified_riders": 181,
+  "bank_available_races": 0,
+  "result_sha256": "6fa26bd49b31991df20ee69e5768df25d23da6eef7627aaf8b61418a7fff8ec7",
+  "bank_input_sha256": "40adae1efccc879efd29e44428db90e712ed5d58cc7984d0c166c01784af239e",
+  "configuration_sha256": "b01ede3d6cd4079f9a009b65c282bc8b216fbdd748d6216a3475e3b223d439bd",
+  "research_rules_sha256": "3d982cd707c598b70abb8d965f2b251c36a82379563931207cedf3b8578b00b5",
+  "input_archive_ids": [
+    "15560141261",
+    "15696029073"
+  ]
+}
