@@ -64,6 +64,20 @@ class CollectionReplayTest(unittest.TestCase):
         self.assertEqual(amounts, [("not_applicable", None), ("ok", 1200), ("ok", 200),
                                    ("not_applicable", None)])
 
+    def test_published_payout_without_finish_table(self):
+        records, _ = self.parse(CARD + RESULT[RESULT.index('<table class="refund_table">'):])
+        self.assertFalse(records["pre_race_snapshot"])
+        self.assertFalse(records["official_result"])
+        self.assertEqual([row["yen"] for row in records["payout"]], [None, 1200, 200, None])
+
+    def test_explicit_refund_is_not_an_unpublished_or_inferred_amount(self):
+        text = CARD + RESULT.replace("1=2</dt><dd>1,200円<span>(3)</span>", "1=2</dt><dd>返還 100円")
+        text = text.replace("2=3</dt><dd>200円", "2=3</dt><dd>返還")
+        records, _ = self.parse(text)
+        refunds = [row for row in records["payout"] if row["status"] == "refund"]
+        self.assertEqual([row["yen"] for row in refunds], [100, None])
+        self.assertEqual([row["combination"] for row in refunds], ["1=2", "2=3"])
+
     def test_legacy_flat_payouts_compare_every_detail(self):
         table = [
             ["2 枠 連", "複", "未発売", "2 車 連", "複", "1=2 90円 (1)",
@@ -128,6 +142,10 @@ class CollectionReplayTest(unittest.TestCase):
                 cards = list(csv.DictReader(handle))
             self.assertEqual((cards[0]["S"], cards[0]["H"], cards[0]["H_status"]),
                              ("0", "", "not_published"))
-            self.assertIn("structured_derivation", (first / "differences.jsonl").read_text())
+            self.assertNotIn("structured_derivation", (first / "differences.jsonl").read_text())
+            coverage = json.loads((first / "coverage.json").read_text())["all"]["all"]
+            self.assertEqual(coverage["derived"], {"score_rank": 4})
+            self.assertEqual(coverage["rates"]["eligible_riders"], 1.0)
+            self.assertGreater(coverage["comparison"]["fields_matched"], 0)
             with self.assertRaises(FileExistsError):
                 replay(source, first)
