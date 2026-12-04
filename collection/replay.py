@@ -18,7 +18,7 @@ from provenance import inspect
 from research_archive import result_tables
 from run_pipeline import extract_race, has_results
 
-PARSER_VERSION = "kdreams-html/1.0.0"
+PARSER_VERSION = "kdreams-html/1.1.0"
 TYPES = ("pre_race_snapshot", "observed_racecard", "official_result", "payout")
 META = ("schema_version", "record_type", "race_date", "venue_code", "race_number",
         "source_url", "captured_at", "capture_id", "source_sha256", "parser_version")
@@ -184,7 +184,7 @@ def payout_comparable(records):
                    for row in records)
 
 
-def compare(race_id, old, old_results, records):
+def compare(race_id, old, old_results, records, metrics):
     differences = []
 
     def add(kind, car, field, left, right, reason):
@@ -196,8 +196,10 @@ def compare(race_id, old, old_results, records):
     for car in sorted(previous.keys() | current.keys()):
         left, right = previous.get(car), current.get(car)
         if left is None or right is None:
+            metrics["riders_unmatched"] += 1
             add("racecard", car, "presence", left is not None, right is not None, "participant_set_differs")
             continue
+        metrics["riders_matched"] += 1
         legacy_eligible = inspect(left)["snapshot_status"] == "verified_pre_race"
         new_eligible = right["record_type"] == TYPES[0]
         if legacy_eligible != new_eligible:
@@ -209,36 +211,48 @@ def compare(race_id, old, old_results, records):
                 previous_positions = [f"{group}:{slot}" for group, cars in enumerate(left["line_prediction"], 1)
                                       for slot, number in enumerate(cars, 1) if number == str(car)]
                 old_value = previous_positions[0] if len(previous_positions) == 1 else None
-            if normalized(old_value, field) == normalized(item["value"], field):
-                if item["status"] == "failed":
-                    add("racecard", car, field, left.get(field), item, "structured_field_failed")
-                continue
             if item["status"] == "derived":
-                reason = "structured_derivation"
+                continue
+            old_normalized = normalized(old_value, field)
+            new_normalized = normalized(item["value"], field)
+            if item["status"] == "failed":
+                reason = "structured_field_failed"
+            elif old_normalized == new_normalized:
+                if new_normalized is not None:
+                    metrics["fields_matched"] += 1
+                else:
+                    metrics["fields_both_missing"] += 1
+                continue
             elif field == "line":
                 reason = "line_position_differs"
-            elif item["status"] == "failed":
-                reason = "structured_field_failed"
-            elif normalized(old_value, field) is None:
+            elif old_normalized is None:
                 reason = "legacy_value_missing"
             else:
                 reason = "published_value_differs"
+            metrics["fields_different"] += 1
             add("racecard", car, field, old_value, item, reason)
     legacy_finish = {int(row["car"]): row["place"] for row in old_results["finish"]
                      if re.fullmatch(r"[1-9]", normalize(row["car"] or ""))}
     current_finish = {row["car_number"]: row["published_place"] for row in records["official_result"]}
     for car in sorted(legacy_finish.keys() | current_finish.keys()):
         left, right = legacy_finish.get(car), current_finish.get(car)
-        if normalize(left or "") != normalize(right or ""):
+        if normalize(left or "") == normalize(right or ""):
+            metrics["results_matched"] += 1
+        else:
+            metrics["results_different"] += 1
             add("official_result", car, "place", left, right, "result_differs")
     legacy_refunds = old_results["payout_table"]
     if records["payout"] or legacy_refunds:
         previous_amounts = legacy_payouts(legacy_refunds)
         if previous_amounts is None:
+            metrics["payout_races_uncomparable"] += 1
             add("payout", None, "representation", len(legacy_refunds), len(records["payout"]),
                 "legacy_payout_table_unstructured" if legacy_refunds else "legacy_payout_table_missing")
         else:
             current_amounts = payout_comparable(records["payout"])
+            intersection = sum((previous_amounts & current_amounts).values())
+            metrics["payout_details_matched"] += intersection
+            metrics["payout_details_different"] += sum((previous_amounts | current_amounts).values()) - intersection
             if previous_amounts != current_amounts:
                 add("payout", None, "details", list((previous_amounts - current_amounts).items()),
                     list((current_amounts - previous_amounts).items()), "payout_details_differ")
@@ -276,6 +290,7 @@ def process(detail, entry, key, output):
         write_records(bundle, records)
         bundle.rename(parent / key[-1])
 
+    comparison = Counter()
     archived_tables = detail / (race_id + ".json")
     try:
         legacy_tables = json.loads(archived_tables.read_text(encoding="utf-8")) if archived_tables.is_file() else tables
@@ -283,14 +298,70 @@ def process(detail, entry, key, output):
         if len({row["car"] for row in previous}) != len(previous):
             raise ValueError("duplicate legacy racecard car")
         old_results = result_tables(legacy_tables)
-        differences = compare(race_id, previous, old_results, records)
+        differences = compare(race_id, previous, old_results, records, comparison)
     except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
         issues["legacy"] = str(exc)
         differences = []
     stats = {kind: len(rows) for kind, rows in records.items()}
     statuses = Counter(feature["status"] for kind in TYPES[:2] for row in records[kind]
                        for feature in row["features"].values())
-    return stats, statuses, issues, differences
+    riders = [row for kind in TYPES[:2] for row in records[kind]]
+    coverage = {
+        "eligibility": Counter(row["eligibility"] for row in riders),
+        "timing": Counter(timing(row) for row in riders),
+        "grades": Counter(row["features"]["grade"]["value"] or "unknown" for row in riders),
+        "payout_statuses": Counter(row["status"] for row in records["payout"]),
+        "tickets": Counter(row["ticket_type"] for row in records["payout"]),
+        "zeros": Counter(field for row in riders for field, item in row["features"].items()
+                         if item["status"] == "ok" and item["value"] == 0),
+        "derived": Counter(field for row in riders for field, item in row["features"].items()
+                           if item["status"] == "derived"),
+        "comparison": comparison,
+        "feature_statuses": statuses,
+        "difference_reasons": Counter(diff["reason"] for diff in differences),
+    }
+    return stats, statuses, issues, differences, coverage
+
+
+def timing(row):
+    captured = timestamp(row["captured_at"])
+    starts = timestamp(row["scheduled_start_at"])
+    if captured is None:
+        return "capture_time_unknown"
+    if starts is None:
+        return "start_time_unknown"
+    return "before_start" if captured < starts else "at_or_after_start"
+
+
+def ratio(numerator, denominator):
+    return numerator / denominator if denominator else None
+
+
+def add_coverage(total, key, stats, coverage):
+    for dimension, identifier in (("all", "all"), ("by_date", key[0]), ("by_venue", key[1]),
+                                  ("by_date_and_venue", "/".join(key[:2]))):
+        group = total.setdefault(dimension, {}).setdefault(identifier, {})
+        group.setdefault("counts", Counter()).update({"races": 1, **stats})
+        for label, counts in coverage.items():
+            group.setdefault(label, Counter()).update(counts)
+
+
+def calculate_rates(coverage):
+    for groups in coverage.values():
+        for group in groups.values():
+            counts, comparison = group["counts"], group["comparison"]
+            group["rates"] = {
+                "eligible_riders": ratio(counts["pre_race_snapshot"],
+                                         counts["pre_race_snapshot"] + counts["observed_racecard"]),
+                "matched_riders": ratio(comparison["riders_matched"],
+                                           comparison["riders_matched"] + comparison["riders_unmatched"]),
+                "matched_fields": ratio(comparison["fields_matched"],
+                                        comparison["fields_matched"] + comparison["fields_different"]),
+                "matched_results": ratio(comparison["results_matched"],
+                                         comparison["results_matched"] + comparison["results_different"]),
+                "matched_payout_details": ratio(comparison["payout_details_matched"],
+                    comparison["payout_details_matched"] + comparison["payout_details_different"]),
+            }
 
 
 def replay(source, output):
@@ -303,6 +374,7 @@ def replay(source, output):
         raise ValueError("empty or invalid archive manifest")
     output.mkdir(parents=True, exist_ok=False)
     seen = set()
+    aggregates = {}
     totals, statuses, reasons = Counter(), Counter(), Counter()
     with (output / "races.jsonl").open("x", encoding="utf-8") as journal, \
             (output / "differences.csv").open("x", encoding="utf-8-sig", newline="") as csv_file, \
@@ -321,7 +393,8 @@ def replay(source, output):
                 if key in seen:
                     raise ValueError("duplicate manifest race key")
                 seen.add(key)
-                stats, fields, issues, differences = process(detail, entry, key, output)
+                stats, fields, issues, differences, coverage = process(detail, entry, key, output)
+                add_coverage(aggregates, key, stats, coverage)
                 totals["saved_races"] += 1
                 totals.update(stats)
                 statuses.update(fields)
@@ -329,7 +402,7 @@ def replay(source, output):
                 for diff in differences:
                     writer.writerow({k: encoded(v) if isinstance(v, (dict, list)) else v for k, v in diff.items()})
                     json_file.write(encoded(diff) + "\n")
-                report.update(records=stats, differences=len(differences), issues=issues)
+                report.update(records=stats, differences=len(differences), issues=issues, coverage=coverage)
                 totals["races_with_issues"] += int(bool(issues))
             except (ValueError, KeyError, OSError, TypeError) as exc:
                 report["error"] = str(exc)
@@ -338,6 +411,8 @@ def replay(source, output):
             journal.flush()
             csv_file.flush()
             json_file.flush()
+    calculate_rates(aggregates)
+    write_json(output / "coverage.json", aggregates)
     write_json(output / "summary.json", dict(parser_version=PARSER_VERSION, totals=totals,
                 feature_statuses=statuses, difference_reasons=reasons))
     return int(bool(totals["failed_entries"] or totals["races_with_issues"]))

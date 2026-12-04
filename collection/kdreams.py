@@ -190,8 +190,11 @@ def refunds(page):
                 combination = compact(detail.find("dt"))
                 amount = compact(detail.find("dd"))
                 match = re.fullmatch(r"([0-9][0-9,]*)円(?:\(([0-9]+)\))?", amount)
-                status = ("ok" if match else "not_applicable" if combination in ("未発売", "発売なし")
+                is_refund = any("返還" in text for text in (combination, amount))
+                status = ("refund" if is_refund else "ok" if match else "not_applicable" if combination in ("未発売", "発売なし")
                           else "not_published" if not (combination or amount) else "failed")
+                if is_refund and not match:
+                    match = re.fullmatch(r"(?:返還[:：]?)?([0-9][0-9,]*)円(?:\(([0-9]+)\))?(?:返還)?", amount)
                 payouts.append(dict(ticket=ticket, combination=combination, status=status,
                                     published_text=amount,
                                     yen=match[1].replace(",", "") if match else "",
@@ -220,11 +223,13 @@ def parse(page, key, source, captured_at):
         finishes = []
         problems["results"] = str(exc)
     payouts = []
-    if any(row["place"].isdecimal() for row in finishes):
-        try:
-            payouts = refunds(page)
-        except ValueError as exc:
-            problems["payout"] = str(exc)
+    try:
+        listed = refunds(page)
+        if (any(row["place"].isdecimal() for row in finishes) or
+                any(row["status"] in ("ok", "refund") for row in listed)):
+            payouts = listed
+    except ValueError as exc:
+        problems["payout"] = str(exc)
     try:
         rider_issues = []
         cards = riders(page, rider_issues)

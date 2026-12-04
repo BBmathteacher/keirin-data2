@@ -1,0 +1,90 @@
+name: Offline race archive validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful same-repository Connection test run ID"
+        required: true
+        type: string
+  pull_request:
+    branches:
+      - fix/kr-step2-collection
+      - release/scoring-v1.0-research
+      - main
+    paths:
+      - ".github/workflows/archive-replay-validation.yml"
+      - "collection/**"
+      - "run_pipeline.py"
+      - "research_archive.py"
+      - "scripts/replay_archive_check.py"
+      - "test_collection_replay.py"
+      - "requirements.txt"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  test-and-replay:
+    # Never expose the archive to code from forks.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies and run regressions
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest discover
+      - name: Download saved collector outputs
+        id: archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_RUN: ${{ inputs.source_run_id }}
+          EVENT_KIND: ${{ github.event_name }}
+        shell: bash
+        run: |
+          if [[ "$EVENT_KIND" == workflow_dispatch ]]; then
+            ids=("$REQUESTED_RUN")
+          else
+            ids=(46786143688 47061317635)
+          fi
+          archive_root=$(mktemp -d "$RUNNER_TEMP/kr-replay.XXXXXX")
+          for id in "${ids[@]}"; do
+            [[ "$id" =~ ^[0-9]+$ ]] || { echo "Invalid run ID"; exit 1; }
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" \
+              --jq '.workflow_id == 435434611 and .conclusion == "success"')" = true
+            if ! gh run download "$id" -R "$GITHUB_REPOSITORY" --name connection-result \
+              --dir "$archive_root/$id" >/dev/null 2>&1; then
+              echo "Could not download connection-result from run $id"
+              exit 1
+            fi
+          done
+          echo "root=$archive_root" >> "$GITHUB_OUTPUT"
+          echo "ids=${ids[*]}" >> "$GITHUB_OUTPUT"
+      - name: Reparse and compare deterministic offline output
+        env:
+          ARCHIVE_ROOT: ${{ steps.archive.outputs.root }}
+          ARCHIVE_IDS: ${{ steps.archive.outputs.ids }}
+        shell: bash
+        run: |
+          read -r -a ids <<< "$ARCHIVE_IDS"
+          status=0
+          for id in "${ids[@]}"; do
+            python -m scripts.replay_archive_check --raw-dir "$ARCHIVE_ROOT/$id" \
+              --report "$RUNNER_TEMP/kr-validation-reports/$id" || status=1
+          done
+          exit "$status"
+      - name: Upload aggregate validation reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: offline-race-validation
+          path: ${{ runner.temp }}/kr-validation-reports/
+          if-no-files-found: ignore
