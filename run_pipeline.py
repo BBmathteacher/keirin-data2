@@ -138,56 +138,65 @@ def extract(raw):
             raise ValueError(f"Duplicate or failed collection: {race_id}")
         seen_races.add(race_id)
 
-        html = detail / f"{race_id}.html"
-        if not html.is_file() or not html.stat().st_size:
-            raise ValueError(f"Missing original HTML: {race_id}")
-        tables = json.loads(html.with_suffix(".json").read_text(encoding="utf-8"))
-        metadata = original_metadata(html, entry, tables)
-        candidates = []
-        for table in tables:
-            if not table:
-                continue
-            names = headers(table[0])
-            if not {"car", "grade"}.issubset(names):
-                continue
-            if names[-1] == "直近4ヶ月の成績" and len(table) > 1:
-                candidates.append((names[:-1] + headers(table[1]), table[2:], True))
-            elif {"escape", "makuri", "sashi", "mark"}.intersection(names):
-                candidates.append((names, table[1:], False))
-        if len(candidates) != 1:
-            raise ValueError(f"Expected one rider table for {race_id}; found {len(candidates)}")
+        rows.extend(extract_race(detail, entry))
+    return rows
 
-        names, records, grouped = candidates[0]
-        columns = [name for name in names if name in FEATURES]
-        if len(columns) != len(set(columns)) or not records:
-            raise ValueError(f"Ambiguous or empty rider table: {race_id}")
-        row_count = len(rows)
-        for cells in records:
-            if grouped and len(cells) == 1 and cells[0].startswith("【誘導員】"):
-                continue
-            # The flattened extraction omits the shared bracket cell on rowspan rows.
-            if grouped and len(cells) == len(names) - 1 and "枠番" in names:
-                frame = names.index("枠番")
-                cells = cells[:frame] + [""] + cells[frame:]
-            if len(cells) != len(names):
-                raise ValueError(f"Unexpected rider row width: {race_id}")
-            row = {key: value.strip() for key, value in zip(names, cells)
-                   if key in FEATURES or key == "rider_identity"}
-            identity = row.pop("rider_identity", "")
-            if identity:
-                match = re.fullmatch(r"(.+)[ \t]+([^ \t/]+)/(\d+)/(\d+)(?:\s+（欠車）)?",
-                                     identity)
-                if match:
-                    row.update(zip(("name", "prefecture", "age", "term"), match.groups()))
-            if not re.fullmatch(r"[1-9]", row["car"]) or not row["grade"]:
-                raise ValueError(f"Missing or invalid rider identity: {race_id}")
-            for key in ("win", "top2", "top3"):
-                if key in row:
-                    row[key] = row[key].removesuffix("%").strip()
-            row.update(metadata, race_id=race_id)
-            rows.append(row)
-        if len(rows) == row_count:
-            raise ValueError(f"No rider rows: {race_id}")
+
+def extract_race(detail, entry, tables=None):
+    """Decode one legacy capture while keeping the existing archive format."""
+    race_id = entry["race_id"]
+    rows = []
+    html = detail / f"{race_id}.html"
+    if not html.is_file() or not html.stat().st_size:
+        raise ValueError(f"Missing original HTML: {race_id}")
+    if tables is None:
+        tables = json.loads(html.with_suffix(".json").read_text(encoding="utf-8"))
+    metadata = original_metadata(html, entry, tables)
+    candidates = []
+    for table in tables:
+        if not table:
+            continue
+        names = headers(table[0])
+        if not {"car", "grade"}.issubset(names):
+            continue
+        if names[-1] == "直近4ヶ月の成績" and len(table) > 1:
+            candidates.append((names[:-1] + headers(table[1]), table[2:], True))
+        elif {"escape", "makuri", "sashi", "mark"}.intersection(names):
+            candidates.append((names, table[1:], False))
+    if len(candidates) != 1:
+        raise ValueError(f"Expected one rider table for {race_id}; found {len(candidates)}")
+
+    names, records, grouped = candidates[0]
+    columns = [name for name in names if name in FEATURES]
+    if len(columns) != len(set(columns)) or not records:
+        raise ValueError(f"Ambiguous or empty rider table: {race_id}")
+    row_count = len(rows)
+    for cells in records:
+        if grouped and len(cells) == 1 and cells[0].startswith("【誘導員】"):
+            continue
+        # The flattened extraction omits the shared bracket cell on rowspan rows.
+        if grouped and len(cells) == len(names) - 1 and "枠番" in names:
+            frame = names.index("枠番")
+            cells = cells[:frame] + [""] + cells[frame:]
+        if len(cells) != len(names):
+            raise ValueError(f"Unexpected rider row width: {race_id}")
+        row = {key: value.strip() for key, value in zip(names, cells)
+               if key in FEATURES or key == "rider_identity"}
+        identity = row.pop("rider_identity", "")
+        if identity:
+            match = re.fullmatch(r"(.+)[ \t]+([^ \t/]+)/(\d+)/(\d+)(?:\s+（欠車）)?",
+                                 identity)
+            if match:
+                row.update(zip(("name", "prefecture", "age", "term"), match.groups()))
+        if not re.fullmatch(r"[1-9]", row["car"]) or not row["grade"]:
+            raise ValueError(f"Missing or invalid rider identity: {race_id}")
+        for key in ("win", "top2", "top3"):
+            if key in row:
+                row[key] = row[key].removesuffix("%").strip()
+        row.update(metadata, race_id=race_id)
+        rows.append(row)
+    if len(rows) == row_count:
+        raise ValueError(f"No rider rows: {race_id}")
     return rows
 
 
