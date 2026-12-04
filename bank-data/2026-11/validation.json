@@ -1,0 +1,410 @@
+{
+  "calendar_days": 30,
+  "meetings": 230,
+  "discovered_races": 2246,
+  "race_status": {
+    "cancelled": 4,
+    "girls": 194,
+    "ok": 2048
+  },
+  "first_place_dead_heats": 3,
+  "listed_banks": 43,
+  "retired_banks": 7,
+  "missing_geometry": {
+    "32": [
+      "effective_straight_m"
+    ]
+  },
+  "rankings_by_group": {
+    "challenge": 24,
+    "a12": 33,
+    "s": 26,
+    "men": 35
+  },
+  "bank_group_status": {
+    "bank_suspended": 8,
+    "complete": 118,
+    "no_meeting_in_period": 24,
+    "no_races_in_group": 22
+  },
+  "unavailable_bank_groups": [
+    {
+      "bank_code": "11",
+      "bank_name": "函館",
+      "group": "challenge",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "11",
+      "bank_name": "函館",
+      "group": "a12",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "11",
+      "bank_name": "函館",
+      "group": "s",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "11",
+      "bank_name": "函館",
+      "group": "men",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "12",
+      "bank_name": "青森",
+      "group": "challenge",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "13",
+      "bank_name": "いわき平",
+      "group": "challenge",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "13",
+      "bank_name": "いわき平",
+      "group": "a12",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "13",
+      "bank_name": "いわき平",
+      "group": "s",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "13",
+      "bank_name": "いわき平",
+      "group": "men",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "22",
+      "bank_name": "前橋",
+      "group": "s",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "23",
+      "bank_name": "取手",
+      "group": "challenge",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "23",
+      "bank_name": "取手",
+      "group": "s",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "24",
+      "bank_name": "宇都宮",
+      "group": "s",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "27",
+      "bank_name": "京王閣",
+      "group": "challenge",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "27",
+      "bank_name": "京王閣",
+      "group": "s",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "28",
+      "bank_name": "立川",
+      "group": "challenge",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "28",
+      "bank_name": "立川",
+      "group": "a12",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "32",
+      "bank_name": "千葉",
+      "group": "challenge",
+      "status": "bank_suspended",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "32",
+      "bank_name": "千葉",
+      "group": "a12",
+      "status": "bank_suspended",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "32",
+      "bank_name": "千葉",
+      "group": "s",
+      "status": "bank_suspended",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "32",
+      "bank_name": "千葉",
+      "group": "men",
+      "status": "bank_suspended",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "35",
+      "bank_name": "平塚",
+      "group": "challenge",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "36",
+      "bank_name": "小田原",
+      "group": "challenge",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "37",
+      "bank_name": "伊東",
+      "group": "challenge",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "37",
+      "bank_name": "伊東",
+      "group": "a12",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "37",
+      "bank_name": "伊東",
+      "group": "s",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "37",
+      "bank_name": "伊東",
+      "group": "men",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "42",
+      "bank_name": "名古屋",
+      "group": "s",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "43",
+      "bank_name": "岐阜",
+      "group": "challenge",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "43",
+      "bank_name": "岐阜",
+      "group": "s",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "44",
+      "bank_name": "大垣",
+      "group": "challenge",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "47",
+      "bank_name": "松阪",
+      "group": "challenge",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "54",
+      "bank_name": "向日町",
+      "group": "challenge",
+      "status": "bank_suspended",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "54",
+      "bank_name": "向日町",
+      "group": "a12",
+      "status": "bank_suspended",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "54",
+      "bank_name": "向日町",
+      "group": "s",
+      "status": "bank_suspended",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "54",
+      "bank_name": "向日町",
+      "group": "men",
+      "status": "bank_suspended",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "55",
+      "bank_name": "和歌山",
+      "group": "challenge",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "55",
+      "bank_name": "和歌山",
+      "group": "a12",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "55",
+      "bank_name": "和歌山",
+      "group": "s",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "55",
+      "bank_name": "和歌山",
+      "group": "men",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "56",
+      "bank_name": "岸和田",
+      "group": "challenge",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "56",
+      "bank_name": "岸和田",
+      "group": "a12",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "56",
+      "bank_name": "岸和田",
+      "group": "s",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "56",
+      "bank_name": "岸和田",
+      "group": "men",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "62",
+      "bank_name": "広島",
+      "group": "s",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "63",
+      "bank_name": "防府",
+      "group": "challenge",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "63",
+      "bank_name": "防府",
+      "group": "a12",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "71",
+      "bank_name": "高松",
+      "group": "challenge",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "71",
+      "bank_name": "高松",
+      "group": "a12",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "71",
+      "bank_name": "高松",
+      "group": "s",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "71",
+      "bank_name": "高松",
+      "group": "men",
+      "status": "no_meeting_in_period",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "73",
+      "bank_name": "小松島",
+      "group": "s",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "83",
+      "bank_name": "久留米",
+      "group": "challenge",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    },
+    {
+      "bank_code": "85",
+      "bank_name": "佐世保",
+      "group": "s",
+      "status": "no_races_in_group",
+      "missing_races": 0
+    }
+  ]
+}

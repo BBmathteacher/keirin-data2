@@ -1,0 +1,8 @@
+﻿bank_code,bank_name,bank_status,circumference_m,effective_straight_m,cant_degrees,retired_month,bank_source_url,bank_fetched_at,code_source_url
+33,花月園,retired,400,,,2010.3,https://www.keirin.jp/pc/dfw/portal/guest/data/bankrecord/bankrecord.html,2026-12-04T13:03:22+09:00,https://newikis.com/ja/電話投票
+41,一宮,retired,400,,,2019.3,https://www.keirin.jp/pc/dfw/portal/guest/data/bankrecord/bankrecord.html,2026-12-04T13:03:22+09:00,https://newikis.com/ja/電話投票
+52,大津,retired,500,,,2011.3,https://www.keirin.jp/pc/dfw/portal/guest/data/bankrecord/bankrecord.html,2026-12-04T13:03:22+09:00,https://newikis.com/ja/電話投票
+58,甲子園,retired,400,,,2002.3,https://www.keirin.jp/pc/dfw/portal/guest/data/bankrecord/bankrecord.html,2026-12-04T13:03:22+09:00,https://newikis.com/ja/電話投票
+59,西宮,retired,333,,,2002.3,https://www.keirin.jp/pc/dfw/portal/guest/data/bankrecord/bankrecord.html,2026-12-04T13:03:22+09:00,https://newikis.com/ja/電話投票
+72,観音寺,retired,400,,,2012.3,https://www.keirin.jp/pc/dfw/portal/guest/data/bankrecord/bankrecord.html,2026-12-04T13:03:22+09:00,https://newikis.com/ja/電話投票
+82,門司,retired,500,,,2002.3,https://www.keirin.jp/pc/dfw/portal/guest/data/bankrecord/bankrecord.html,2026-12-04T13:03:22+09:00,https://newikis.com/ja/電話投票
