@@ -12,6 +12,7 @@ on:
       - fix/kr-step2-collection
       - fix/kr-step25-replay
       - fix/kr-step3b-evidence
+      - fix/kr-step4a-backtest
       - release/scoring-v1.0-research
       - main
     paths:
@@ -20,6 +21,7 @@ on:
       - "scoring/**"
       - "backtest/**"
       - "test_backtest_engine.py"
+      - "test_backtest_parallel.py"
       - "test_formal_scoring.py"
       - "run_pipeline.py"
       - "research_archive.py"
@@ -87,6 +89,27 @@ jobs:
               --report "$RUNNER_TEMP/kr-validation-reports/$id" || status=1
           done
           exit "$status"
+      - name: Audit cross-capture pairing on archived originals
+        env:
+          ARCHIVE_ROOT: ${{ steps.archive.outputs.root }}
+          ARCHIVE_IDS: ${{ steps.archive.outputs.ids }}
+        shell: bash
+        run: |
+          read -r -a ids <<< "$ARCHIVE_IDS"
+          args=()
+          for id in "${ids[@]}"; do
+            args+=(--raw-dir "$ARCHIVE_ROOT/$id")
+          done
+          python -m backtest.parallel "${args[@]}" \
+            --out "$RUNNER_TEMP/kr-parallel-pairing"
+      - name: Upload race-level pairing diagnostics
+        uses: actions/upload-artifact@v7
+        with:
+          name: offline-race-pairing
+          path: |
+            ${{ runner.temp }}/kr-parallel-pairing/report.json
+            ${{ runner.temp }}/kr-parallel-pairing/races.csv
+          if-no-files-found: error
       - name: Upload aggregate validation reports
         if: always()
         uses: actions/upload-artifact@v7
