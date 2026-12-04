@@ -11,12 +11,15 @@ on:
     branches:
       - fix/kr-step2-collection
       - fix/kr-step25-replay
+      - fix/kr-step3b-evidence
       - release/scoring-v1.0-research
       - main
     paths:
       - ".github/workflows/archive-replay-validation.yml"
       - "collection/**"
       - "scoring/**"
+      - "backtest/**"
+      - "test_backtest_engine.py"
       - "test_formal_scoring.py"
       - "run_pipeline.py"
       - "research_archive.py"
