@@ -1,0 +1,21 @@
+{
+  "model_version": "2.2",
+  "races_examined": 26,
+  "scored_races": 13,
+  "unscored_races": 7,
+  "excluded_races": 6,
+  "bank_zero_fallback_races": 20,
+  "all_races_matching": 26,
+  "scored_races_matching": 13,
+  "scored_race_agreement_pct": 100.0,
+  "scored_item_comparisons": 323,
+  "scored_item_matches": 323,
+  "comparisons": 697,
+  "comparison_matches": 697,
+  "discrepancies": 0,
+  "reproducible_races": 26,
+  "official_output_sha256": "a2ecacaab8486cc65162fe263c22709a1042fc74616ac081cb9fc0a30f3013a7",
+  "rules_sha256": "e9b1bfc7c868223907d0a294133c0580663e5b4ef926d0fc55f475865546ce2c",
+  "bank_registry_sha256": "03185ba368b437bc48cc19b02e610e8371fdfd6335f78254526b6d22ebba6f3e",
+  "annotations_sha256": "ccf094881246d21014a441b2964cb9eeebed19951c8f12a54e3dee468feb132f"
+}

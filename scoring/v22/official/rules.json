@@ -1,0 +1,23 @@
+{
+  "model": "challenge_v2_2",
+  "version": "2.2",
+  "maximum": 120,
+  "terms": [125, 127, 129],
+  "lead": {
+    "escape_minimum": 5, "escape_points": 5, "escape_leader_points": 5,
+    "top3": [75, 10, 3, 5], "win": [40, 5, 5, 5],
+    "minimum_starts": 10, "low_starts_points": -5
+  },
+  "second": {
+    "rank_points": [20, 15, 10, 5],
+    "top3": [50, 10, 5, 5], "mark_cap": 10
+  },
+  "line": {
+    "three": 5, "four_plus": 10, "contest": -20,
+    "rival_escape_threshold": 5, "rival_escape": -5,
+    "rival_rank": -5, "rival_win_threshold": 40, "rival_win": -5,
+    "rival_win_step": 5, "rival_win_cap": 5, "rival_young": -5
+  },
+  "bank": {"top": [[4, 20], [9, 10], [12, 5]], "bottom": 7, "bottom_points": -10},
+  "race": {"予選": 10, "準決勝": 5, "一般": 5, "選抜": 5, "決勝": 0}
+}

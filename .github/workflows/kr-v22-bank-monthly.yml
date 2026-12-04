@@ -1,0 +1,73 @@
+name: KR Ver.2.2 monthly bank data
+on:
+  schedule:
+    # 09:00 JST on the first day of each month.
+    - cron: '0 0 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kr-v22-bank-monthly
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: b109f66cc8f1fd0ca98452217dd21601daa9e49c
+          path: bank-collector
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r bank-collector/requirements.txt
+      - name: Prepare immutable data branch
+        id: prepare
+        shell: bash
+        run: |
+          version=$(TZ=Asia/Tokyo date +%Y-%m)
+          if [[ "$version" < 2027-01 ]]; then
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          archive="$RUNNER_TEMP/kr-bank-history"
+          branch=data/kr-v22-banks
+          if git ls-remote --exit-code --heads origin "$branch"; then
+            git fetch origin "$branch"
+            git worktree add -b "$branch" "$archive" FETCH_HEAD
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then exit "$status"; fi
+            git worktree add -b "$branch" "$archive" HEAD
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -e "$archive/scoring/v22/official/banks/$version.json" ]; then
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Collect, verify, and append snapshot
+        if: steps.prepare.outputs.publish == 'true'
+        env:
+          BANK_VERSION: ${{ steps.prepare.outputs.version }}
+        shell: bash
+        run: |
+          read -r start end <<< "$(python -m scoring.v22.official.banks period "$BANK_VERSION")"
+          python bank-collector/bank-data/collect.py "$start" "$end" --cache "$RUNNER_TEMP/kr-bank-cache" --output "$RUNNER_TEMP/kr-bank-evidence.json"
+          python bank-collector/bank-data/build.py "$RUNNER_TEMP/kr-bank-evidence.json" "$RUNNER_TEMP/kr-bank-built"
+          python bank-collector/bank-data/verify.py "$RUNNER_TEMP/kr-bank-built"
+          archive="$RUNNER_TEMP/kr-bank-history"
+          directory=scoring/v22/official/banks
+          python -m scoring.v22.official.banks publish "$BANK_VERSION" --source "$RUNNER_TEMP/kr-bank-built/bank_characteristics.json" --out "$archive/$directory"
+          cp "$RUNNER_TEMP/kr-bank-built/bank_characteristics.json" "$archive/$directory/$BANK_VERSION.source.json"
+          git -C "$archive" config user.name 'github-actions[bot]'
+          git -C "$archive" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$archive" add "$directory/$BANK_VERSION.json" "$directory/$BANK_VERSION.source.json"
+          git -C "$archive" commit -m "Archive KR Ver.2.2 bank data for $BANK_VERSION"
+          git -C "$archive" push origin HEAD:refs/heads/data/kr-v22-banks

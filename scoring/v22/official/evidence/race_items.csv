@@ -1,0 +1,324 @@
+﻿race,capture_id,car,second,item,points,inputs,condition,candidate_score,independent_points
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,44,0
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,contest,0,false,direct contest on candidate line,44,0
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,lead_escape,5,11,escape >= minimum,44,5
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,lead_escape_rank,5,"[11, 11]",escape equals race maximum,44,5
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,lead_starts,0,18,"sum(first, second, third, other) < minimum",44,0
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,lead_top3,15,"""94.4""",lead top3 adjustment,44,15
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,lead_win,5,"""44.4""",lead win adjustment,44,5
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,main_size,0,2,main line size,44,0
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,race_type,5,"""準決勝""",published challenge round,44,5
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,rival_escape,-5,[1],per rival above escape threshold,44,-5
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,rival_rank,0,[],at least one rival ranked first,44,0
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,rival_win,-5,"{""1"": ""43.4""}",per rival at maximum or above threshold,44,-5
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,rival_win_extra,0,"{""1"": 0}","per qualifying rival, capped increments",44,0
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,rival_young,0,[],per rival in eligible terms,44,0
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,second_mark,2,2,"one per mark, capped",44,2
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,second_rank,5,4,competition rank,44,5
+2026-12-02/28/6,a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55,3,4,second_top3,12,"""62.5""",second top3 adjustment,44,12
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,46,0
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,contest,0,false,direct contest on candidate line,46,0
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,lead_escape,5,12,escape >= minimum,46,5
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,lead_escape_rank,5,"[12, 12]",escape equals race maximum,46,5
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,lead_starts,0,15,"sum(first, second, third, other) < minimum",46,0
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,lead_top3,15,"""100.0""",lead top3 adjustment,46,15
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,lead_win,10,"""80.0""",lead win adjustment,46,10
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,main_size,5,3,main line size,46,5
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,race_type,5,"""準決勝""",published challenge round,46,5
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,rival_escape,-5,[7],per rival above escape threshold,46,-5
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,rival_rank,0,[],at least one rival ranked first,46,0
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,rival_win,0,{},per rival at maximum or above threshold,46,0
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,rival_win_extra,0,{},"per qualifying rival, capped increments",46,0
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,rival_young,0,[],per rival in eligible terms,46,0
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,second_mark,1,1,"one per mark, capped",46,1
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,second_rank,0,6,competition rank,46,0
+2026-12-02/28/7,7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059,1,5,second_top3,5,"""25.0""",second top3 adjustment,46,5
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,60,0
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,contest,0,false,direct contest on candidate line,60,0
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,lead_escape,5,9,escape >= minimum,60,5
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,lead_escape_rank,0,"[9, 10]",escape equals race maximum,60,0
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,lead_starts,0,21,"sum(first, second, third, other) < minimum",60,0
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,lead_top3,6,"""61.9""",lead top3 adjustment,60,6
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,lead_win,5,"""42.8""",lead win adjustment,60,5
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,main_size,5,3,main line size,60,5
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,race_type,10,"""予選""",published challenge round,60,10
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,rival_escape,-5,[7],per rival above escape threshold,60,-5
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,rival_rank,0,[],at least one rival ranked first,60,0
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,rival_win,0,{},per rival at maximum or above threshold,60,0
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,rival_win_extra,0,{},"per qualifying rival, capped increments",60,0
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,rival_young,-5,[7],per rival in eligible terms,60,-5
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,second_mark,4,4,"one per mark, capped",60,4
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,second_rank,20,1,competition rank,60,20
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,5,3,second_top3,15,"""75.0""",second top3 adjustment,60,15
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,31,0
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,contest,0,false,direct contest on candidate line,31,0
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,lead_escape,5,10,escape >= minimum,31,5
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,lead_escape_rank,5,"[10, 10]",escape equals race maximum,31,5
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,lead_starts,0,27,"sum(first, second, third, other) < minimum",31,0
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,lead_top3,6,"""62.9""",lead top3 adjustment,31,6
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,lead_win,4,"""33.3""",lead win adjustment,31,4
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,main_size,5,3,main line size,31,5
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,race_type,10,"""予選""",published challenge round,31,10
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,rival_escape,-5,[5],per rival above escape threshold,31,-5
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,rival_rank,-5,[3],at least one rival ranked first,31,-5
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,rival_win,-5,"{""5"": ""42.8""}",per rival at maximum or above threshold,31,-5
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,rival_win_extra,0,"{""5"": 0}","per qualifying rival, capped increments",31,0
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,rival_young,-5,[5],per rival in eligible terms,31,-5
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,second_mark,2,2,"one per mark, capped",31,2
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,second_rank,5,4,competition rank,31,5
+2026-12-02/38/2,cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a,7,4,second_top3,9,"""42.1""",second top3 adjustment,31,9
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,67,0
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,contest,0,false,direct contest on candidate line,67,0
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,lead_escape,5,7,escape >= minimum,67,5
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,lead_escape_rank,5,"[7, 7]",escape equals race maximum,67,5
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,lead_starts,0,21,"sum(first, second, third, other) < minimum",67,0
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,lead_top3,15,"""100.0""",lead top3 adjustment,67,15
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,lead_win,10,"""85.7""",lead win adjustment,67,10
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,main_size,5,3,main line size,67,5
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,race_type,10,"""予選""",published challenge round,67,10
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,rival_escape,-5,[4],per rival above escape threshold,67,-5
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,rival_rank,0,[],at least one rival ranked first,67,0
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,rival_win,0,{},per rival at maximum or above threshold,67,0
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,rival_win_extra,0,{},"per qualifying rival, capped increments",67,0
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,rival_young,0,[],per rival in eligible terms,67,0
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,second_mark,2,2,"one per mark, capped",67,2
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,second_rank,10,3,competition rank,67,10
+2026-12-02/38/4,f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299,2,5,second_top3,10,"""45.8""",second top3 adjustment,67,10
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,5,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,contest,0,false,direct contest on candidate line,5,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,lead_escape,5,5,escape >= minimum,5,5
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,lead_escape_rank,5,"[5, 5]",escape equals race maximum,5,5
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,lead_starts,0,24,"sum(first, second, third, other) < minimum",5,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,lead_top3,9,"""70.8""",lead top3 adjustment,5,9
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,lead_win,4,"""33.3""",lead win adjustment,5,4
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,main_size,0,2,main line size,5,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,race_type,0,"""決勝""",published challenge round,5,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,rival_escape,-5,[3],per rival above escape threshold,5,-5
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,rival_rank,-5,[4],at least one rival ranked first,5,-5
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,rival_win,-5,"{""4"": ""66.6""}",per rival at maximum or above threshold,5,-5
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,rival_win_extra,-5,"{""4"": 5}","per qualifying rival, capped increments",5,-5
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,rival_young,-10,"[3, 4]",per rival in eligible terms,5,-10
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,second_mark,4,4,"one per mark, capped",5,4
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,second_rank,0,7,competition rank,5,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,2,6,second_top3,8,"""35.7""",second top3 adjustment,5,8
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,7,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,contest,0,false,direct contest on candidate line,7,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,lead_escape,5,5,escape >= minimum,7,5
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,lead_escape_rank,5,"[5, 5]",escape equals race maximum,7,5
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,lead_starts,0,21,"sum(first, second, third, other) < minimum",7,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,lead_top3,5,"""47.6""",lead top3 adjustment,7,5
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,lead_win,2,"""23.8""",lead win adjustment,7,2
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,main_size,0,2,main line size,7,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,race_type,0,"""決勝""",published challenge round,7,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,rival_escape,-5,[2],per rival above escape threshold,7,-5
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,rival_rank,-5,[4],at least one rival ranked first,7,-5
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,rival_win,-5,"{""4"": ""66.6""}",per rival at maximum or above threshold,7,-5
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,rival_win_extra,-5,"{""4"": 5}","per qualifying rival, capped increments",7,-5
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,rival_young,-10,"[2, 4]",per rival in eligible terms,7,-10
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,second_mark,1,1,"one per mark, capped",7,1
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,second_rank,5,4,competition rank,7,5
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,3,5,second_top3,14,"""71.4""",second top3 adjustment,7,14
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,48,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,contest,0,false,direct contest on candidate line,48,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,lead_escape,0,1,escape >= minimum,48,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,lead_escape_rank,0,"[1, 5]",escape equals race maximum,48,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,lead_starts,0,18,"sum(first, second, third, other) < minimum",48,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,lead_top3,15,"""94.4""",lead top3 adjustment,48,15
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,lead_win,10,"""66.6""",lead win adjustment,48,10
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,main_size,5,3,main line size,48,5
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,race_type,0,"""決勝""",published challenge round,48,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,rival_escape,-10,"[2, 3]",per rival above escape threshold,48,-10
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,rival_rank,0,[],at least one rival ranked first,48,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,rival_win,0,{},per rival at maximum or above threshold,48,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,rival_win_extra,0,{},"per qualifying rival, capped increments",48,0
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,rival_young,-10,"[2, 3]",per rival in eligible terms,48,-10
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,second_mark,8,8,"one per mark, capped",48,8
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,second_rank,15,2,competition rank,48,15
+2026-12-02/45/6,774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f,4,7,second_top3,15,"""83.3""",second top3 adjustment,48,15
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,28,0
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,contest,0,false,direct contest on candidate line,28,0
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,lead_escape,0,4,escape >= minimum,28,0
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,lead_escape_rank,5,"[4, 4]",escape equals race maximum,28,5
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,lead_starts,0,15,"sum(first, second, third, other) < minimum",28,0
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,lead_top3,5,"""53.3""",lead top3 adjustment,28,5
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,lead_win,5,"""40.0""",lead win adjustment,28,5
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,main_size,0,2,main line size,28,0
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,race_type,10,"""予選""",published challenge round,28,10
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,rival_escape,0,[],per rival above escape threshold,28,0
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,rival_rank,-5,[1],at least one rival ranked first,28,-5
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,rival_win,0,{},per rival at maximum or above threshold,28,0
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,rival_win_extra,0,{},"per qualifying rival, capped increments",28,0
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,rival_young,0,[],per rival in eligible terms,28,0
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,second_mark,1,1,"one per mark, capped",28,1
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,second_rank,0,6,competition rank,28,0
+2026-12-03/22/2,d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf,2,6,second_top3,7,"""33.3""",second top3 adjustment,28,7
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,59,0
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,contest,0,false,direct contest on candidate line,59,0
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,lead_escape,5,6,escape >= minimum,59,5
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,lead_escape_rank,5,"[6, 6]",escape equals race maximum,59,5
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,lead_starts,0,21,"sum(first, second, third, other) < minimum",59,0
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,lead_top3,5,"""52.3""",lead top3 adjustment,59,5
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,lead_win,0,"""9.5""",lead win adjustment,59,0
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,main_size,5,3,main line size,59,5
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,race_type,10,"""予選""",published challenge round,59,10
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,rival_escape,0,[],per rival above escape threshold,59,0
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,rival_rank,0,[],at least one rival ranked first,59,0
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,rival_win,-5,"{""2"": ""22.2""}",per rival at maximum or above threshold,59,-5
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,rival_win_extra,0,"{""2"": 0}","per qualifying rival, capped increments",59,0
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,rival_young,0,[],per rival in eligible terms,59,0
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,second_mark,3,3,"one per mark, capped",59,3
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,second_rank,20,1,competition rank,59,20
+2026-12-03/22/3,4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba,4,1,second_top3,11,"""55.0""",second top3 adjustment,59,11
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,70,0
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,contest,0,false,direct contest on candidate line,70,0
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,lead_escape,5,10,escape >= minimum,70,5
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,lead_escape_rank,5,"[10, 10]",escape equals race maximum,70,5
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,lead_starts,0,21,"sum(first, second, third, other) < minimum",70,0
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,lead_top3,9,"""71.4""",lead top3 adjustment,70,9
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,lead_win,5,"""42.8""",lead win adjustment,70,5
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,main_size,10,5,main line size,70,10
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,race_type,10,"""予選""",published challenge round,70,10
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,rival_escape,0,[],per rival above escape threshold,70,0
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,rival_rank,0,[],at least one rival ranked first,70,0
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,rival_win,0,{},per rival at maximum or above threshold,70,0
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,rival_win_extra,0,{},"per qualifying rival, capped increments",70,0
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,rival_young,0,[],per rival in eligible terms,70,0
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,second_mark,2,2,"one per mark, capped",70,2
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,second_rank,15,2,competition rank,70,15
+2026-12-03/22/4,80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4,1,2,second_top3,9,"""44.4""",second top3 adjustment,70,9
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,64,0
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,contest,0,false,direct contest on candidate line,64,0
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,lead_escape,5,5,escape >= minimum,64,5
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,lead_escape_rank,5,"[5, 5]",escape equals race maximum,64,5
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,lead_starts,0,18,"sum(first, second, third, other) < minimum",64,0
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,lead_top3,10,"""72.2""",lead top3 adjustment,64,10
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,lead_win,5,"""44.4""",lead win adjustment,64,5
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,main_size,5,3,main line size,64,5
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,race_type,10,"""予選""",published challenge round,64,10
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,rival_escape,0,[],per rival above escape threshold,64,0
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,rival_rank,0,[],at least one rival ranked first,64,0
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,rival_win,0,{},per rival at maximum or above threshold,64,0
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,rival_win_extra,0,{},"per qualifying rival, capped increments",64,0
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,rival_young,-5,[6],per rival in eligible terms,64,-5
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,second_mark,4,4,"one per mark, capped",64,4
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,second_rank,15,2,competition rank,64,15
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,1,2,second_top3,10,"""45.4""",second top3 adjustment,64,10
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,9,0
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,contest,0,false,direct contest on candidate line,9,0
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,lead_escape,0,3,escape >= minimum,9,0
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,lead_escape_rank,0,"[3, 5]",escape equals race maximum,9,0
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,lead_starts,0,27,"sum(first, second, third, other) < minimum",9,0
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,lead_top3,5,"""33.3""",lead top3 adjustment,9,5
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,lead_win,0,"""7.4""",lead win adjustment,9,0
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,main_size,0,2,main line size,9,0
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,race_type,10,"""予選""",published challenge round,9,10
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,rival_escape,-5,[1],per rival above escape threshold,9,-5
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,rival_rank,-5,[1],at least one rival ranked first,9,-5
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,rival_win,-5,"{""1"": ""44.4""}",per rival at maximum or above threshold,9,-5
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,rival_win_extra,0,"{""1"": 0}","per qualifying rival, capped increments",9,0
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,rival_young,-5,[1],per rival in eligible terms,9,-5
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,second_mark,1,1,"one per mark, capped",9,1
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,second_rank,5,4,competition rank,9,5
+2026-12-03/22/5,948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d,6,4,second_top3,8,"""40.0""",second top3 adjustment,9,8
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,67,0
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,contest,0,false,direct contest on candidate line,67,0
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,lead_escape,5,6,escape >= minimum,67,5
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,lead_escape_rank,5,"[6, 6]",escape equals race maximum,67,5
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,lead_starts,0,15,"sum(first, second, third, other) < minimum",67,0
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,lead_top3,10,"""73.3""",lead top3 adjustment,67,10
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,lead_win,5,"""40.0""",lead win adjustment,67,5
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,main_size,10,4,main line size,67,10
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,race_type,10,"""予選""",published challenge round,67,10
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,rival_escape,-5,[3],per rival above escape threshold,67,-5
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,rival_rank,0,[],at least one rival ranked first,67,0
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,rival_win,0,{},per rival at maximum or above threshold,67,0
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,rival_win_extra,0,{},"per qualifying rival, capped increments",67,0
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,rival_young,0,[],per rival in eligible terms,67,0
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,second_mark,2,2,"one per mark, capped",67,2
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,second_rank,15,2,competition rank,67,15
+2026-12-03/22/6,c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611,1,2,second_top3,10,"""47.6""",second top3 adjustment,67,10
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,55,0
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,contest,0,false,direct contest on candidate line,55,0
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,lead_escape,5,6,escape >= minimum,55,5
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,lead_escape_rank,5,"[6, 6]",escape equals race maximum,55,5
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,lead_starts,0,21,"sum(first, second, third, other) < minimum",55,0
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,lead_top3,15,"""90.4""",lead top3 adjustment,55,15
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,lead_win,10,"""66.6""",lead win adjustment,55,10
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,main_size,5,3,main line size,55,5
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,race_type,10,"""予選""",published challenge round,55,10
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,rival_escape,0,[],per rival above escape threshold,55,0
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,rival_rank,0,[],at least one rival ranked first,55,0
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,rival_win,0,{},per rival at maximum or above threshold,55,0
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,rival_win_extra,0,{},"per qualifying rival, capped increments",55,0
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,rival_young,0,[],per rival in eligible terms,55,0
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,second_mark,0,0,"one per mark, capped",55,0
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,second_rank,0,5,competition rank,55,0
+2026-12-03/22/7,f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6,1,5,second_top3,5,"""9.0""",second top3 adjustment,55,5
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,14,0
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,contest,0,false,direct contest on candidate line,14,0
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,lead_escape,5,5,escape >= minimum,14,5
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,lead_escape_rank,0,"[5, 9]",escape equals race maximum,14,0
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,lead_starts,0,19,"sum(first, second, third, other) < minimum",14,0
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,lead_top3,5,"""52.6""",lead top3 adjustment,14,5
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,lead_win,3,"""26.3""",lead win adjustment,14,3
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,main_size,5,3,main line size,14,5
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,race_type,5,"""準決勝""",published challenge round,14,5
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,rival_escape,-5,[7],per rival above escape threshold,14,-5
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,rival_rank,-5,[5],at least one rival ranked first,14,-5
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,rival_win,-5,"{""7"": ""42.8""}",per rival at maximum or above threshold,14,-5
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,rival_win_extra,0,"{""7"": 0}","per qualifying rival, capped increments",14,0
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,rival_young,-5,[7],per rival in eligible terms,14,-5
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,second_mark,3,3,"one per mark, capped",14,3
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,second_rank,0,5,competition rank,14,0
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,4,1,second_top3,8,"""37.5""",second top3 adjustment,14,8
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,21,0
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,contest,0,false,direct contest on candidate line,21,0
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,lead_escape,5,9,escape >= minimum,21,5
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,lead_escape_rank,5,"[9, 9]",escape equals race maximum,21,5
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,lead_starts,0,21,"sum(first, second, third, other) < minimum",21,0
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,lead_top3,6,"""61.9""",lead top3 adjustment,21,6
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,lead_win,5,"""42.8""",lead win adjustment,21,5
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,main_size,0,2,main line size,21,0
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,race_type,5,"""準決勝""",published challenge round,21,5
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,rival_escape,-5,[4],per rival above escape threshold,21,-5
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,rival_rank,-5,[5],at least one rival ranked first,21,-5
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,rival_win,0,{},per rival at maximum or above threshold,21,0
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,rival_win_extra,0,{},"per qualifying rival, capped increments",21,0
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,rival_young,-5,[4],per rival in eligible terms,21,-5
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,second_mark,3,3,"one per mark, capped",21,3
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,second_rank,0,6,competition rank,21,0
+2026-12-03/38/3,c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b,7,3,second_top3,7,"""31.2""",second top3 adjustment,21,7
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,10,0
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,contest,0,false,direct contest on candidate line,10,0
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,lead_escape,5,10,escape >= minimum,10,5
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,lead_escape_rank,5,"[10, 10]",escape equals race maximum,10,5
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,lead_starts,0,27,"sum(first, second, third, other) < minimum",10,0
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,lead_top3,6,"""62.9""",lead top3 adjustment,10,6
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,lead_win,4,"""33.3""",lead win adjustment,10,4
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,main_size,0,2,main line size,10,0
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,race_type,5,"""準決勝""",published challenge round,10,5
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,rival_escape,-5,[5],per rival above escape threshold,10,-5
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,rival_rank,-5,[5],at least one rival ranked first,10,-5
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,rival_win,-5,"{""5"": ""85.7""}",per rival at maximum or above threshold,10,-5
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,rival_win_extra,-5,"{""5"": 5}","per qualifying rival, capped increments",10,-5
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,rival_young,-5,[5],per rival in eligible terms,10,-5
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,second_mark,1,1,"one per mark, capped",10,1
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,second_rank,0,5,competition rank,10,0
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,2,7,second_top3,9,"""41.6""",second top3 adjustment,10,9
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,bank,0,"{""missing"": true, ""version"": null}",no snapshot available at cutoff,42,0
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,contest,0,false,direct contest on candidate line,42,0
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,lead_escape,5,7,escape >= minimum,42,5
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,lead_escape_rank,0,"[7, 10]",escape equals race maximum,42,0
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,lead_starts,0,21,"sum(first, second, third, other) < minimum",42,0
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,lead_top3,15,"""100.0""",lead top3 adjustment,42,15
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,lead_win,10,"""85.7""",lead win adjustment,42,10
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,main_size,5,3,main line size,42,5
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,race_type,5,"""準決勝""",published challenge round,42,5
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,rival_escape,-5,[2],per rival above escape threshold,42,-5
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,rival_rank,0,[],at least one rival ranked first,42,0
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,rival_win,0,{},per rival at maximum or above threshold,42,0
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,rival_win_extra,0,{},"per qualifying rival, capped increments",42,0
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,rival_young,-5,[2],per rival in eligible terms,42,-5
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,second_mark,2,2,"one per mark, capped",42,2
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,second_rank,0,6,competition rank,42,0
+2026-12-03/38/4,64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf,5,1,second_top3,10,"""45.8""",second top3 adjustment,42,10

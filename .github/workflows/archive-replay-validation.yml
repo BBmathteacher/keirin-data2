@@ -12,6 +12,7 @@ on:
       - fix/kr-step2-collection
       - fix/kr-step25-replay
       - fix/kr-step3b-evidence
+      - feature/kr-challenge-v22-verification
       - release/scoring-v1.0-research
       - main
     paths:
@@ -21,6 +22,7 @@ on:
       - "backtest/**"
       - "test_backtest_engine.py"
       - "test_formal_scoring.py"
+      - "test_challenge_v22_official.py"
       - "run_pipeline.py"
       - "research_archive.py"
       - "scripts/replay_archive_check.py"
