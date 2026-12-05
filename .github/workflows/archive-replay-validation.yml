@@ -7,6 +7,9 @@ on:
         description: "Successful same-repository Connection test run ID"
         required: true
         type: string
+  push:
+    branches: [release/scoring-v1.0-research]
+    paths: ["scoring/**", ".github/workflows/archive-replay-validation.yml"]
   pull_request:
     branches:
       - fix/kr-step2-collection
@@ -25,6 +28,7 @@ on:
       - "test_backtest_parallel.py"
       - "test_research_archive_reuse.py"
       - "test_formal_scoring.py"
+      - "test_challenge_v22_official.py"
       - "run_pipeline.py"
       - "research_archive.py"
       - "scripts/replay_archive_check.py"
@@ -112,6 +116,20 @@ jobs:
             ${{ runner.temp }}/kr-parallel-pairing/report.json
             ${{ runner.temp }}/kr-parallel-pairing/races.csv
           if-no-files-found: error
+      - name: Recheck final Challenge specification and independent results
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          ARCHIVE_ROOT: ${{ steps.archive.outputs.root }}
+        shell: bash
+        run: |
+          work=$(mktemp -d "$RUNNER_TEMP/kr-formal.XXXXXX")
+          python -m collection.replay --raw-dir "$ARCHIVE_ROOT/46786143688" --out "$work/dec02"
+          python -m collection.replay --raw-dir "$ARCHIVE_ROOT/47061317635" --out "$work/dec03"
+          python -m scoring.v22.official.validate --archive "$work/dec02" --archive "$work/dec03" \
+            --annotations scoring/v22/official/evidence/annotations.json --out "$work"
+          for file in races.csv race_items.csv discrepancies.csv unscored_missing.csv; do
+            cmp "scoring/v22/official/evidence/$file" "$work/$file"
+          done
       - name: Upload aggregate validation reports
         if: always()
         uses: actions/upload-artifact@v7
