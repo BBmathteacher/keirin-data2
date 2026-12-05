@@ -203,7 +203,7 @@ def export(previous, cache, output):
                 race_metadata = {field: race.get(field) for field in
                                  ("grade", "rider_group", "race_class", "scheduled_start_at", "meeting_time_band")}
                 for row in inspected:
-                    record = key | race_metadata | row | {"quality": quality}
+                    record = key | race_metadata | row | {"quality": quality, "listed_riders": len(inspected)}
                     cards.append(record)
                     daily[race["race_date"]].append(record)
             except (ValueError, KeyError, TypeError, OSError, EOFError) as error:
@@ -212,14 +212,14 @@ def export(previous, cache, output):
                                      status=model_status, missing_fields=fields)
                           for model, model_status, fields in model_inputs(race, inspected, quality))
         audit.append(key | dict(grade=race["grade"], rider_group=race["rider_group"], model_scope=scope,
-                                quality=quality, card_status=status, join_status=join,
+                                quality=quality, card_status=status, join_status=join, listed_riders=len(inspected),
                                 source_url=capture.get("url"), retrieved_at=capture.get("at"),
                                 missing_common_model_fields=missing,
                                 publish_status=("out_of_scope" if not scope else "quality_excluded" if quality == "C"
                                                 else "input_missing" if missing or not inspected
                                                 else "requires_engine_validation")))
     fields = (*KEY, "grade", "rider_group", "race_class", "scheduled_start_at", "meeting_time_band",
-              "car_number", *INPUT_FIELDS, *META)
+              "listed_riders", "car_number", *INPUT_FIELDS, *META)
     write_csv(output, "historical_racecards.csv", cards, fields)
     write_csv(output, "racecard_audit.csv", audit, tuple(audit[0]))
     write_csv(output, "result_join.csv", joined, (*KEY, "car_number", "name", "place", "place_status", "technique",
