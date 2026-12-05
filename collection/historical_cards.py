@@ -54,9 +54,12 @@ def read_card(capture, race):
     year, month, day = map(int, race["race_date"].split("-"))
     date = re.search(r"(\d+)年(\d+)月(\d+)日", title)
     number = int(race["race_number"])
+    card_title = "出走表" in title
+    if not card_title and "直近成績" in title:
+        card_title = any(compact(link) == "出走表" for link in page.select(f'a[href="{url}"]'))
     if (not date or tuple(map(int, date.groups())) != (year, month, day)
             or not re.search(rf"(?<!\d)0?{number}R(?!\d)", title)
-            or text_name(race["venue"]) + "競輪" not in title or "出走表" not in title):
+            or text_name(race["venue"]) + "競輪" not in title or not card_title):
         raise ValueError("title does not identify the ledger race")
     tables = [table for table in page.select("table.RaceCard_Table")
               if table.select_one("td .bottomPlayerInfo")]

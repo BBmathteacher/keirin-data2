@@ -24,6 +24,14 @@ class HistoricalCardTest(unittest.TestCase):
         self.assertIsNone(row["basis_at"])
         self.assertNotIn("place", row)
 
+    def test_recent_form_title_retains_verified_racecard_table(self):
+        recent = CARD.replace("1R 出走表", "1R 直近成績")
+        with self.assertRaises(ValueError):
+            read_card(CAPTURE | {"html": recent}, RACE)
+        recent += f'<a href="{CAPTURE["url"]}">出走表</a>'
+        row, = read_card(CAPTURE | {"html": recent}, RACE)
+        self.assertEqual(row["quality"], "B")
+
     def test_content_and_source_keys_must_match(self):
         for capture in (CAPTURE | {"url": CAPTURE["url"][:-1] + "2"},
                         CAPTURE | {"html": CARD.replace("202611298101", "202611298102")},
