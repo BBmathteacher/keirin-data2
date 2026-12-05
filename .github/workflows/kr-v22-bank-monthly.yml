@@ -47,7 +47,8 @@ jobs:
             git worktree add -b "$branch" "$archive" HEAD
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [ -e "$archive/scoring/v22/official/banks/$version.json" ]; then
+          if [ -e "$archive/scoring/v22/official/banks/$version.json" ] &&
+             [ -e "$archive/scoring/a12/banks/$version.json" ]; then
             echo 'publish=false' >> "$GITHUB_OUTPUT"
           else
             echo 'publish=true' >> "$GITHUB_OUTPUT"
@@ -64,10 +65,19 @@ jobs:
           python bank-collector/bank-data/verify.py "$RUNNER_TEMP/kr-bank-built"
           archive="$RUNNER_TEMP/kr-bank-history"
           directory=scoring/v22/official/banks
-          python -m scoring.v22.official.banks publish "$BANK_VERSION" --source "$RUNNER_TEMP/kr-bank-built/bank_characteristics.json" --out "$archive/$directory"
-          cp "$RUNNER_TEMP/kr-bank-built/bank_characteristics.json" "$archive/$directory/$BANK_VERSION.source.json"
+          a12_directory=scoring/a12/banks
+          source="$RUNNER_TEMP/kr-bank-built/bank_characteristics.json"
+          if [ ! -e "$archive/$directory/$BANK_VERSION.json" ]; then
+            python -m scoring.v22.official.banks publish "$BANK_VERSION" --source "$source" --out "$archive/$directory"
+            cp -n "$source" "$archive/$directory/$BANK_VERSION.source.json"
+            git -C "$archive" add "$directory/$BANK_VERSION.json" "$directory/$BANK_VERSION.source.json"
+          fi
+          if [ ! -e "$archive/$a12_directory/$BANK_VERSION.json" ]; then
+            python -m scoring.a12.banks "$BANK_VERSION" --source "$source" --out "$archive/$a12_directory"
+            cp -n "$source" "$archive/$a12_directory/$BANK_VERSION.source.json"
+            git -C "$archive" add "$a12_directory/$BANK_VERSION.json" "$a12_directory/$BANK_VERSION.source.json"
+          fi
           git -C "$archive" config user.name 'github-actions[bot]'
           git -C "$archive" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git -C "$archive" add "$directory/$BANK_VERSION.json" "$directory/$BANK_VERSION.source.json"
           git -C "$archive" commit -m "Archive KR Ver.2.2 bank data for $BANK_VERSION"
           git -C "$archive" push origin HEAD:refs/heads/data/kr-v22-banks

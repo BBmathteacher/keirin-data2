@@ -29,6 +29,7 @@ on:
       - "test_research_archive_reuse.py"
       - "test_formal_scoring.py"
       - "test_challenge_v22_official.py"
+      - "test_a12_official.py"
       - "run_pipeline.py"
       - "research_archive.py"
       - "scripts/replay_archive_check.py"
@@ -116,7 +117,7 @@ jobs:
             ${{ runner.temp }}/kr-parallel-pairing/report.json
             ${{ runner.temp }}/kr-parallel-pairing/races.csv
           if-no-files-found: error
-      - name: Recheck final Challenge specification and independent results
+      - name: Recheck formal A-class specifications and independent results
         if: github.event_name != 'workflow_dispatch'
         env:
           ARCHIVE_ROOT: ${{ steps.archive.outputs.root }}
@@ -129,6 +130,12 @@ jobs:
             --annotations scoring/v22/official/evidence/annotations.json --out "$work"
           for file in races.csv race_items.csv discrepancies.csv unscored_missing.csv; do
             cmp "scoring/v22/official/evidence/$file" "$work/$file"
+          done
+          digest=$(python -m scoring.a12.replay freeze --archive "$work/dec02" --archive "$work/dec03" --out "$work/frozen.jsonl")
+          python -m scoring.a12.replay evaluate --frozen "$work/frozen.jsonl" --expected-sha256 "$digest" \
+            --outcomes "$work/dec02" --outcomes "$work/dec03" --out "$work"
+          for file in frozen.jsonl backtest.csv backtest.json; do
+            cmp "scoring/a12/evidence/$file" "$work/$file"
           done
       - name: Upload aggregate validation reports
         if: always()
