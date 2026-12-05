@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Review/emulator only. Port this match into the reviewed production baseline.
+    match /kr_analytics_daily_v1/{day} {
+      allow get: if day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && (!exists(/databases/$(database)/documents/kr_analytics_daily_v1/$(day))
+        || (resource.data.keys().hasAll(['schema_version', 'race_date', 'publication_status', 'races'])
+        && resource.data.keys().hasOnly(['schema_version', 'race_date', 'publication_status', 'races'])
+        && resource.data.schema_version == '1'
+        && resource.data.race_date == day
+        && resource.data.publication_status == 'approved_official_v1'
+        && resource.data.races is list
+        && resource.data.races.size() > 0));
+      allow list, create, update, delete: if false;
+    }
+  }
+}
