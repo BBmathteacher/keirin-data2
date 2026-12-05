@@ -72,3 +72,6 @@ Ver.1.3の追加公開項目、ドライラン、Emulatorでの公開試験は
 
 Ver.1.4の確定結果の分離保存、検索、券種別判定、集計用データ構造は
 [結果・過去データ](firestore-review/RESULTS-1.4.md)を参照。
+
+Ver.1.5の週・月別統計、仮想購入条件、結果訂正の版管理案は
+[統計データ](firestore-review/STATISTICS-1.5.md)を参照。

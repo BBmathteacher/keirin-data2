@@ -52,3 +52,30 @@ body > main {grid-area: main; margin: 0; min-width: 0}
 .history-status {display:inline-block;margin-left:12px;color:#accef4}
 .history-info {border-top:1px solid #415b7c}
 .history-info h4 {margin-bottom:8px}
+.stats-panel {margin-top:14px}
+.stats-panel h1 {margin-top:0}
+.stats-panel .race-open {width:auto;margin:0;align-self:end}
+.stats-panel td,.stats-panel th {border-color:#304765}
+.stats-chart {margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.stats-chart li {padding:12px;border:1px solid #304765;border-radius:8px}
+.stats-chart h3 {margin:0 0 8px;font-size:.9rem}
+.stats-bar-row {display:grid;grid-template-columns:minmax(76px,130px) minmax(0,1fr) 65px;align-items:center;gap:8px;margin:5px 0}
+.stats-bar-label {font-size:.8rem}
+.stats-bar-row strong {text-align:right}
+.stats-track {position:relative;min-width:0;height:12px;background:#1c3150;border-radius:4px;}
+.stats-track::after {content:"";position:absolute;left:var(--guide);top:-2px;height:16px;border-left:1px dashed #faf5e9}
+.stats-bar {height:100%;display:block;border-radius:4px}
+.stats-overall {background:#75b9fb}
+.stats-exacta {background:#f5ad74}
+.stats-exclusions {display:grid;gap:6px}
+.stats-exclusions div {display:flex;justify-content:space-between}
+.stats-exclusions dd {margin:0}
+@media(max-width:650px) {
+  .stats-panel th,.stats-panel td {padding:8px;font-size:.85rem}
+  .stats-bar-row {grid-template-columns:minmax(70px,94px) minmax(0,1fr) 55px}
+}
+@media(max-width:650px) {
+  .stats-panel table {table-layout:fixed;white-space:normal}
+  .stats-panel th,.stats-panel td {padding:7px 3px;font-size:.76rem;overflow-wrap:anywhere}
+  .stats-panel th:first-child {width:24%}
+}

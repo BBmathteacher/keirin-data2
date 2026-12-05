@@ -80,7 +80,7 @@ class UI(unittest.TestCase):
         cls.playwright.stop()
 
     def open_app(self, races=None, code=None, width=1280, analysis=False, *,
-                 day="2026-12-05", emulator_reader=None, history_reader=None):
+                 day="2026-12-05", emulator_reader=None, history_reader=None, statistics=False, statistics_policy=None):
         context = self.browser.new_context(viewport={"width": width, "height": 900})
         self.addCleanup(context.close)
         page = context.new_page()
@@ -95,6 +95,10 @@ class UI(unittest.TestCase):
                     config["publicAnalysisContract"] = "official_analysis_v1"
                 if history_reader:
                     config["publicResultsContract"] = "official_results_v1"
+                if statistics:
+                    config["publicStatisticsContract"] = "official_statistics_v1"
+                if statistics_policy is not None:
+                    config["approvedVirtualPurchase"] = statistics_policy
                 route.fulfill(json=config)
                 return
             if emulator_reader and name == "emulator-test-read/" + day:
