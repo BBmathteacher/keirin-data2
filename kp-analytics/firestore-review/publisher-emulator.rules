@@ -38,5 +38,31 @@ service cloud.firestore {
       allow update: if writer() && appendOnly(resource.data.races, resource.data.race_keys);
       allow list, delete: if false;
     }
+    match /kr_analytics_results_v1/{day} {
+      function validDay() { return day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+      function writer() {
+        return request.auth != null && request.auth.token.kr_emulator_results == true;
+      }
+      function envelope(data) {
+        return validDay() && data.keys().hasOnly(['schema_version', 'race_date', 'publication_status', 'races', 'race_keys', 'updated_at'])
+          && data.schema_version == '1' && data.race_date == day
+          && data.publication_status == 'approved_official_results_v1' && data.races is list && data.races.size() > 0;
+      }
+      function appendOnly(oldRows, oldKeys) {
+        let data = request.resource.data;
+        let row = data.races[oldRows.size()];
+        let key = {'venue_code': row.venue_code, 'race_number': row.race_number};
+        return envelope(data) && data.races == oldRows.concat([row]) && data.race_keys == oldKeys.concat([key])
+          && !oldKeys.hasAny([key]) && row.status in ['final', 'cancelled']
+          && row.venue_code.matches('^[0-9]{2}$')
+          && row.race_number is int && row.race_number >= 1 && row.race_number <= 12
+          && data.updated_at == request.time;
+      }
+      allow get: if validDay() && (writer() || !exists(/databases/$(database)/documents/kr_analytics_results_v1/$(day))
+        || envelope(resource.data));
+      allow create: if writer() && appendOnly([], []);
+      allow update: if writer() && appendOnly(resource.data.races, resource.data.race_keys);
+      allow list, delete: if false;
+    }
   }
 }

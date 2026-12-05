@@ -23,12 +23,20 @@ export const signOut = () => listener(null);
 FIRESTORE = """
 export const getFirestore = app => ({app});
 export function doc(db, name, day) {
+  if (globalThis.fixture.history) return {name, day};
   if (name !== "kr_analytics_daily_v1" || day !== globalThis.fixture.day || !db.app) {
     throw new Error("Unexpected daily document");
   }
   return day;
 }
 export async function getDocFromServer(day) {
+  if (globalThis.fixture.history) {
+    const response = await fetch("./history-test-read/" + day.name + "/" + day.day);
+    if (response.status === 404) return {exists: () => false};
+    if (!response.ok) throw new Error("Emulator history read failed");
+    const body = await response.json();
+    return {exists: () => true, data: () => body};
+  }
   if (globalThis.fixture.emulator) {
     const response = await fetch("./emulator-test-read/" + day);
     if (!response.ok) throw new Error("Emulator read failed");
@@ -72,12 +80,12 @@ class UI(unittest.TestCase):
         cls.playwright.stop()
 
     def open_app(self, races=None, code=None, width=1280, analysis=False, *,
-                 day="2026-12-05", emulator_reader=None):
+                 day="2026-12-05", emulator_reader=None, history_reader=None):
         context = self.browser.new_context(viewport={"width": width, "height": 900})
         self.addCleanup(context.close)
         page = context.new_page()
         page.clock.set_fixed_time(datetime.fromisoformat(day + "T11:00:00+09:00"))
-        page.add_init_script("globalThis.fixture = " + json.dumps({"races": races, "code": code, "day": day, "emulator": bool(emulator_reader)}))
+        page.add_init_script("globalThis.fixture = " + json.dumps({"races": races, "code": code, "day": day, "emulator": bool(emulator_reader), "history": bool(history_reader)}))
 
         def route_app(route):
             name = route.request.url.removeprefix(APP) or "index.html"
@@ -85,10 +93,20 @@ class UI(unittest.TestCase):
                 config = {"firebase": {"apiKey": "test"}, "adminUid": "test-admin"}
                 if analysis:
                     config["publicAnalysisContract"] = "official_analysis_v1"
+                if history_reader:
+                    config["publicResultsContract"] = "official_results_v1"
                 route.fulfill(json=config)
                 return
             if emulator_reader and name == "emulator-test-read/" + day:
                 route.fulfill(json=emulator_reader(day))
+                return
+            if history_reader and name.startswith("history-test-read/"):
+                _, collection, requested_day = name.split("/")
+                document = history_reader(collection, requested_day)
+                if document is None:
+                    route.fulfill(status=404)
+                else:
+                    route.fulfill(json=document)
                 return
             path = HERE / name
             if not path.is_file() or not path.resolve().is_relative_to(HERE.resolve()):
