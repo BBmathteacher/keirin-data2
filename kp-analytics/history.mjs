@@ -9,7 +9,7 @@ const evaluated = new Set(["ワイド", "2車複", "2車単"]);
 const key = race => race.venue_code + "/" + race.race_number;
 const number = value => Number.isFinite(value) ? escape(value) : "欠損";
 
-export async function readResults(app, day, {getFirestore, doc, getDocFromServer}) {
+export async function readResults(app, day, {getFirestore, doc, getDocFromServer}, {revisionAware = false} = {}) {
   try {
     const result = await getDocFromServer(doc(getFirestore(app), COLLECTION, day));
     if (!result.exists()) return {state: "empty", races: []};
@@ -22,13 +22,13 @@ export async function readResults(app, day, {getFirestore, doc, getDocFromServer
     for (const row of data.races) {
       if (!row || typeof row.venue_code !== "string" || !/^\d{2}$/.test(row.venue_code) ||
           !Number.isInteger(row.race_number) || row.race_number < 1 || row.race_number > 12 ||
-          !["final", "cancelled"].includes(row.status) || keys.has(key(row)) ||
+          !["final", "cancelled"].includes(row.status) || (!revisionAware && keys.has(key(row))) ||
           !Array.isArray(row.places) || !Array.isArray(row.payouts) || !Array.isArray(row.complete_ticket_types)) {
         return {state: "missing"};
       }
       keys.add(key(row));
     }
-    return {state: "ready", races: data.races};
+    return {state: "ready", races: data.races, updatedAt: data.updated_at};
   } catch (error) {
     if (["permission-denied", "unauthenticated"].includes(error.code)) return {state: "denied"};
     return {state: "network"};
@@ -39,7 +39,7 @@ function timestamp(value) {
   return typeof value?.toMillis === "function" ? value.toMillis() : Date.parse(value);
 }
 
-function pair(cars, ordered) {
+export function pair(cars, ordered) {
   if (!Array.isArray(cars) || cars.length !== 2 || cars[0] === cars[1] ||
       !cars.every(car => Number.isInteger(car) && car >= 1 && car <= 9)) return null;
   return (ordered ? cars : [...cars].sort()).join("/");
@@ -85,6 +85,7 @@ export function joinHistory(day, published, results, analysisEnabled) {
     let state;
     if (result?.status === "cancelled") state = "cancelled";
     else if (!result) state = "pending";
+    else if (result.status !== "final") state = "unlinked";
     else state = validScore && captured >= start && !mismatchedCars ? "final" : "unlinked";
     const tickets = Array.isArray(analysis?.tickets) ? analysis.tickets
       .filter(ticket => evaluated.has(ticket?.kind))
