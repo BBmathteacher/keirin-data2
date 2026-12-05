@@ -13,7 +13,7 @@ import requests
 from collection.historical_cards import card_id
 
 
-def fetch(ledger, cache, day=None):
+def fetch(ledger, cache, day=None, *, interval=1):
     cache.mkdir(parents=True, exist_ok=True)
     with ledger.open(encoding="utf-8-sig") as stream:
         races = sorted(csv.DictReader(stream), key=lambda row: (
@@ -44,7 +44,7 @@ def fetch(ledger, cache, day=None):
             except (requests.RequestException, UnicodeError) as exc:
                 print(ident, type(exc).__name__, flush=True)
             finally:
-                sleep(max(0, 1 - (monotonic() - started)))
+                sleep(max(0, interval - (monotonic() - started)))
     return 0
 
 
@@ -53,8 +53,11 @@ def main():
     cli.add_argument("ledger", type=Path)
     cli.add_argument("cache", type=Path)
     cli.add_argument("--day")
+    cli.add_argument("--interval", type=float, default=1)
     args = cli.parse_args()
-    return fetch(args.ledger, args.cache, args.day)
+    if not 0.5 <= args.interval <= 60:
+        cli.error("--interval must be between 0.5 and 60 seconds")
+    return fetch(args.ledger, args.cache, args.day, interval=args.interval)
 
 
 if __name__ == "__main__":

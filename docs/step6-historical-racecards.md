@@ -2,7 +2,7 @@
 
 PR #25の月間成果物を読み込み、同じ台帳2,246件・結果15,914行・払戻20,255明細を再利用する。実施レース2,242件について、優先候補1,857件の後にその他を処理する。
 
-楽天Kドリームスの公開利用条件に無断コピー禁止の記載があるため、本実行は公開netkeirinの出走表を依頼者の私的研究に限定して使用する。サイト第14条の範囲を超える共有には提供元の承諾が必要。アクセスは1秒以上のリクエスト間隔、403/429で停止。取得済み圧縮キャッシュを再利用し、配布ZIPには各ページから抽出した事実のみ入れる。ログイン、課金、公開GitHubへの実データ登録は行わない。 [楽天Kドリームス](https://keirin.kdreams.jp/info/sitepolicy/) · [netkeirin](https://keirin.netkeiba.com/info/kiyaku/)
+楽天Kドリームスの公開利用条件に無断コピー禁止の記載があるため、本実行は公開netkeirinの出走表を依頼者の私的研究に限定して使用する。サイト第14条の範囲を超える共有には提供元の承諾が必要。アクセスは単一接続で、試行と収集初期は1秒以上、再開後は0.5秒以上のリクエスト間隔。403/429で停止。取得済み圧縮キャッシュを再利用し、配布ZIPには各ページから抽出した事実のみ入れる。ログイン、課金、公開GitHubへの実データ登録は行わない。 [楽天Kドリームス](https://keirin.kdreams.jp/info/sitepolicy/) · [netkeirin](https://keirin.netkeiba.com/info/kiyaku/)
 
 ## 判定と利用
 
@@ -29,7 +29,7 @@ PR #25の月間成果物を読み込み、同じ台帳2,246件・結果15,914行
 
 ```sh
 python -m collection.historical_fetch previous/races.csv cache --day 2026-11-29
-python -m collection.historical_fetch previous/races.csv cache
+python -m collection.historical_fetch previous/races.csv cache --interval 0.5
 python -m collection.historical_cards previous cache exported
 ```
 
