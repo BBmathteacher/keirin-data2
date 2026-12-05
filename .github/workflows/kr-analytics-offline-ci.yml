@@ -58,7 +58,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: BBmathteacher/keirin-data2
-          ref: 6ed3ef1e8a047e5f0a206ec634b385941461796a
+          ref: 3eb090025e3ef9af22414b0f01081175bfd732c6
           path: research-regression
           persist-credentials: false
       - name: Checkout verified official scoring baseline
