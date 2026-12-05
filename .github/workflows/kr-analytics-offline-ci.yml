@@ -1,0 +1,80 @@
+name: KR Analytics isolated regression
+
+on:
+  pull_request:
+    paths:
+      - "kp-analytics/**"
+      - ".github/workflows/kr-analytics-offline-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  interfaces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install local test tools
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Browser and JavaScript tests
+        run: |
+          python kp-analytics/ui_test.py -v
+          node --test --test-reporter=spec kp-analytics/*.test.mjs
+      - name: Isolated rules and pipeline tests
+        working-directory: kp-analytics/firestore-review
+        run: |
+          npx --yes firebase-tools@14.27.0 emulators:exec --only firestore,auth \
+            --project demo-kr-analytics --config firebase.admin-emulator.json \
+            "python -m unittest discover -v -p '*_test.py'"
+
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Checkout verified collection baseline
+        uses: actions/checkout@v4
+        with:
+          repository: BBmathteacher/keirin-data2
+          ref: 3eb090025e3ef9af22414b0f01081175bfd732c6
+          path: research-regression
+          persist-credentials: false
+      - name: Checkout verified official scoring baseline
+        uses: actions/checkout@v4
+        with:
+          repository: BBmathteacher/keirin-data2
+          ref: 8bb3749bd09e60fe01eec94f0a17ad858480715b
+          path: official-regression
+          persist-credentials: false
+      - name: Research baseline tests
+        working-directory: research-regression
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest discover
+      - name: Official seven-model tests
+        working-directory: official-regression
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest -v test_challenge_v22_official test_a12_official test_seven_official

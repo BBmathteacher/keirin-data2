@@ -200,10 +200,15 @@ class AdminTest(unittest.TestCase):
             for name, value in {"series":"browser-review","version":"1","evidence_sha256":SHA,
                                 "wide":"100","quinella":"200","exacta":"100"}.items():
                 form.locator(f'[name="{name}"]').fill(value)
+            page.once("dialog", lambda dialog: dialog.dismiss())
+            form.get_by_role("button", name="申請を登録").click()
+            self.assertIsNone(self.author.bridge("kr_admin_v1/policies/proposals/browser-review--1", None))
+            page.once("dialog", lambda dialog: dialog.accept())
             form.get_by_role("button", name="申請を登録").click()
             ui_test.expect(page.get_by_text("申請を登録しました。", exact=True)).to_be_visible()
             self.assertEqual(page.locator('[data-admin-approve="browser-review--1"]').count(), 0)
             second = login(self.reviewer, "reviewer@example.test")
+            second.once("dialog", lambda dialog: dialog.accept())
             second.locator('[data-admin-approve="browser-review--1"]').click()
             ui_test.expect(second.get_by_text("承認を記録しました。", exact=True)).to_be_visible()
             self.assertEqual(self.reviewer.bridge("kr_admin_v1/policies/approvals/browser-review--1", None)

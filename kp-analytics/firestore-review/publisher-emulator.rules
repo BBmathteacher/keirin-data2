@@ -71,6 +71,60 @@ service cloud.firestore {
       allow get: if adminReviewer();
       allow list, write: if false;
     }
+    // The operator is limited to the local Emulator rehearsal.
+    function reflectionWorker() {
+      return request.auth != null && request.auth.token.kr_emulator_reflector == true;
+    }
+    function reviewerOrWorker() { return adminReviewer() || reflectionWorker(); }
+    match /kr_admin_v1/{kind}/active/{series} {
+      function pairedAudit(d) {
+        let audit = getAfter(/databases/$(database)/documents/kr_admin_v1/$(kind)/audit/$(d.audit_id)).data;
+        return !exists(/databases/$(database)/documents/kr_admin_v1/$(kind)/audit/$(d.audit_id))
+          && audit.series == series && audit.action == d.action && audit.after == d.value
+          && audit.last_version == d.last_version && d.committed_at == request.time;
+      }
+      allow get: if reviewerOrWorker() && kind in ['corrections', 'policies'];
+      allow create: if reflectionWorker() && kind in ['corrections', 'policies']
+        && pairedAudit(request.resource.data);
+      allow update: if reflectionWorker() && kind in ['corrections', 'policies']
+        && pairedAudit(request.resource.data)
+        && getAfter(/databases/$(database)/documents/kr_admin_v1/$(kind)/audit/$(request.resource.data.audit_id)).data.before == resource.data.value;
+      allow list, delete: if false;
+    }
+    match /kr_admin_v1/{kind}/audit/{entry} {
+      function approvedChange(d, target) {
+        let approval = get(/databases/$(database)/documents/kr_admin_v1/$(kind)/approvals/$(d.audit_reference)).data;
+        let proposal = get(/databases/$(database)/documents/kr_admin_v1/$(kind)/proposals/$(d.audit_reference)).data;
+        return approval.approved_by != proposal.submitted_by && proposal.series == d.series
+          && d.after.version == proposal.version && d.after.sha256 == proposal.evidence_sha256
+          && d.last_version == proposal.version
+          && ((!exists(/databases/$(database)/documents/kr_admin_v1/$(kind)/active/$(d.series))
+                && proposal.version == (kind == 'corrections' ? 2 : 1))
+            || (target.action == 'apply' && proposal.version == target.last_version + 1))
+          && (kind != 'corrections' || d.before.sha256 == proposal.previous_sha256)
+          && (kind != 'policies' || (d.after.policy.status == 'approved' && d.after.policy.unit_yen == 100
+            && d.after.policy.stakes['ワイド'] == proposal.stakes.wide
+            && d.after.policy.stakes['2車複'] == proposal.stakes.quinella
+            && d.after.policy.stakes['2車単'] == proposal.stakes.exacta));
+      }
+      function rollbackChange(d, target) {
+        let previous = get(/databases/$(database)/documents/kr_admin_v1/$(kind)/audit/$(d.audit_reference)).data;
+        return target.action == 'apply' && target.audit_id == d.audit_reference && target.last_version == d.last_version
+          && previous.series == d.series && previous.before == d.after && previous.after == d.before;
+      }
+      function validEvent(d) {
+        let prior = get(/databases/$(database)/documents/kr_admin_v1/$(kind)/active/$(d.series)).data;
+        let next = getAfter(/databases/$(database)/documents/kr_admin_v1/$(kind)/active/$(d.series)).data;
+        return d.kind == kind && d.actor == request.auth.uid && d.committed_at == request.time
+          && next.audit_id == entry && next.committed_at == request.time
+          && ((d.action == 'apply' && approvedChange(d, prior))
+            || (d.action == 'rollback' && rollbackChange(d, prior)));
+      }
+      allow get: if reviewerOrWorker() && kind in ['corrections', 'policies'];
+      allow create: if reflectionWorker() && kind in ['corrections', 'policies']
+        && validEvent(request.resource.data);
+      allow list, update, delete: if false;
+    }
     match /kr_admin_v1/{kind}/proposals/{id} {
       function validIdentity(d) {
         return d.version is int && d.version <= 999 && d.series is string
@@ -98,7 +152,8 @@ service cloud.firestore {
               && d.stakes.keys().hasOnly(['wide', 'quinella', 'exacta'])
               && stake(d.stakes.wide) && stake(d.stakes.quinella) && stake(d.stakes.exacta)));
       }
-      allow get, list: if adminReviewer() && kind in ['corrections', 'policies'];
+      allow get: if reviewerOrWorker() && kind in ['corrections', 'policies'];
+      allow list: if adminReviewer() && kind in ['corrections', 'policies'];
       allow create: if adminReviewer() && validProposal(request.resource.data);
       allow update, delete: if false;
     }
@@ -109,7 +164,8 @@ service cloud.firestore {
           && d.approved_by == request.auth.uid && d.approved_at == request.time
           && proposal.data.submitted_by != request.auth.uid;
       }
-      allow get, list: if adminReviewer() && kind in ['corrections', 'policies'];
+      allow get: if reviewerOrWorker() && kind in ['corrections', 'policies'];
+      allow list: if adminReviewer() && kind in ['corrections', 'policies'];
       allow create: if adminReviewer() && kind in ['corrections', 'policies'] && validApproval(request.resource.data);
       allow update, delete: if false;
     }
