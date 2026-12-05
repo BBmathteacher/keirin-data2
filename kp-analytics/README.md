@@ -1,4 +1,4 @@
-# KR Analytics Ver.1.1
+# KR Analytics Ver.1.1.1
 
 ブラウザーは既存の `auth-config.json` と Firebase アプリを共有し、JST当日の
 `kr_analytics_daily_v1/{YYYY-MM-DD}` をサーバーから1件読み取る。
@@ -9,6 +9,7 @@
 | フィールド | 値 |
 | --- | --- |
 | 文書の `schema_version`, `race_date` | 文字列 `"1"` とJSTの開催日 |
+| 文書の `publication_status` | 公開承認済みを示す `approved_official_v1` |
 | 文書の `races` | 開催日内で場コードとRが一意な配列 |
 | `venue_code`, `venue_name`, `race_number`, `grade` | 2桁の文字列、開催場名、整数1〜12、級班ラベル |
 | `scheduled_start_at`, `captured_at` | Firestore Timestampまたはタイムゾーン付きISO 8601文字列 |
@@ -27,3 +28,5 @@
 Python PlaywrightとChromiumを用意し、ルートから `python kp-analytics/ui_test.py -v` を実行。
 幅1280pxと390pxで、Firebaseモジュールを模擬して動作を検証する。
 `KR_UI_CAPTURES` に既存ディレクトリを指定すると画面キャプチャを出力する。
+
+本番接続のルール案と検証手順は[本番接続レビュー](firestore-review/README.md)を参照。

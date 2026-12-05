@@ -33,7 +33,7 @@ export async function readDaily(app, day, {getFirestore, doc, getDocFromServer})
     const snapshot = await getDocFromServer(doc(getFirestore(app), collection, day));
     if (!snapshot.exists()) return {state: "empty"};
     const data = snapshot.data();
-    if (data?.schema_version !== "1" || data.race_date !== day || !Array.isArray(data.races)) {
+    if (data?.schema_version !== "1" || data.publication_status !== "approved_official_v1" || data.race_date !== day || !Array.isArray(data.races)) {
       return {state: "missing"};
     }
     const seen = new Set();

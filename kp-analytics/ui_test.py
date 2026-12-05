@@ -30,7 +30,7 @@ export function doc(db, name, day) {
 export async function getDocFromServer(day) {
   if (globalThis.fixture.code) throw Object.assign(new Error(), {code:globalThis.fixture.code});
   return {exists: () => globalThis.fixture.races !== null,
-    data: () => ({schema_version:"1",race_date:day,races:globalThis.fixture.races})};
+    data: () => ({schema_version:"1",publication_status:"approved_official_v1",race_date:day,races:globalThis.fixture.races})};
 }
 """
 RACE = dict(venue_code="28", venue_name="テスト開催場", race_number=6, grade="A3", period="day",
