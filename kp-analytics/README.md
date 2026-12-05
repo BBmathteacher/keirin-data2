@@ -69,3 +69,6 @@ UIのフラグは表示制御であり、Firestoreの文書自体を保護する
 
 Ver.1.3の追加公開項目、ドライラン、Emulatorでの公開試験は
 [公開パイプライン](firestore-review/PUBLICATION-1.3.md)を参照。
+
+Ver.1.4の確定結果の分離保存、検索、券種別判定、集計用データ構造は
+[結果・過去データ](firestore-review/RESULTS-1.4.md)を参照。

@@ -96,6 +96,9 @@ def unwire(value):
 
 
 class Emulator:
+    collection = PUBLIC
+    writer_claim = "kr_emulator_publisher"
+
     def __init__(self):
         if os.environ.get("FIRESTORE_EMULATOR_HOST") != SERVER:
             raise ValueError("only the configured demo Emulator is supported")
@@ -104,7 +107,7 @@ class Emulator:
         now = int(utc_now().timestamp())
         payload = {"iss": f"https://securetoken.google.com/{PROJECT}", "aud": PROJECT,
                    "sub": "kr-demo-publisher", "iat": now, "exp": now + 3600,
-                   "kr_emulator_publisher": True, "firebase": {"sign_in_provider": "custom"}}
+                   self.writer_claim: True, "firebase": {"sign_in_provider": "custom"}}
         parts = ({"alg": "none", "typ": "JWT"}, payload)
         return ".".join(base64.urlsafe_b64encode(json.dumps(p).encode()).decode().rstrip("=") for p in parts) + "."
 
@@ -124,11 +127,11 @@ class Emulator:
             return 503, {}
 
     def get(self, day, *, anonymous=False):
-        return self.request(f"/{PUBLIC}/{day}", anonymous=anonymous)
+        return self.request(f"/{self.collection}/{day}", anonymous=anonymous)
 
     def commit(self, day, document, prior):
         fields = wire({k: v for k, v in document.items() if k != "updated_at"})["mapValue"]["fields"]
-        update = {"name": f"{DB}/documents/{PUBLIC}/{day}", "fields": fields}
+        update = {"name": f"{DB}/documents/{self.collection}/{day}", "fields": fields}
         precondition = {"updateTime": prior["updateTime"]} if prior else {"exists": False}
         return self.request(":commit", {"writes": [{
             "update": update, "currentDocument": precondition,

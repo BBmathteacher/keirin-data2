@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {joinHistory, statisticsFacts, filterHistory, ticketOutcome} from './history.mjs';
+
+const day = '2026-12-05';
+const captured = day + 'T09:00:00+09:00';
+const race = {venue_code: '28', venue_name: '立川', race_number: 6, grade: 'A3',
+  scheduled_start_at: day + 'T10:40:00+09:00', captured_at: captured,
+  scoring: {status: 'official_scored', final_score_allowed: true, score: 0, rank: 'A', scored_at: captured},
+  analysis: {schema_version: '1', publication_status: 'approved_official_analysis_v1',
+    model: {name: 'test', version: '2.2'}, riders: [1,2,3].map(car_number => ({car_number})),
+    tickets: [{kind:'ワイド',cars:[2,1]}, {kind:'2車複',cars:[2,3]}, {kind:'2車単',cars:[1,2]}]}};
+const result = {venue_code:'28', race_number:6, status:'final', captured_at: day + 'T12:00:00+09:00',
+  places: [{car_number:1,place:1,status:'placed'}, {car_number:2,place:1,status:'placed'},
+    {car_number:3,place:null,status:'disqualified'}],
+  payouts: [{kind:'ワイド',cars:[1,2],yen:0,status:'ok'}, {kind:'2車複',cars:[2,3],yen:100,status:'refund'},
+    {kind:'2車単',cars:[2,1],yen:200,status:'ok'}], complete_ticket_types:['2車単']};
+
+test('three tickets settle independently, ordered exacta and symmetric wide', () => {
+  const [row] = joinHistory(day,[race],[result],true);
+  assert.equal(row.state, 'final');
+  assert.deepEqual(row.tickets.map(t => t.outcome), ['hit','refund','miss']);
+  assert.equal(ticketOutcome({kind:'2車単',cars:[2,1]},result,'final'),'hit');
+  assert.equal(ticketOutcome({kind:'2車複',cars:[3,2]},result,'final'),'refund');
+  assert.equal(ticketOutcome({kind:'2車複',cars:[1,3]},result,'final'),'unknown');
+});
+
+test('incomplete payout or unresolved refund never creates a losing ticket', () => {
+  const incomplete = {...result, payouts:[...result.payouts, {kind:'2車単',cars:null,status:'refund'}]};
+  assert.equal(ticketOutcome({kind:'2車単',cars:[1,2]},incomplete,'final'),'unknown');
+  const withdrawn = {...result, places:result.places.map(row => row.car_number === 2 ?
+    {...row, status:'withdrawn',place:null} : row)};
+  assert.equal(ticketOutcome({kind:'2車単',cars:[1,2]},withdrawn,'final'),'unknown');
+});
+
+test('missing, cancelled, early results and mismatched cars cannot be losses', () => {
+  const samples = [[], [{...result,status:'cancelled',places:[]}], [{...result,captured_at:captured}],
+    [{...result,places:result.places.slice(0,2)}]];
+  assert.deepEqual(samples.map(items => joinHistory(day,[race],items,true)[0].state),
+    ['pending','cancelled','unlinked','unlinked']);
+  for (const items of samples) assert.ok(joinHistory(day,[race],items,true)[0].tickets.every(t => t.outcome !== 'miss'));
+  assert.equal(joinHistory(day,[],[result],true)[0].state,'unlinked');
+});
+
+test('results leave frozen scores unchanged, and statistics keep independent dimensions', () => {
+  const original = JSON.stringify(race);
+  const rows = joinHistory(day,[race],[result],true);
+  const facts = statisticsFacts(rows);
+  assert.equal(JSON.stringify(race), original);
+  assert.deepEqual(facts.map(f => [f.week_start,f.month,f.rank,f.model_version,f.aggregation_scope]), [
+    ['2026-11-30','2026-12','A','2.2','overall_candidate'],
+    ['2026-11-30','2026-12','A','2.2','overall_candidate'],
+    ['2026-11-30','2026-12','A','2.2','exacta_research']]);
+  assert.ok(facts.every(f => !('yen' in f) && !('stake' in f)));
+  assert.equal(filterHistory(rows,{venue:'28',grade:'A3',rank:'A',model:'test · 2.2'}).length,1);
+  assert.equal(filterHistory(rows,{model:'test · 2.1'}).length,0);
+});

@@ -45,3 +45,10 @@ body > main {grid-area: main; margin: 0; min-width: 0}
   .race-card,.race-detail {padding:12px}
   .race-heading h1 {font-size:1.25rem}
 }
+.history-panel h1 {margin-top:0}
+.history-panel .race-open {width:auto;margin:0;align-self:end}
+.history-race + .history-race {margin-top:10px}
+.history-race summary {cursor:pointer;min-height:44px;padding:10px 0;overflow-wrap:anywhere}
+.history-status {display:inline-block;margin-left:12px;color:#accef4}
+.history-info {border-top:1px solid #415b7c}
+.history-info h4 {margin-bottom:8px}
