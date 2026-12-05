@@ -85,3 +85,7 @@ Actions の手動実行で研究版ブランチを選び、`archive_date` に日
 ## KR Analytics A級正式採点
 
 A級1・2班の逃げ・捲り・差しと方式統合の仕様、実行手順、検証結果を収録しています。 [A級1・2班正式仕様](scoring/a12/README.md) · [保存済みデータ検証](scoring/a12/verification.md)
+
+## KR Analytics 全7モデル
+
+S級正式モデルと全7モデルの100点換算、5点帯別・券種別のオフライン検証を収録。 [確定仕様・再生成](scoring/seven/README.md) · [検証結果](scoring/seven/verification.md)

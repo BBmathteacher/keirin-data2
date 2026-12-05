@@ -29,7 +29,7 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def freeze(paths, notes, registry, *, challenge_notes=None, challenge_banks=None):
+def freeze(paths, notes, registry, *, challenge_notes=None, challenge_banks=None, allow_empty=False):
     if challenge_notes is None:
         challenge_notes = read(CHALLENGE / "evidence" / "annotations.json")
     if challenge_banks is None:
@@ -65,7 +65,7 @@ def freeze(paths, notes, registry, *, challenge_notes=None, challenge_banks=None
                 if encoded(result) != encoded(score_race(rows[::-1], decision, registry, note)):
                     raise ValueError(f"non-deterministic input order {day}")
                 records.append({"division": "a12", "audit": result})
-    if set(notes) - used or not records:
+    if set(notes) - used or (not records and not allow_empty):
         raise ValueError("annotation corpus and replay input do not match")
     return sorted(records, key=lambda r: (r["audit"]["race_date"], r["audit"]["venue_code"],
                                           r["audit"]["race_number"]))

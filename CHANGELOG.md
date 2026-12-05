@@ -18,3 +18,9 @@ Added static rule consistency checks; no race scoring or betting recommendations
 - Challenge Ver.2.2最終仕様とA級1・2班 Ver.1.0の仕様・版履歴を固定。
 - 今後の発走前資料と確定着順を分離して照合し、照合出典をCSVに記録。
 - 研究リリースのCIで回帰・独立計算・保存済み証跡の再生成を検証。
+
+### S級正式採点と全7モデル評価
+
+- FⅠ S級の逃げ・捲り・差しを追加。A級の確定採点・採否を維持。
+- 到達満点で厳密換算し、10集計の20区分と券種別の仮想購入指標を保存。
+- S級の決まり手別バンク順位を既存月次処理に追加。

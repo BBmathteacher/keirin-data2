@@ -17,11 +17,11 @@ MODELS = tuple(RULES["models"])
 FIELDS = ("score", "win", "top3", *MODELS)
 
 
-def phase_points(label):
+def phase_points(label, *, rules=RULES):
     if label is None:
         return None
-    value = normalize("NFKC", label).strip().removeprefix("A級").strip()
-    return RULES["rounds"].get(value)
+    value = normalize("NFKC", label).strip().removeprefix(rules.get("grade_prefix", "A級")).strip()
+    return rules["rounds"].get(value)
 
 
 def field_data(active):
@@ -29,7 +29,7 @@ def field_data(active):
                   for key in FIELDS} for car, row in active.items()}
 
 
-def bank_score(context, registry, model):
+def bank_score(context, registry, model, *, rules=RULES):
     cutoff = timestamp(context["cutoff"])
     day = date.fromisoformat(context["race_date"])
     usable = [(date.fromisoformat(v["period_end"]), timestamp(v["available_at"]), v)
@@ -45,7 +45,7 @@ def bank_score(context, registry, model):
     row = version["methods"][model].get(context["venue_code"])
     if row is None:
         return audit(0, {"version": version["version"], "missing": True, "overlap": False}, "venue_unavailable")
-    points, overlap = bank_adjustment(row, RULES["bank"])
+    points, overlap = bank_adjustment(row, rules["bank"])
     if row["points"] != points or row["overlap"] != overlap:
         raise ValueError("bank artifact disagrees with A1/A2 rules")
     return audit(points, {"version": version["version"], "missing": False, "overlap": overlap,
@@ -58,49 +58,49 @@ def rank_points(rank, values, default=0):
     return values[rank-1] if rank <= len(values) else default
 
 
-def rider_items(lead, partner, lead_rank, partner_rank):
+def rider_items(lead, partner, lead_rank, partner_rank, *, rules=RULES):
     items = {}
-    for field, rule in RULES["lead_rate"].items():
+    for field, rule in rules["lead_rate"].items():
         points = rate(lead[field], rule) if lead[field] >= rule[0] else 0
         items[f"lead_{field}"] = audit(points, lead[field], "threshold and capped three-point steps")
     for prefix, values, rank, table, default in (
-        ("lead", lead, lead_rank, RULES["lead_rank"], 0),
-        ("partner", partner, partner_rank, RULES["partner_rank"], RULES["partner_other_rank"]),
+        ("lead", lead, lead_rank, rules["lead_rank"], 0),
+        ("partner", partner, partner_rank, rules["partner_rank"], rules["partner_other_rank"]),
     ):
         items[f"{prefix}_rank"] = audit(rank_points(rank, table, default), rank, "competition rank")
         score = values["score"]
-        items[f"{prefix}_score_bonus"] = audit(RULES["score_bonus"] if score >= RULES["score_threshold"] else 0,
-                                                score, "competition score >= 90")
-    items["partner_top3"] = audit(rate(partner["top3"], RULES["partner_top3"]),
+        items[f"{prefix}_score_bonus"] = audit(rules["score_bonus"] if score >= rules["score_threshold"] else 0,
+                                                score, f"competition score >= {rules['score_threshold']}")
+    items["partner_top3"] = audit(rate(partner["top3"], rules["partner_top3"]),
                                    partner["top3"], "signed capped three-point steps")
     return items
 
 
-def line_items(model, main, rivals, sizes, data, ranks, lead, partner):
-    cfg = RULES["models"][model]
+def line_items(model, main, rivals, sizes, data, ranks, lead, partner, *, rules=RULES):
+    cfg = rules["models"][model]
     highest = max(row["win"] for row in data.values())
     matches = {car: data[car]["win"] for car in rivals
-               if data[car]["win"] == highest or data[car]["win"] > RULES["rival_win_threshold"]}
-    extras = {car: min(RULES["rival_win_cap"], max(0, int((win - RULES["rival_win_threshold"])
-                                                        / RULES["rival_win_step"])))
+               if data[car]["win"] == highest or data[car]["win"] > rules["rival_win_threshold"]}
+    extras = {car: min(rules["rival_win_cap"], max(0, int((win - rules["rival_win_threshold"])
+                                                        / rules["rival_win_step"])))
               for car, win in matches.items()}
     leaders = [car for car in rivals if ranks[car] == 1]
     method = cfg.get("rival_method")
-    method_hits = [car for car in rivals if data[car][method] >= RULES["rival_method_threshold"]] if method else []
+    method_hits = [car for car in rivals if data[car][method] >= rules["rival_method_threshold"]] if method else []
     return {
-        "pair_rank": audit(RULES["pair_bonus"] if {ranks[lead], ranks[partner]} == {1, 2} else 0,
+        "pair_rank": audit(rules["pair_bonus"] if {ranks[lead], ranks[partner]} == {1, 2} else 0,
                            [ranks[lead], ranks[partner]], "ranks 1 and 2 in either order"),
-        "main_size": audit(RULES["four_plus_bonus"] if len(main) >= 4 else 0, len(main), "main size >= 4"),
-        "rival_rank": audit(RULES["rival_rank"] if leaders else 0, leaders, "any rival rank == 1"),
-        "rival_win": audit(RULES["rival_win"] * len(matches), matches, "race maximum or above 40 once per car"),
+        "main_size": audit(rules["four_plus_bonus"] if len(main) >= 4 else 0, len(main), "main size >= 4"),
+        "rival_rank": audit(rules["rival_rank"] if leaders else 0, leaders, "any rival rank == 1"),
+        "rival_win": audit(rules["rival_win"] * len(matches), matches, f"race maximum or above {rules['rival_win_threshold']} once per car"),
         "rival_win_extra": audit(-sum(extras.values()), extras, "per qualifying car capped at 5"),
-        "rival_method": audit(RULES["rival_method"] * len(method_hits), method_hits, method),
+        "rival_method": audit(rules["rival_method"] * len(method_hits), method_hits, method),
         "rival_three": audit(cfg.get("rival_three", 0) if 3 in sizes else 0, sizes, "any rival line size == 3"),
     }
 
 
-def eligibility(car, model, data, positions, groups):
-    cfg = RULES["models"][model]
+def eligibility(car, model, data, positions, groups, *, rules=RULES):
+    cfg = rules["models"][model]
     first, second, main = positions[car]
     partner = first if cfg["position"] == 2 else second
     slot = second if cfg["position"] == 2 else first
@@ -128,11 +128,11 @@ def eligibility(car, model, data, positions, groups):
     return partner, main, other_sizes, checks, ("eligibility_unknown" if missing else None), missing
 
 
-def evaluate_model(model, data, positions, groups, bank, stage):
-    cfg = RULES["models"][model]
+def evaluate_model(model, data, positions, groups, bank, stage, *, rules=RULES):
+    cfg = rules["models"][model]
     entries = []
     for car in data:
-        partner, main, sizes, observed, reason, missing = eligibility(car, model, data, positions, groups)
+        partner, main, sizes, observed, reason, missing = eligibility(car, model, data, positions, groups, rules=rules)
         entry = {"lead": car, "partner": partner, "score": None, "raw_sum": None, "items": {},
                  "eligibility": observed, "missing": missing}
         entries.append(entry)
@@ -150,8 +150,8 @@ def evaluate_model(model, data, positions, groups, bank, stage):
             entry.update(status="unscored", reason="required_input_missing")
             continue
         ranks = {n: 1 + sum(other["score"] > row["score"] for other in data.values()) for n, row in data.items()}
-        items = rider_items(data[car], data[partner], ranks[car], ranks[partner])
-        items.update(line_items(model, main, rivals, sizes, data, ranks, car, partner), bank=bank, race_type=stage)
+        items = rider_items(data[car], data[partner], ranks[car], ranks[partner], rules=rules)
+        items.update(line_items(model, main, rivals, sizes, data, ranks, car, partner, rules=rules), bank=bank, race_type=stage)
         raw = sum(item["points"] for item in items.values())
         entry.update(status="scored", reason="lower_candidate", score=max(0, raw), raw_sum=raw, items=items)
 
@@ -191,7 +191,7 @@ def integrate(models):
             "winner": winners[rep], "models": names, "representative": rep, "model_decisions": decisions}
 
 
-def score_race(rows, cutoff, registry, annotation=None):
+def score_race(rows, cutoff, registry, annotation=None, *, rules=RULES):
     context = snapshot_context(rows, cutoff)
     if any(key.lower() == "pagetype" and "result" in value.lower()
            for key, value in parse_qsl(urlsplit(context["source_url"]).query)):
@@ -206,11 +206,11 @@ def score_race(rows, cutoff, registry, annotation=None):
     active = {row["car_number"]: row for row in sorted(rows, key=lambda row: row["car_number"]) if not row["withdrawn"]}
     grades = {feature(row, "grade") for row in active.values()}
     meeting = note.get("meeting")
-    round_points = phase_points(note.get("race_type"))
-    out = context | {"model_version": RULES["version"], "annotation": note}
+    round_points = phase_points(note.get("race_type"), rules=rules)
+    out = context | {"model_version": rules["version"], "annotation": note}
     reason, status = None, "excluded"
-    if not active or grades - {*RULES["grades"], None} or (meeting and meeting not in RULES["meetings"]):
-        reason = "outside_a12_f1_f2"
+    if not active or grades - {*rules["grades"], None} or (meeting and meeting not in rules["meetings"]):
+        reason = rules.get("outside_reason", "outside_a12_f1_f2")
     elif None in grades or not meeting:
         reason, status = "grade_or_meeting_unknown", "unscored"
     elif note.get("contest") is True:
@@ -233,7 +233,7 @@ def score_race(rows, cutoff, registry, annotation=None):
                       "integrated": held | {"models": [], "model_decisions": dict.fromkeys(MODELS, reason)}}
     data = field_data(active)
     round_item = audit(round_points, note.get("race_type"), "approved race phase")
-    models = {m: evaluate_model(m, data, positions, groups, bank_score(context, registry, m), round_item)
+    models = {m: evaluate_model(m, data, positions, groups, bank_score(context, registry, m, rules=rules), round_item, rules=rules)
               for m in MODELS}
     return out | {"models": models, "integrated": integrate(models)}
 

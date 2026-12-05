@@ -1,0 +1,107 @@
+{
+  "version": "1.0",
+  "meetings": [
+    "F1"
+  ],
+  "grades": [
+    "S1",
+    "S2",
+    "SS"
+  ],
+  "lead_rate": {
+    "top3": [
+      50,
+      10,
+      3,
+      10
+    ],
+    "win": [
+      25,
+      10,
+      3,
+      10
+    ]
+  },
+  "lead_rank": [
+    10,
+    5
+  ],
+  "partner_rank": [
+    10,
+    5,
+    0,
+    -5
+  ],
+  "partner_other_rank": -10,
+  "partner_top3": [
+    50,
+    10,
+    3,
+    5
+  ],
+  "score_threshold": 105,
+  "score_bonus": 5,
+  "pair_bonus": 5,
+  "four_plus_bonus": 5,
+  "rival_rank": -5,
+  "rival_win": -5,
+  "rival_win_threshold": 30,
+  "rival_win_step": 5,
+  "rival_win_cap": 5,
+  "rival_method": -5,
+  "rival_method_threshold": 5,
+  "models": {
+    "escape": {
+      "position": 1,
+      "main_min": 3,
+      "minimum": 5,
+      "rival_method": "escape"
+    },
+    "makuri": {
+      "position": 1,
+      "main_min": 2,
+      "minimum": 5,
+      "rival_three": -10,
+      "rival_max": 3
+    },
+    "sashi": {
+      "position": 2,
+      "main_min": 2,
+      "minimum": 5,
+      "rival_method": "makuri",
+      "rival_three": -5,
+      "rival_max": 3,
+      "partner_min": 3
+    }
+  },
+  "bank": {
+    "top": [
+      [
+        4,
+        15
+      ],
+      [
+        9,
+        10
+      ],
+      [
+        12,
+        5
+      ]
+    ],
+    "bottom": 7,
+    "bottom_points": -10
+  },
+  "rounds": {
+    "予選": 10,
+    "一般": 5,
+    "選抜": 5,
+    "特選": 0,
+    "初日特選": 0,
+    "準決勝": 0,
+    "決勝": 0,
+    "初特選": 0
+  },
+  "grade_prefix": "S級",
+  "outside_reason": "outside_s_f1"
+}

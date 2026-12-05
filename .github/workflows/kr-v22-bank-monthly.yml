@@ -48,7 +48,8 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [ -e "$archive/scoring/v22/official/banks/$version.json" ] &&
-             [ -e "$archive/scoring/a12/banks/$version.json" ]; then
+             [ -e "$archive/scoring/a12/banks/$version.json" ] &&
+             [ -e "$archive/scoring/s_official/banks/$version.json" ]; then
             echo 'publish=false' >> "$GITHUB_OUTPUT"
           else
             echo 'publish=true' >> "$GITHUB_OUTPUT"
@@ -76,6 +77,11 @@ jobs:
             python -m scoring.a12.banks "$BANK_VERSION" --source "$source" --out "$archive/$a12_directory"
             cp -n "$source" "$archive/$a12_directory/$BANK_VERSION.source.json"
             git -C "$archive" add "$a12_directory/$BANK_VERSION.json" "$a12_directory/$BANK_VERSION.source.json"
+          fi
+          s_directory=scoring/s_official/banks
+          if [ ! -e "$archive/$s_directory/$BANK_VERSION.json" ]; then
+            python -m scoring.a12.banks "$BANK_VERSION" --group s --source "$source" --out "$archive/$s_directory"
+            git -C "$archive" add "$s_directory/$BANK_VERSION.json"
           fi
           git -C "$archive" config user.name 'github-actions[bot]'
           git -C "$archive" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
