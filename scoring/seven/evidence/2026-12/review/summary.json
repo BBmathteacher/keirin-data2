@@ -1,0 +1,30 @@
+{
+  "independent_matches_per_mode": 86,
+  "retrospective_bank_cutoff": "2026-12-05T21:11:52+09:00",
+  "version": "2026-12",
+  "digests": {
+    "no_bank": "e283de8ef3322cc519421dbc2bdddfd38dda6ab6c2de08cd362b0bb157a4468b",
+    "strict": "e283de8ef3322cc519421dbc2bdddfd38dda6ab6c2de08cd362b0bb157a4468b",
+    "retrospective": "8ffd8e8a70dc362908052eadfc8e8fb55f78ba1719aa87b23dca9c8c819aa7cd"
+  },
+  "changed_fields": {
+    "retrospective:all_final:score": 23,
+    "retrospective:challenge:score": 12,
+    "retrospective:a12_integrated:score": 8,
+    "retrospective:a12_sashi:score": 5,
+    "retrospective:a12_makuri:score": 5,
+    "retrospective:a12_escape:score": 2,
+    "retrospective:s_integrated:score": 3,
+    "retrospective:s_makuri:score": 3,
+    "retrospective:a12_integrated:model_id": 1,
+    "retrospective:a12_integrated:adopted_models": 1,
+    "retrospective:a12_integrated:lead": 1,
+    "retrospective:a12_integrated:partner": 1,
+    "retrospective:all_final:model_id": 2,
+    "retrospective:all_final:adopted_models": 2,
+    "retrospective:all_final:lead": 1,
+    "retrospective:all_final:partner": 1,
+    "retrospective:s_integrated:model_id": 1,
+    "retrospective:s_integrated:adopted_models": 1
+  }
+}

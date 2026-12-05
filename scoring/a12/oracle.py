@@ -38,40 +38,42 @@ def bank_reference(registry, model, code, day, cutoff):
     return (0 if overlap else -10 if lower < 7 else bonus, version["version"], False, overlap)
 
 
-def expected_points(model, f, positions, car, partner, sizes, bank, phase):
+def expected_points(model, f, positions, car, partner, sizes, bank, phase, *, s_grade=False):
     own, other = f[car], f[partner]
     main = positions[car]
     rivals = [n for n in f if n not in main]
     order = sorted((v["score"] for v in f.values()), reverse=True)
     rank = {n: order.index(v["score"])+1 for n, v in f.items()}
     win = max(x["win"] for x in f.values())
-    qualified = [n for n in rivals if f[n]["win"] > 40 or f[n]["win"] == win]
-    delta = other["top3"] - 60
+    enemy, top3, lead_win, bonus = (30, 50, 25, 105) if s_grade else (40, 60, 30, 90)
+    qualified = [n for n in rivals if f[n]["win"] > enemy or f[n]["win"] == win]
+    delta = other["top3"] - top3
     rival_method = {"escape": "escape", "sashi": "makuri"}.get(model)
     return {
-        "lead_top3": min(20, 10+(own["top3"]-60)//3) if own["top3"] >= 60 else 0,
-        "lead_win": min(20, 10+(own["win"]-30)//3) if own["win"] >= 30 else 0,
+        "lead_top3": min(20, 10+(own["top3"]-top3)//3) if own["top3"] >= top3 else 0,
+        "lead_win": min(20, 10+(own["win"]-lead_win)//3) if own["win"] >= lead_win else 0,
         "lead_rank": {1: 10, 2: 5}.get(rank[car], 0),
-        "lead_score_bonus": 5*(own["score"] >= 90),
+        "lead_score_bonus": 5*(own["score"] >= bonus),
         "partner_rank": max(-10, 15-5*rank[partner]),
-        "partner_score_bonus": 5*(other["score"] >= 90),
+        "partner_score_bonus": 5*(other["score"] >= bonus),
         "partner_top3": 10 + (1 if delta >= 0 else -1)*min(5,abs(delta)//3),
         "pair_rank": 5*((rank[car], rank[partner]) in ((1,2),(2,1))),
         "main_size": 5*(len(main) >= 4),
         "rival_rank": -5*any(rank[n] == 1 for n in rivals),
         "rival_win": -5*len(qualified),
-        "rival_win_extra": -sum(max(0,min(5,(f[n]["win"]-40)//5)) for n in qualified),
+        "rival_win_extra": -sum(max(0,min(5,(f[n]["win"]-enemy)//5)) for n in qualified),
         "rival_method": -5*sum(f[n][rival_method]>=5 for n in rivals) if rival_method else 0,
         "rival_three": {"escape": 0, "makuri": -10, "sashi": -5}[model] if 3 in sizes else 0,
         "bank": bank, "race_type": phase,
     }
 
 
-def expected(rows, cutoff, registry, note):
+def expected(rows, cutoff, registry, note, *, s_grade=False, research_bank_cutoff=None):
     cars = {r["car_number"]: r for r in rows if not r["withdrawn"]}
     grades = {get(r,"grade") for r in cars.values()}
     meeting = note.get("meeting")
-    phase = ROUND.get(normalize("NFKC",note.get("race_type") or "").strip().removeprefix("A級").strip())
+    label = normalize("NFKC", note.get("race_type") or "").strip().removeprefix("S級" if s_grade else "A級").strip()
+    phase = None if s_grade and label in {"特予選", "特一般"} else ROUND.get(label)
     groups = defaultdict(list)
     good = True
     for car,row in cars.items():
@@ -85,8 +87,10 @@ def expected(rows, cutoff, registry, note):
     lines = [[n for _,n in sorted(seq)] for seq in groups.values()]
     good &= all([k for k,_ in sorted(seq)] == list(range(1,len(seq)+1)) for seq in groups.values())
     stop = None
-    if not cars or grades-{"A1","A2",None} or meeting and meeting not in ("F1","F2"):
-        stop = ("excluded","outside_a12_f1_f2")
+    allowed = {"S1", "S2", "SS", None} if s_grade else {"A1", "A2", None}
+    meetings = ("F1",) if s_grade else ("F1", "F2")
+    if not cars or grades - allowed or meeting and meeting not in meetings:
+        stop = ("excluded", "outside_s_f1" if s_grade else "outside_a12_f1_f2")
     elif None in grades or not meeting:
         stop = ("unscored","grade_or_meeting_unknown")
     elif note.get("contest") is True:
@@ -106,7 +110,8 @@ def expected(rows, cutoff, registry, note):
     by_model = {}
     for model in NAMES:
         entries=[]
-        bank,version,absent,overlap = bank_reference(registry,model,rows[0]["venue_code"],rows[0]["race_date"],cutoff)
+        bank,version,absent,overlap = bank_reference(registry,model,rows[0]["venue_code"],rows[0]["race_date"],
+                                                         research_bank_cutoff or cutoff)
         for car in sorted(cars):
             main=p[car]
             slot=1 if model=="sashi" else 0
@@ -147,7 +152,7 @@ def expected(rows, cutoff, registry, note):
             if missing:
                 entries.append((car,partner,"unscored","required_input_missing",None,None,{},tuple(sorted(missing))))
                 continue
-            points=expected_points(model,data,p,car,partner,sizes,bank,phase)
+            points=expected_points(model,data,p,car,partner,sizes,bank,phase,s_grade=s_grade)
             total=sum(points.values())
             entries.append((car,partner,"scored","lower_candidate",max(0,total),total,points,()))
         scored=[e for e in entries if e[2]=="scored"]

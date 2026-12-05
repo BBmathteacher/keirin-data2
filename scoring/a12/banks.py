@@ -12,12 +12,12 @@ from scoring.v22.official.banks import JST, INITIAL, bank_adjustment, period_for
 from scoring.a12.engine import MODELS, RULES
 
 
-def build_version(source, version, *, initial=False, published_at=None):
+def build_version(source, version, *, initial=False, published_at=None, group="a12", rules=RULES):
     raw = source.read_bytes()
-    rows = [row for row in json.loads(raw) if row["group"] == "a12"]
+    rows = [row for row in json.loads(raw) if row["group"] == group]
     if not rows or len({row["bank_code"] for row in rows}) != len(rows) or any(
             not re.fullmatch("[0-9]{2}", row["bank_code"]) for row in rows):
-        raise ValueError("expected one row per A1/A2 bank")
+        raise ValueError("expected one row per bank in the requested group")
     if initial and version != INITIAL:
         raise ValueError("only November can bootstrap the registry")
     window = ("2026-11-01", "2026-11-30") if initial else period_for(version)
@@ -41,10 +41,10 @@ def build_version(source, version, *, initial=False, published_at=None):
         for code, share in sorted(shares.items()):
             ranks = dict(rank=1 + sum(x > share for x in shares.values()),
                          bottom_rank=1 + sum(x < share for x in shares.values()))
-            points, overlap = bank_adjustment(ranks, RULES["bank"])
+            points, overlap = bank_adjustment(ranks, rules["bank"])
             methods[model][code] = dict(ranks, wins=counts[code][0], winner_count=counts[code][1],
                                         points=points, overlap=overlap)
-    return dict(version=version, group="a12", period_start=window[0], period_end=window[1], methods=methods,
+    return dict(version=version, group=group, period_start=window[0], period_end=window[1], methods=methods,
                 available_at=available.isoformat(), source_sha256=sha256(raw).hexdigest())
 
 
@@ -54,8 +54,12 @@ def main():
     p.add_argument("--source", required=True, type=Path)
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--initial", action="store_true")
+    p.add_argument("--group", choices=("a12", "s"), default="a12")
     a = p.parse_args()
-    publish(a.out, a.version, build_version(a.source, a.version, initial=a.initial,
+    rules = RULES
+    if a.group == "s":
+        from scoring.s_official.engine import RULES as rules
+    publish(a.out, a.version, build_version(a.source, a.version, initial=a.initial, group=a.group, rules=rules,
                                             published_at=datetime.now(JST).isoformat(timespec="seconds")))
 
 
