@@ -151,7 +151,12 @@ content.addEventListener('submit', event => {
     event.preventDefault();
     const form=event.target;
     const values=Object.fromEntries(new FormData(form));
-    writeAdmin(()=>registerAdmin(adminDb,adminSdk,adminUser,form.dataset.ledger,values),'申請を登録しました。');
+    const target = form.dataset.ledger === 'corrections' ? '結果訂正' : '仮想購入条件';
+    const detail = form.dataset.ledger === 'corrections' ? '' :
+      '\nワイド ' + values.wide + '円／二車複 ' + values.quinella + '円／二車単 ' + values.exacta + '円';
+    if (window.confirm(target + 'の申請を登録します。\n対象：' + values.series + '／版：' + values.version + detail)) {
+      writeAdmin(()=>registerAdmin(adminDb,adminSdk,adminUser,form.dataset.ledger,values),'申請を登録しました。');
+    }
     return;
   }
   if (event.target.id === 'statistics-filters') {
@@ -190,8 +195,11 @@ content.addEventListener('click', event => {
   const adminButton = event.target.closest('button[data-admin-approve],button[data-admin-refresh]');
   if (adminButton) {
     if (adminButton.hasAttribute('data-admin-refresh')) refreshAdmin();
-    else writeAdmin(()=>approveAdmin(adminDb,adminSdk,adminUser,adminButton.dataset.ledger,
-      adminButton.dataset.adminApprove),'承認を記録しました。');
+    else if (window.confirm('この版の審査結果を記録します。\n対象：' + adminButton.dataset.adminApprove +
+      '\n公開データには反映されません。')) {
+      writeAdmin(()=>approveAdmin(adminDb,adminSdk,adminUser,adminButton.dataset.ledger,
+        adminButton.dataset.adminApprove),'承認を記録しました。');
+    }
     return;
   }
   const button = event.target.closest('button[data-race], button[data-race-back]');
