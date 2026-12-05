@@ -1,0 +1,314 @@
+{
+  "054bb1dcaa1478ce57182de81d4f35d3c602308f0d61d6816333939951078324": {
+    "capture_id": "054bb1dcaa1478ce57182de81d4f35d3c602308f0d61d6816333939951078324",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級特予選",
+    "source_sha256": "55eae8a01b979b35281d35e585a8f45d001bbae7d35b89aef189bb132fa5d0b2"
+  },
+  "0842e1acf19d4c68ab16d28470a20eb4498496f62bbbfdc5b82dfb00163c4909": {
+    "capture_id": "0842e1acf19d4c68ab16d28470a20eb4498496f62bbbfdc5b82dfb00163c4909",
+    "contest": null,
+    "evidence": "保存済み発走前原本の開催区分・レース区分。並び不足またはコメントだけでは競りの有無を確定できず。",
+    "meeting": "F2",
+    "race_type": "A級一般",
+    "source_sha256": "6970990f78bd6c94f632c188582f788d10980b2afd880751b1f5d9d648deaaab"
+  },
+  "0e4fecbbe09099a16ac7d28cac1964219c72908c83ec5656e4f94b40a77c4000": {
+    "capture_id": "0e4fecbbe09099a16ac7d28cac1964219c72908c83ec5656e4f94b40a77c4000",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級特予選",
+    "source_sha256": "f0f0cb1f82b94aef9b4486edb1f71e73402ccf21e1bfe18fa2f73a589af68907"
+  },
+  "21b09f9b2fe54dfe2edd55652d6ccec116365ff0b3108aad5974f9a718e2416b": {
+    "capture_id": "21b09f9b2fe54dfe2edd55652d6ccec116365ff0b3108aad5974f9a718e2416b",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級特予選",
+    "source_sha256": "416ee9917c42b1d941a529762fc93a326c211e6a8696889268b935834d7fc776"
+  },
+  "21f213283a42b5be950703bfad4035f4fcf543fb479723b255d1a7283ccaa0c4": {
+    "capture_id": "21f213283a42b5be950703bfad4035f4fcf543fb479723b255d1a7283ccaa0c4",
+    "contest": null,
+    "evidence": "保存済み発走前原本の開催区分・レース区分。並び不足またはコメントだけでは競りの有無を確定できず。",
+    "meeting": "F2",
+    "race_type": "A級特選",
+    "source_sha256": "dbab48eddfe32893d6f7db312dda3043429d599bdbbdbfd7e68498a4986d33ee"
+  },
+  "25123ab7ba8535cb59dc7fb5fb067b8049162cf4b6879499a8c4c6fe0d4f6c7e": {
+    "capture_id": "25123ab7ba8535cb59dc7fb5fb067b8049162cf4b6879499a8c4c6fe0d4f6c7e",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "A級一般",
+    "source_sha256": "e46c1a8f4c14fb0f6f555cb29b31fc9533e5b48636852e3b790a927f4c2e13db"
+  },
+  "261c8ad6739b783f6562849e401e9449d0fc59d432138b68719e9ccb16d97c92": {
+    "capture_id": "261c8ad6739b783f6562849e401e9449d0fc59d432138b68719e9ccb16d97c92",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "A級準決勝",
+    "source_sha256": "98798016cc6d0addcec8b66891a0f52a3b0931270f130b3d9e4dc09f73605e34"
+  },
+  "32321e667eacbe19de278c24a25883a6d7712e13806cd8f9061329dd52157a5d": {
+    "capture_id": "32321e667eacbe19de278c24a25883a6d7712e13806cd8f9061329dd52157a5d",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級特予選",
+    "source_sha256": "cd16cfb2a91846bedb13feec4c539ffd9e68b84c380bfd3bd021ef3addf70a72"
+  },
+  "35adcf901700e88c8ce886ecf88b70671f5259610dc02bd21159e018975081d6": {
+    "capture_id": "35adcf901700e88c8ce886ecf88b70671f5259610dc02bd21159e018975081d6",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級初日特選",
+    "source_sha256": "261459638aa1c86da86219fe25fd84af6b53f35e94250c862a3ff5aeae151881"
+  },
+  "427cffaef8eeecb816aa52c036437329ce3b93dc3246febd1a74f543803c81dd": {
+    "capture_id": "427cffaef8eeecb816aa52c036437329ce3b93dc3246febd1a74f543803c81dd",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "A級準決勝",
+    "source_sha256": "72858650d79ef2db35d757f74af612f4cac932e04c825dc303328b2d7d58fc33"
+  },
+  "43477a9754bc3ea56db283a6217d080b3677cf3768a5ab0bc7e408bb512aac03": {
+    "capture_id": "43477a9754bc3ea56db283a6217d080b3677cf3768a5ab0bc7e408bb512aac03",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級特予選",
+    "source_sha256": "622f9f5a30875fd9563b3091772a77285fa490790aaa6332877bb07dfc9abca2"
+  },
+  "4e6f7dd9e54319d4a3531eddc37e6127fb19f864d7eade74cbab51600689af4e": {
+    "capture_id": "4e6f7dd9e54319d4a3531eddc37e6127fb19f864d7eade74cbab51600689af4e",
+    "contest": null,
+    "evidence": "保存済み発走前原本の開催区分・レース区分。並び不足またはコメントだけでは競りの有無を確定できず。",
+    "meeting": "F2",
+    "race_type": "A級一般",
+    "source_sha256": "7867b0a468012005bcb7513815598d621672319e5f414a5ca0e18c19e724912b"
+  },
+  "4ee2fd8b00340ea2e9cde6a72301e9f004e53f3845335bbc8d6875fe10552726": {
+    "capture_id": "4ee2fd8b00340ea2e9cde6a72301e9f004e53f3845335bbc8d6875fe10552726",
+    "contest": null,
+    "evidence": "保存済み発走前原本の開催区分・レース区分。並び不足またはコメントだけでは競りの有無を確定できず。",
+    "meeting": "F1",
+    "race_type": "A級特選",
+    "source_sha256": "86f34ea57148797df2a626f678015e1f19a0087c9e46193b28b6a27b2df60345"
+  },
+  "55431aab4ef13fac4e5cd1ba3cebe23e49d4b29de8b5cb636353b6271311db3c": {
+    "capture_id": "55431aab4ef13fac4e5cd1ba3cebe23e49d4b29de8b5cb636353b6271311db3c",
+    "contest": null,
+    "evidence": "保存済み発走前原本の開催区分・レース区分。並び不足またはコメントだけでは競りの有無を確定できず。",
+    "meeting": "F2",
+    "race_type": "A級特一般",
+    "source_sha256": "01e0c79b4a472c48465f06bc38652bebfa41eec5f50af5e7e82afede09d76b6c"
+  },
+  "58fac34f2be1da62171327058e04d4b77a5fff7d3ba8756b093ab677965be8cd": {
+    "capture_id": "58fac34f2be1da62171327058e04d4b77a5fff7d3ba8756b093ab677965be8cd",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級特予選",
+    "source_sha256": "c4cc4c40e79e2b8eaefd0fb648d877d70b6da3386f004d9579da05e8d31d086b"
+  },
+  "6005fe322251d1a4fe88b65545db3be3157318e2d18b1597e66efdd0ec592892": {
+    "capture_id": "6005fe322251d1a4fe88b65545db3be3157318e2d18b1597e66efdd0ec592892",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "A級一般",
+    "source_sha256": "afaf4686bd28f1d9a75c812a42de123b335bf533c71b98993d5c3c874e109d52"
+  },
+  "63766dfa48bc181a126dee8afc07ce5e1e487b3c93854afb51f52cf706c67e43": {
+    "capture_id": "63766dfa48bc181a126dee8afc07ce5e1e487b3c93854afb51f52cf706c67e43",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級初日特選",
+    "source_sha256": "b6a4c0b78e5dc5e82b69ca7d1e9f168446d732b623ed90a34231412ab2cd592a"
+  },
+  "67db48d2dc919305324d2d24dd8ca5637fc012ee658875c7a9854a2704845c23": {
+    "capture_id": "67db48d2dc919305324d2d24dd8ca5637fc012ee658875c7a9854a2704845c23",
+    "contest": null,
+    "evidence": "保存済み発走前原本の開催区分・レース区分。並び不足またはコメントだけでは競りの有無を確定できず。",
+    "meeting": "F2",
+    "race_type": "A級特選",
+    "source_sha256": "bbc371ccfbb967101288a9fcd35175ae0c86cfc573d5d5f04d9c3423b5cb5209"
+  },
+  "67fd965eee9243f1b23a2b22da6255adf7c3b619754b0702edc58799c3536b4d": {
+    "capture_id": "67fd965eee9243f1b23a2b22da6255adf7c3b619754b0702edc58799c3536b4d",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級特予選",
+    "source_sha256": "b0d950c3515330c895f4838c9429a25eddc0ed50ba7530df8c32953f9b5a00d3"
+  },
+  "6cbf82cfc9f1055ee8f4eb35a9c5cd2af92d1b0e7adec58664a6a4e19723553a": {
+    "capture_id": "6cbf82cfc9f1055ee8f4eb35a9c5cd2af92d1b0e7adec58664a6a4e19723553a",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "A級決勝",
+    "source_sha256": "f261b7e2b57fb5ecbc48107f3af7b1b34ddc189ce8c05fcbb8cf8644e92c5c96"
+  },
+  "71189ec78289ace6bc755a86a2aa6a45936b8bcb78b4b9c4b8496a0f49a932be": {
+    "capture_id": "71189ec78289ace6bc755a86a2aa6a45936b8bcb78b4b9c4b8496a0f49a932be",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級特予選",
+    "source_sha256": "592f610eaac9164ea1fdb9f1dd4f333148ba8d4d2f6171c5206dda79ce842f24"
+  },
+  "72b2819cc64e0f25c9e40533f5d9e27b0c94d28f6cc47a3669779e07ed98eeab": {
+    "capture_id": "72b2819cc64e0f25c9e40533f5d9e27b0c94d28f6cc47a3669779e07ed98eeab",
+    "contest": null,
+    "evidence": "保存済み発走前原本の開催区分・レース区分。並び不足またはコメントだけでは競りの有無を確定できず。",
+    "meeting": "F2",
+    "race_type": "A級準決勝",
+    "source_sha256": "a4b70c82fa805cb42040a15bbae565585ff31269f6050f640cffd180bbce3980"
+  },
+  "7650e8bc57ccc7291465c5b9c6c73722ac223a5926f312ccc2eb0ddbf8314fae": {
+    "capture_id": "7650e8bc57ccc7291465c5b9c6c73722ac223a5926f312ccc2eb0ddbf8314fae",
+    "contest": null,
+    "evidence": "保存済み発走前原本の開催区分・レース区分。並び不足またはコメントだけでは競りの有無を確定できず。",
+    "meeting": "F2",
+    "race_type": "A級特選",
+    "source_sha256": "b21c60a9da113f173907eed22e48df79b27ec28d98ef619e7f97c976a6501591"
+  },
+  "7baf26036eb3a4b3e6bdc0f90861040e1cf36f0162ae95a22e281b48884c14a0": {
+    "capture_id": "7baf26036eb3a4b3e6bdc0f90861040e1cf36f0162ae95a22e281b48884c14a0",
+    "contest": null,
+    "evidence": "保存済み発走前原本の開催区分・レース区分。並び不足またはコメントだけでは競りの有無を確定できず。",
+    "meeting": "F2",
+    "race_type": "A級決勝",
+    "source_sha256": "b0ec0c4de9d64fd84f7945b546cc1dce44530e539921fc860e642f9073513da8"
+  },
+  "91ba1e2c4f7b6b09a9af774979182c28f4806ae25863eba2eddceb038c8895cf": {
+    "capture_id": "91ba1e2c4f7b6b09a9af774979182c28f4806ae25863eba2eddceb038c8895cf",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級準決勝",
+    "source_sha256": "ff1201b0651bb20294bc649fd04f991cf9e124842ad7f2909fde663db277c7c2"
+  },
+  "9488d1a69c79fd284c19e5a69a72c3de6bf511f7abd2be2cf6d08b4500faab44": {
+    "capture_id": "9488d1a69c79fd284c19e5a69a72c3de6bf511f7abd2be2cf6d08b4500faab44",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級特一般",
+    "source_sha256": "76bdd6c73eff8faf5012daa3264750d84f8dea26fcd1319617f30f6eec2897de"
+  },
+  "99fb19c5d15e608be12213d8063c0fb15e149a29e839cfca893fae46a7a102e1": {
+    "capture_id": "99fb19c5d15e608be12213d8063c0fb15e149a29e839cfca893fae46a7a102e1",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級初日特選",
+    "source_sha256": "bb9e2cd2a3b61748c6c46d73d97a0c709a0bbc2fb4e881f182ffbabf1f8a9e96"
+  },
+  "9f4c9f3f92aeef5416cbd9219da8308720b130e21accb2aa5273a15992acbaf0": {
+    "capture_id": "9f4c9f3f92aeef5416cbd9219da8308720b130e21accb2aa5273a15992acbaf0",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "A級準決勝",
+    "source_sha256": "adad2c77e0a8d90ab0251a1a81f9043785d189963af2fcd5523c8ff85656c004"
+  },
+  "ae7f5c247785a1557937cf817edc0dbf97d7576e71b8065eb7cc4c24dcb71ee9": {
+    "capture_id": "ae7f5c247785a1557937cf817edc0dbf97d7576e71b8065eb7cc4c24dcb71ee9",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "A級準決勝",
+    "source_sha256": "c5e0a194c2a7c607fdd7223aeb92dd8741d38e0a917f21abc1364a18ead24568"
+  },
+  "b18090a5fb2ee5dd52a5244016066f3baee0e7956597942e6a7d4f00689a45d4": {
+    "capture_id": "b18090a5fb2ee5dd52a5244016066f3baee0e7956597942e6a7d4f00689a45d4",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級特予選",
+    "source_sha256": "c823e64c5bd4d3036bb6aef007f8837511c65345f385558692f80e0501dff5c3"
+  },
+  "bb4fa7ee0b139665d81c342267dc7ebe4b86bb930bb91b34a0dcd1ad9c101b7a": {
+    "capture_id": "bb4fa7ee0b139665d81c342267dc7ebe4b86bb930bb91b34a0dcd1ad9c101b7a",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "A級準決勝",
+    "source_sha256": "7caab51970d3a4e4a87a6fc7a0c3a5099490a855987bf4b32a2a7cc836f151f8"
+  },
+  "bf2a0dd7a8e5777b61b9d85b86eca45733731b86a375ed5c373ccda70f428f1c": {
+    "capture_id": "bf2a0dd7a8e5777b61b9d85b86eca45733731b86a375ed5c373ccda70f428f1c",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級特予選",
+    "source_sha256": "65602f758c8f0a906544949df5592509450626732b90084e4b55bc84d296b155"
+  },
+  "c3f45e63791b3a2c23a1355e7a12e65d07010159640375affdc2349b23fb9d71": {
+    "capture_id": "c3f45e63791b3a2c23a1355e7a12e65d07010159640375affdc2349b23fb9d71",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級特予選",
+    "source_sha256": "924b38c6d4a96d892f5e13b55027549abd964e21f83d404afd779f386fd3cdaf"
+  },
+  "d0115c8f47d89b4838a66f48f1518fb1dbcf176b91f5e19db067c11693ee7fdd": {
+    "capture_id": "d0115c8f47d89b4838a66f48f1518fb1dbcf176b91f5e19db067c11693ee7fdd",
+    "contest": null,
+    "evidence": "保存済み発走前原本の開催区分・レース区分。並び不足またはコメントだけでは競りの有無を確定できず。",
+    "meeting": "F2",
+    "race_type": "A級一般",
+    "source_sha256": "50178297840b75ddd4e0574ebe55809e88a3d5e4f8b0f0f018d0601ccab375f9"
+  },
+  "d6c2ddabfb897dc7f7464eb80401ead68a5689d4ed3b714c9aa60a0d452504b5": {
+    "capture_id": "d6c2ddabfb897dc7f7464eb80401ead68a5689d4ed3b714c9aa60a0d452504b5",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "A級一般",
+    "source_sha256": "035b0e996a0b0c2fbbc86da4fca77dc64c1f856e047f0514d34d46d2686ec0ed"
+  },
+  "df90c30168ff7a6453301c3498cc3dd3c79b95047fcb0570e9ba83ef82732e7a": {
+    "capture_id": "df90c30168ff7a6453301c3498cc3dd3c79b95047fcb0570e9ba83ef82732e7a",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級特予選",
+    "source_sha256": "6cda521251a65146b76703d575448c5254f49dc530189734cfa99d4461a7d008"
+  },
+  "ec83be2afb77cd629f0d3c474b53b6fcddb7e877d9964d635c2dc88323451a6e": {
+    "capture_id": "ec83be2afb77cd629f0d3c474b53b6fcddb7e877d9964d635c2dc88323451a6e",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F2",
+    "race_type": "A級準決勝",
+    "source_sha256": "2a21b5ee298b857c7986e6f6cbcb8d33ac9da891da0b04bae7b8c188a19dc4b0"
+  },
+  "f11fb4bf90c378647198c680321f63468700c4a39dade03a87eb09d07a253537": {
+    "capture_id": "f11fb4bf90c378647198c680321f63468700c4a39dade03a87eb09d07a253537",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "A級準決勝",
+    "source_sha256": "30f45c9b5f897b36462f60aad813f97790795952b9da4a1ed0ff9332c15de77d"
+  },
+  "ff5e9121e5bedcc24452b9035bdd1a1155803eedbfb717cc907019447d75ad3e": {
+    "capture_id": "ff5e9121e5bedcc24452b9035bdd1a1155803eedbfb717cc907019447d75ad3e",
+    "contest": false,
+    "evidence": "保存済み発走前原本の開催・レース区分、全ラインの並び予想と選手コメントを目視照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "A級一般",
+    "source_sha256": "1b50ca73458edab28f0c8bba766a301111177e3cf3aa7c276d34c3cb75b2db0d"
+  }
+}

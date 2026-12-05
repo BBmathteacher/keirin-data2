@@ -1,0 +1,53 @@
+services:
+  analytics:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    environment:
+      ANALYTICS_ADMIN_TOKEN_FILE: /run/secrets/admin_token
+      FIREBASE_SERVICE_ACCOUNT_JSON_FILE: /run/secrets/firebase_account
+    secrets:
+      - admin_token
+      - firebase_account
+    volumes:
+      - state:/state
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import ProxyHandler, build_opener; build_opener(ProxyHandler({})).open('http://127.0.0.1:3000/', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+  proxy:
+    image: caddy:2-alpine
+    depends_on:
+      analytics:
+        condition: service_healthy
+    environment:
+      NO_PROXY: analytics,localhost,127.0.0.1
+      no_proxy: analytics,localhost,127.0.0.1
+      ANALYTICS_HOST: ${ANALYTICS_HOST:?Set the dedicated ANALYTICS hostname}
+      ANALYTICS_ADMIN_CIDR: ${ANALYTICS_ADMIN_CIDR:?Set the trusted administrator CIDR}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+      - proxy_config:/config
+    restart: unless-stopped
+secrets:
+  admin_token:
+    file: ${ANALYTICS_ADMIN_TOKEN_PATH:?Set the protected admin token file path}
+  firebase_account:
+    file: ${ANALYTICS_FIREBASE_ACCOUNT_PATH:?Set the protected Firebase account file path}
+volumes:
+  state:
+  tls:
+  proxy_config:

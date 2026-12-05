@@ -1,3 +1,9 @@
+import csv
+import time
+from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
+import os
+import json
 import requests
 from bs4 import BeautifulSoup
 from pathlib import Path
@@ -5,12 +11,14 @@ from urllib.parse import urljoin, urlparse
 import re
 
 BASE = "https://keirin.kdreams.jp"
+target = datetime.strptime(os.environ.get('TARGET_DATE', datetime.now(ZoneInfo('Asia/Tokyo')).strftime('%Y-%m-%d')), '%Y-%m-%d').date()
+list_path = target.strftime("/kaisai/%Y/%m/%d/") if os.environ.get("HISTORICAL_LIST") == "1" else "/kaisai/"
 
 print("=== Ver.0.5-alpha2 ===")
 
 # 開催一覧取得
 response = requests.get(
-    BASE + "/kaisai/",
+    BASE + list_path,
     timeout=30
 )
 response.raise_for_status()
@@ -43,13 +51,6 @@ for url, text in cards.items():
 print("Total cards:", len(cards))
 
 
-import csv
-import time
-from datetime import datetime, timezone, timedelta
-from zoneinfo import ZoneInfo
-import os
-import json
-target = datetime.strptime(os.environ.get('TARGET_DATE', datetime.now(ZoneInfo('Asia/Tokyo')).strftime('%Y-%m-%d')), '%Y-%m-%d').date()
 print('Target date:', target)
 cards = {u:t for u,t in cards.items() if (datetime.strptime(re.search(r'/racecard/(\d{14})/',u).group(1)[2:10], '%Y%m%d').date() + timedelta(days=int(re.search(r'/racecard/(\d{14})/',u).group(1)[10:12])-1)) == target}
 
@@ -60,6 +61,10 @@ for card_url in sorted(cards):
         time.sleep(1)
         r = requests.get(card_url, timeout=30)
         r.raise_for_status()
+        card_dir = Path("card_raw")
+        card_dir.mkdir(exist_ok=True)
+        card_id = re.search(r"/racecard/(\d{14})/", card_url).group(1)
+        (card_dir / (card_id + ".html")).write_bytes(r.content)
         page = BeautifulSoup(r.content, "html.parser")
         found = set()
         for a in page.find_all("a", href=True):
@@ -71,7 +76,6 @@ for card_url in sorted(cards):
                 continue
             rid = m.group(1)
             print("Candidate:", p.path, "ID length:", len(rid))
-            card_id = re.search(r"/racecard/(\d{14})/", card_url).group(1)
             if not rid.startswith(card_id[:12]):
                 continue
             suffix = rid[12:]
