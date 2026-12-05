@@ -15,14 +15,33 @@ FIREBASE = "https://www.gstatic.com/firebasejs/11.10.0/"
 AUTH = """
 let listener;
 export const getAuth = app => ({app});
+export const connectAuthEmulator = () => {};
+export const getIdTokenResult = user => ({claims:{kr_admin:["test-admin","test-reviewer"].includes(user.uid)}});
 export const onAuthStateChanged = (auth, fn) => { listener=fn; fn(null); };
 export const signInWithEmailAndPassword = (auth, email) =>
-  listener({uid: email === 'administrator@example.test' ? 'test-admin' : 'other-user'});
+  listener({uid: email === 'administrator@example.test' ? 'test-admin' : email === 'reviewer@example.test' ? 'test-reviewer' : 'other-user'});
 export const signOut = () => listener(null);
 """
 FIRESTORE = """
 export const getFirestore = app => ({app});
-export function doc(db, name, day) {
+export const connectFirestoreEmulator = () => {};
+export const collection = (db, ...path) => path.join("/");
+export const orderBy = () => null;
+export const limit = () => null;
+export const query = path => path;
+export const serverTimestamp = () => null;
+async function admin(path, body) {
+  const response = await fetch("./admin-test/" + path, body === undefined ? undefined :
+    {method:"POST", body:JSON.stringify(body)});
+  if (!response.ok) throw Object.assign(new Error(), {code:"permission-denied"});
+  return response.json();
+}
+export const getDocsFromServer = async path => ({
+  docs:(await admin(path)).map(record => ({id:record.id, data:() => record.data})),
+});
+export const setDoc = (ref, fields) => admin(ref.path, fields);
+export function doc(db, name, day, ...tail) {
+  if (name === "kr_admin_v1") return {path:[name,day,...tail].join("/")};
   if (globalThis.fixture.history) return {name, day};
   if (name !== "kr_analytics_daily_v1" || day !== globalThis.fixture.day || !db.app) {
     throw new Error("Unexpected daily document");
@@ -30,6 +49,10 @@ export function doc(db, name, day) {
   return day;
 }
 export async function getDocFromServer(day) {
+  if (day?.path) {
+    const data = await admin(day.path);
+    return {exists:()=>data!==null,data:()=>data};
+  }
   if (globalThis.fixture.history) {
     const response = await fetch("./history-test-read/" + day.name + "/" + day.day);
     if (response.status === 404) return {exists: () => false};
@@ -80,7 +103,8 @@ class UI(unittest.TestCase):
         cls.playwright.stop()
 
     def open_app(self, races=None, code=None, width=1280, analysis=False, *,
-                 day="2026-12-05", emulator_reader=None, history_reader=None, statistics=False, statistics_policy=None):
+                 day="2026-12-05", emulator_reader=None, history_reader=None, statistics=False, statistics_policy=None, admin_bridge=None):
+        origin = "http://localhost:8370/" if admin_bridge else APP
         context = self.browser.new_context(viewport={"width": width, "height": 900})
         self.addCleanup(context.close)
         page = context.new_page()
@@ -88,7 +112,7 @@ class UI(unittest.TestCase):
         page.add_init_script("globalThis.fixture = " + json.dumps({"races": races, "code": code, "day": day, "emulator": bool(emulator_reader), "history": bool(history_reader)}))
 
         def route_app(route):
-            name = route.request.url.removeprefix(APP) or "index.html"
+            name = route.request.url.removeprefix(origin) or "index.html"
             if name == "auth-config.json":
                 config = {"firebase": {"apiKey": "test"}, "adminUid": "test-admin"}
                 if analysis:
@@ -99,6 +123,9 @@ class UI(unittest.TestCase):
                     config["publicStatisticsContract"] = "official_statistics_v1"
                 if statistics_policy is not None:
                     config["approvedVirtualPurchase"] = statistics_policy
+                if admin_bridge:
+                    config["firebase"]["projectId"] = "demo-kr-analytics"
+                    config["adminEmulator"] = True
                 route.fulfill(json=config)
                 return
             if emulator_reader and name == "emulator-test-read/" + day:
@@ -112,6 +139,14 @@ class UI(unittest.TestCase):
                 else:
                     route.fulfill(json=document)
                 return
+            if admin_bridge and name.startswith("admin-test/"):
+                try:
+                    result = admin_bridge(name.removeprefix("admin-test/"), route.request.post_data_json)
+                except PermissionError:
+                    route.fulfill(status=403)
+                else:
+                    route.fulfill(body=json.dumps(result), content_type="application/json")
+                return
             path = HERE / name
             if not path.is_file() or not path.resolve().is_relative_to(HERE.resolve()):
                 route.fulfill(status=404)
@@ -121,11 +156,11 @@ class UI(unittest.TestCase):
         modules = {"firebase-app.js": "export const initializeApp = cfg => cfg;",
                    "firebase-auth.js": AUTH, "firebase-firestore.js": FIRESTORE}
         context.route("**/*", lambda route: route.abort())
-        context.route(APP + "**", route_app)
+        context.route(origin + "**", route_app)
         context.route(FIREBASE + "*", lambda route: route.fulfill(
             body=modules[route.request.url.removeprefix(FIREBASE)],
             content_type="text/javascript", headers={"access-control-allow-origin": "*"}))
-        page.goto(APP)
+        page.goto(origin)
         return page
 
     def test_display_desktop_and_mobile(self):
