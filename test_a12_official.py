@@ -8,7 +8,7 @@ import unittest
 from scoring.a12.banks import build_version, publish
 from scoring.a12.engine import MODELS, bank_score, integrate, phase_points, score_race
 from scoring.a12.oracle import bank_reference, comparable, expected
-from scoring.a12.replay import band, evaluate
+from scoring.a12.replay import band, evaluate, freeze
 from test_challenge_v22 import a3
 from test_formal_scoring import CUTOFF
 
@@ -254,3 +254,31 @@ class OfficialA12Tests(unittest.TestCase):
         self.assertIsNone(summary["integrated"]["bands"]["110+"]["lead_win_rate"])
         self.assertEqual([band(x) for x in (69,70,79,80,90,100,110)],
                          ["<70","70–79","70–79","80–89","90–99","100–109","110+"])
+
+    def test_future_archives_freeze_before_join_and_record_both_sources(self):
+        rows = riders()
+        with TemporaryDirectory() as directory:
+            path = Path(directory)
+            (path / "pre_race_snapshot.json").write_text(json.dumps(rows))
+            notes = {rows[0]["capture_id"]: annotation()}
+            frozen = freeze([path], notes, [], challenge_notes={})
+            without_notes = freeze([path], {}, banks(), challenge_notes={})
+        self.assertEqual(without_notes[0]["audit"]["integrated"]["reason"], "grade_or_meeting_unknown")
+        source = rows[0]
+        common = dict(schema_version="1", record_type="official_result",
+                      race_date=source["race_date"], venue_code=source["venue_code"],
+                      race_number=source["race_number"], source_url=source["source_url"] + "?pageType=result",
+                      captured_at="2026-12-03T12:20:00+09:00", capture_id="c"*64,
+                      source_sha256="d"*64, place_status="placed")
+        results = [common | {"car_number": car, "place": place} for car, place in ((1, 1), (2, 2))]
+        summary, audit = evaluate(frozen, [results[0], *results])
+        match = next(row for row in audit if row["model"] == "integrated")
+        self.assertEqual(summary["integrated"]["bands"]["100–109"]["pair_top2_rate"], 1)
+        self.assertEqual((match["outcome"], match["pre_capture_id"], match["partner_result_capture_id"]),
+                         ("matched", "a"*64, "c"*64))
+        amended = results[0] | {"capture_id": "e"*64, "place": 3}
+        summary, _ = evaluate(frozen, [*results, amended])
+        self.assertEqual(summary["integrated"]["unmatched_reasons"], {"ambiguous_result": 1})
+        early = results[0] | {"captured_at": "2026-12-03T11:59:00+09:00"}
+        summary, _ = evaluate(frozen, [early, results[1]])
+        self.assertEqual(summary["integrated"]["unmatched_reasons"], {"invalid_result": 1})

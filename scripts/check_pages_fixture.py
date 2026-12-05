@@ -13,6 +13,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path)
     parser.add_argument("--browser")
+    parser.add_argument("--reference", type=Path)
     args = parser.parse_args()
     fixture = document()
     with TemporaryDirectory() as tmp:
@@ -28,6 +29,18 @@ def main():
             (artifacts / name).write_text(json.dumps(data), encoding="utf-8")
         site = root / "keirin-data2"
         build_pages_site(artifacts, args.baseline, site)
+        if args.reference:
+            reference = root / "reference"
+            build_pages_site(artifacts, args.reference, reference)
+            actual = {path.relative_to(site): path.read_bytes()
+                      for path in site.rglob("*") if path.is_file()}
+            expected = {path.relative_to(reference): path.read_bytes()
+                        for path in reference.rglob("*") if path.is_file()}
+            if actual != expected:
+                changed = sorted(str(path) for path in actual.keys() | expected.keys()
+                                 if actual.get(path) != expected.get(path))
+                raise ValueError(f"Public bundle differs from the reviewed baseline: {changed}")
+            print(f"Public bundle matches reviewed baseline: {len(actual)} files")
         check(site, args.browser)
 
 

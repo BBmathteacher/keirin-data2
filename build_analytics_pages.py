@@ -6,10 +6,10 @@ import shutil
 import re
 
 from analytics_pipeline_export import canonical_json
-from serve_analytics import ROOT, view_document
+from serve_analytics import RESEARCH_TEMPLATE, ROOT, view_document
 
 STATIC_MODE = '<meta name="analytics-mode" content="static">'
-SOURCE_ASSETS = ("index.html", "analytics.js", "admin.js", "assets/banner.png")
+SOURCE_ASSETS = ("analytics.js", "admin.js", "assets/banner.png")
 
 
 def public_snapshot(artifacts):
@@ -38,7 +38,7 @@ def build(artifacts, destination):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / filename, target)
     index = destination / "index.html"
-    html = index.read_text(encoding="utf-8")
+    html = (ROOT / RESEARCH_TEMPLATE).read_text(encoding="utf-8")
     index.write_text(html.replace("</head>", STATIC_MODE + "</head>", 1), encoding="utf-8")
     (destination / "latest.json").write_text(canonical_json(snapshot) + "\n", encoding="utf-8")
 

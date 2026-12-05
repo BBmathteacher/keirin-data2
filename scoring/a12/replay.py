@@ -29,9 +29,11 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def freeze(paths, notes, registry):
-    challenge_notes = read(CHALLENGE / "evidence" / "annotations.json")
-    challenge_banks = load_registry([CHALLENGE / "banks"])
+def freeze(paths, notes, registry, *, challenge_notes=None, challenge_banks=None):
+    if challenge_notes is None:
+        challenge_notes = read(CHALLENGE / "evidence" / "annotations.json")
+    if challenge_banks is None:
+        challenge_banks = load_registry([CHALLENGE / "banks"])
     records, used, seen = [], set(), set()
     for path in paths:
         for snapshot in sorted(path.rglob("pre_race_snapshot.json")):
@@ -55,17 +57,15 @@ def freeze(paths, notes, registry):
                     raise ValueError(f"challenge regression {day}: {differences}")
                 records.append({"division": "challenge", "audit": result})
             else:
-                if capture not in notes:
-                    raise ValueError(f"missing sourced meeting/phase context {day}")
                 used.add(capture)
-                note = notes[capture]
+                note = notes.get(capture, {})
                 result = score_race(rows, decision, registry, note)
                 if comparable(result) != expected(rows, decision, registry, note):
                     raise ValueError(f"A1/A2 independent recalculation differs {day}")
                 if encoded(result) != encoded(score_race(rows[::-1], decision, registry, note)):
                     raise ValueError(f"non-deterministic input order {day}")
                 records.append({"division": "a12", "audit": result})
-    if set(notes) != used or not records:
+    if set(notes) - used or not records:
         raise ValueError("annotation corpus and replay input do not match")
     return sorted(records, key=lambda r: (r["audit"]["race_date"], r["audit"]["venue_code"],
                                           r["audit"]["race_number"]))
@@ -103,9 +103,13 @@ def evaluate(records, official):
             item["total"] += 1
             item[state["status"]] += 1
             row = {k: identity[k] for k in ("race_date","venue_code","race_number")}
-            row.update(model=model,status=state["status"],reason=state["reason"],score=score,band=None,
+            row.update(pre_capture_id=a["capture_id"], cutoff=a["cutoff"],
+                       model=model,status=state["status"],reason=state["reason"],score=score,band=None,
                        lead=lead,partner=partner,lead_place=None,partner_place=None,
-                       outcome="not_scored",outcome_reason=None)
+                       outcome="not_scored",outcome_reason=None,
+                       lead_result_capture_id=None, partner_result_capture_id=None,
+                       lead_result_source_sha256=None, partner_result_source_sha256=None,
+                       lead_result_captured_at=None, partner_result_captured_at=None)
             if state["status"] == "scored":
                 b=band(score)
                 item["score_distribution"][str(score)] += 1
@@ -118,7 +122,13 @@ def evaluate(records, official):
                 item["bank_missing"] += bool(missing)
                 item["bank_overlap"] += bool(overlap)
                 partners = [identity | {"car_number":number,"selected":True} for number in (lead,partner)]
-                outcomes=[join_outcome(p,index.get(key(p),[])) for p in partners]
+                outcomes=[]
+                for role, p in zip(("lead", "partner"), partners, strict=True):
+                    seen = {encoded(record): record for record in index.get(key(p), [])}
+                    outcome = join_outcome(p, list(seen.values()))
+                    outcomes.append(outcome)
+                    for field in ("capture_id", "source_sha256", "captured_at"):
+                        row[f"{role}_result_{field}"] = outcome.get(f"outcome_{field}")
                 row["band"]=b
                 if all(r["status"]=="matched" for r in outcomes):
                     item["matched"]+=1
@@ -151,6 +161,9 @@ def main():
     prepare.add_argument("--archive",type=Path,required=True,action="append")
     prepare.add_argument("--annotations",type=Path,default=HERE/"evidence"/"annotations.json")
     prepare.add_argument("--bank-dir",type=Path,default=[],action="append")
+    prepare.add_argument("--challenge-annotations", type=Path,
+                         help="capture-ID keyed notes for a new Challenge archive")
+    prepare.add_argument("--challenge-bank-dir", type=Path, default=[], action="append")
     prepare.add_argument("--out",type=Path,required=True)
     outcomes=sub.add_parser("evaluate")
     outcomes.add_argument("--frozen",type=Path,required=True)
@@ -159,9 +172,12 @@ def main():
     outcomes.add_argument("--out",type=Path,required=True)
     a=cli.parse_args()
     if a.action=="freeze":
-        records=freeze(a.archive,read(a.annotations),load_registry([HERE/"banks",*a.bank_dir]))
+        records=freeze(a.archive,read(a.annotations),load_registry([HERE/"banks",*a.bank_dir]),
+                       challenge_notes=read(a.challenge_annotations) if a.challenge_annotations else None,
+                       challenge_banks=load_registry([CHALLENGE/"banks",*a.challenge_bank_dir]))
         payload="".join(encoded(record)+"\n" for record in records).encode()
-        a.out.write_bytes(payload)
+        with a.out.open("xb") as handle:
+            handle.write(payload)
         print(sha256(payload).hexdigest())
         return
     payload=a.frozen.read_bytes()
