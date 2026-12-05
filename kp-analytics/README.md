@@ -30,3 +30,39 @@ Python PlaywrightとChromiumを用意し、ルートから `python kp-analytics/
 `KR_UI_CAPTURES` に既存ディレクトリを指定すると画面キャプチャを出力する。
 
 本番接続のルール案と検証手順は[本番接続レビュー](firestore-review/README.md)を参照。
+
+## Ver.1.2 レースカードと詳細分析
+
+Ver.1の日次文書を濃紺カードで表示する。表題画像は画面の先頭に置き、
+押すと管理者・閲覧者モードを維持してホームへ戻る。
+カードから詳細画面を開き、一覧へ戻ると元のボタンにフォーカスが戻る。
+車番は白・黒・赤・青・黄・緑・橙・桃・紫の順。色と車番の数字を併記する。
+[KEIRIN.JP 公式ガイド](https://keirin.jp/pc/dfw/portal/guest/campaign/navi/2021/original.pdf#page=4)
+
+### 詳細投影の契約案
+
+現行の公開契約とルール案の適用範囲は変えない。下記は将来の公開審査用であり、
+現行の公開前バリデーターは未知フィールドを拒否する。
+本番設定に詳細表示のフラグは入れていない。接続・契約が承認された後には、
+公開用の検証と反映手順も更新する必要がある。
+UIのフラグは表示制御であり、Firestoreの文書自体を保護する手段ではない。
+未承認のデータは公開コレクションに格納しない。
+
+隔離テストではWeb設定の `publicAnalysisContract: "official_analysis_v1"` と、
+正式採点済み・正式点許可済みのレース内の `analysis.schema_version: "1"`、
+`analysis.publication_status: "approved_official_analysis_v1"` を揃える。
+
+| `analysis` 内の項目 | 表示 |
+| --- | --- |
+| `score_100` | 承認済みの0〜100の数値。元スコア `scoring.score` と別表示。欠損は空値 |
+| `model.name`, `model.version` | 採用モデルと正式版 |
+| `tickets[]` | `kind`（券種）と `cars`（元データ順の1〜9の整数配列）。買い目の表示のみ |
+| `lines[]` | ライン別に車番を並べた配列。順序とグループは承認済みの入力に従う |
+| `riders[]` | `car_number`, `name`, `grade`, `stats`。成績は期別、競走得点、得点順位、決まり手別回数、着順回数、率、S/H/Bのみを表示。率は百分率の数値 |
+| `breakdown[]` | `label`, `points`。加減点は元の数値を表示 |
+| `bank_adjustment`, `selection_reason` | 承認済み補正値と採用理由 |
+
+元スコア、換算値、ランクはいずれも入力値をそのまま使い、UIでは算出しない。
+換算の根拠や単位は承認側で確定する。欠損した数値は0に置換しない。
+画面検証用の合成データは `ui_test.py` のモック応答だけで使用し、
+通常画面に読み込まれるデータファイルには置かない。

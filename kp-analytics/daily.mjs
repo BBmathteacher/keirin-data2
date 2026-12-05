@@ -1,7 +1,7 @@
 // Read the public daily projection. Research archives are a separate contract.
 const collection = "kr_analytics_daily_v1";
 const ranks = ["SS", "S", "A", "B", "ランク外"];
-const labels = {loading: "開催データを取得中", empty: "本日のデータ未登録",
+export const labels = {loading: "開催データを取得中", empty: "本日のデータ未登録",
   missing: "開催データ欠損", network: "通信エラー", denied: "開催データの読み取り権限がありません",
   error: "開催データの読み取りエラー"};
 const zone = "Asia/Tokyo";
@@ -9,9 +9,9 @@ const dateFormat = new Intl.DateTimeFormat("sv-SE", {timeZone: zone, dateStyle: 
 const timeFormat = new Intl.DateTimeFormat("ja-JP", {
   timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
-const escape = value => String(value).replace(/[&<>"']/g, ch =>
+export const escape = value => String(value).replace(/[&<>"']/g, ch =>
   ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[ch]);
-const text = value => typeof value === "string" && value.trim() ? escape(value) : "欠損";
+export const text = value => typeof value === "string" && value.trim() ? escape(value) : "欠損";
 
 function instant(value) {
   const date = typeof value?.toDate === "function" ? value.toDate() :
@@ -19,7 +19,7 @@ function instant(value) {
   return date instanceof Date && Number.isFinite(date.getTime()) ? date : null;
 }
 
-function time(value) {
+export function time(value) {
   const date = instant(value);
   return date ? timeFormat.format(date) + " JST" : "欠損";
 }
@@ -56,34 +56,21 @@ export async function readDaily(app, day, {getFirestore, doc, getDocFromServer})
   }
 }
 
-function publication(race) {
+export function officialScore(race) {
   const score = race.scoring;
-  if (score?.status === "missing_data") return ["欠損", "—", "—", "—"];
+  if (score?.status === "missing_data") return {state: "欠損"};
   if (score?.status !== "official_scored" || score.final_score_allowed !== true) {
-    return ["未採点", "—", "—", "—"];
+    return {state: "未採点"};
   }
   if (!Number.isFinite(score.score) || !ranks.includes(score.rank) || !instant(score.scored_at)) {
-    return ["欠損", "—", "—", "欠損"];
+    return {state: "欠損"};
   }
-  const rank = score.rank;
-  const stamp = rank === "ランク外" ? "—" :
-    '<img class="race-stamp" src="assets/rank-' + rank.toLowerCase() + '.png" alt="' + rank + ' 評価スタンプ">';
-  return [escape(score.score), rank, stamp, time(score.scored_at)];
+  return {state: "正式採点済み", score: score.score, rank: score.rank, scoredAt: score.scored_at};
 }
 
-export function dailyTable(data, period) {
-  if (data.state !== "ready") return '<div class="empty" role="status">' + labels[data.state] + "</div>";
-  const races = data.races.filter(race => !period || race.period === period).sort((left, right) =>
+export function sortedRaces(races, period) {
+  return races.filter(race => !period || race.period === period).sort((left, right) =>
     (instant(left.scheduled_start_at)?.getTime() ?? Infinity) -
     (instant(right.scheduled_start_at)?.getTime() ?? Infinity) ||
     left.venue_code.localeCompare(right.venue_code) || left.race_number - right.race_number);
-  if (!races.length) return '<div class="empty" role="status">該当する時間帯の登録データなし</div>';
-  const headers = ["開催場", "R", "発走予定", "級班", "点数・状態", "ランク", "評価", "データ取得日時", "採点日時"];
-  const body = races.map(race => {
-    const [score, rank, stamp, scoredAt] = publication(race);
-    return "<tr>" + [text(race.venue_name), race.race_number, time(race.scheduled_start_at), text(race.grade),
-      score, rank, stamp, time(race.captured_at), scoredAt].map(cell => "<td>" + cell + "</td>").join("") + "</tr>";
-  }).join("");
-  return '<div class="tablewrap"><table><thead><tr>' + headers.map(label => '<th scope="col">' + label + "</th>").join("") +
-    "</tr></thead><tbody>" + body + "</tbody></table></div>";
 }
