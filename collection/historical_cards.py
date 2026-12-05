@@ -136,6 +136,11 @@ def verify_join(cards, outcomes):
     return bool(left)
 
 
+def model_fields(group, method):
+    fields = COMMON | GROUP_REQUIREMENTS[group] | {method}
+    return fields | {"escape", "makuri"} if method == "sashi" else fields
+
+
 def model_inputs(race, cards, quality):
     for model, group, method in MODELS:
         if race["requested_model_scope"] != group or race["cancelled"] == "True":
@@ -150,9 +155,7 @@ def model_inputs(race, cards, quality):
         if any(row["direct_contest"] is True for row in cards):
             yield model, "condition_not_met", "direct_contest_confirmed"
             continue
-        fields = COMMON | GROUP_REQUIREMENTS[group] | {method}
-        if method == "sashi":
-            fields |= {"escape", "makuri"}
+        fields = model_fields(group, method)
         missing = {field for row in cards for field in fields if row[field] is None}
         for field in ("race_class", "grade", "scheduled_start_at", "venue_code"):
             if not race.get(field):
@@ -176,6 +179,7 @@ def export(previous, cache, output):
         scope = race["requested_model_scope"]
         path = cache / (card_id(race) + ".gz")
         status, join, quality, missing = "not_acquired", "not_joined", None, ""
+        capture = {}
         inspected = []
         if race["cancelled"] == "True":
             status = "cancelled"
@@ -209,6 +213,7 @@ def export(previous, cache, output):
                           for model, model_status, fields in model_inputs(race, inspected, quality))
         audit.append(key | dict(grade=race["grade"], rider_group=race["rider_group"], model_scope=scope,
                                 quality=quality, card_status=status, join_status=join,
+                                source_url=capture.get("url"), retrieved_at=capture.get("at"),
                                 missing_common_model_fields=missing,
                                 publish_status=("out_of_scope" if not scope else "quality_excluded" if quality == "C"
                                                 else "input_missing" if missing or not inspected
@@ -221,10 +226,14 @@ def export(previous, cache, output):
                                                    "card_quality"))
     write_csv(output, "model_inputs.csv", model_rows, tuple(model_rows[0]))
     model_summary = []
+    by_model = defaultdict(list)
+    for row in model_rows:
+        if row["status"] != "out_of_scope":
+            by_model[row["model"]].append(row)
     for model, _, _ in MODELS:
         for grade in ("A", "B", "C", "unavailable", "all"):
-            rows = [row for row in model_rows if row["model"] == model and row["status"] != "out_of_scope"
-                    and (grade == "all" or (row["quality"] or "unavailable") == grade)]
+            rows = [row for row in by_model[model]
+                    if grade == "all" or (row["quality"] or "unavailable") == grade]
             count = Counter(row["status"] for row in rows)
             filled = count["requires_engine_validation"]
             model_summary.append(dict(model=model, quality=grade, candidate_races=len(rows),
@@ -234,6 +243,16 @@ def export(previous, cache, output):
                                       score_ready=0,
                                       complete_rate=filled / len(rows) if rows else None))
     write_csv(output, "model_input_coverage.csv", model_summary, tuple(model_summary[0]))
+    per_field = []
+    for model, group, method in MODELS:
+        eligible = [row for row in by_model[model] if row["quality"] in ("A", "B")
+                    and row["status"] != "condition_not_met"]
+        counts = Counter(field for row in eligible for field in row["missing_fields"].split())
+        for field in sorted(model_fields(group, method) | {"race_class", "grade", "scheduled_start_at", "venue_code"}):
+            per_field.append(dict(model=model, field=field, accepted_races=len(eligible),
+                                  missing_races=counts[field],
+                                  complete_rate=1 - counts[field] / len(eligible) if eligible else None))
+    write_csv(output, "model_field_coverage.csv", per_field, tuple(per_field[0]))
     for day in sorted({r["race_date"] for r in ledger}):
         write_csv(output / "daily" / day, "historical_racecards.csv", daily[day], fields)
     coverage = []
