@@ -140,7 +140,7 @@ def freeze(ledger_path, card_path, output):
     cards = defaultdict(list)
     for row in read_csv(card_path):
         cards[key(row)].append(row)
-    records, breakdown, counts = [], [], Counter()
+    records, breakdown, model_races, counts = [], [], [], Counter()
     seen = set()
     for race in read_csv(ledger_path):
         identity = key(race)
@@ -158,6 +158,7 @@ def freeze(ledger_path, card_path, output):
                               normalized_exact=None, scheduled_start_at=race["scheduled_start_at"],
                               observed_contest=None, contest_assumption=None, retrieved_at=None,
                               capture_id=None, source_sha256=None, roster={})
+            individual = {}
             if race["cancelled"] == "True":
                 row["reason"] = "cancelled"
             elif (division, meeting) in SCOPES:
@@ -173,7 +174,8 @@ def freeze(ledger_path, card_path, output):
                     else:
                         counts[mode] += 1
                         record = dict(division=division, audit=audited)
-                        final = next(item for item in entries(record) if item["group"] == "all_final")
+                        individual = {item["group"]: item for item in entries(record)}
+                        final = individual["all_final"]
                         for field in ("status", "reason", "model_id", "model_version", "score", "lead", "partner",
                                       "adopted_models"):
                             row[field] = final[field]
@@ -186,9 +188,22 @@ def freeze(ledger_path, card_path, output):
                         breakdown.extend(item | dict(mode=mode, contest_assumption=row["contest_assumption"])
                                          for item in candidate_rows([record]))
             records.append(row)
+            if row["reason"] != "cancelled" and (division, meeting) in SCOPES:
+                models = ("challenge",) if division == "challenge" else tuple(
+                    f"{division}_{name}" for name in ("escape", "makuri", "sashi"))
+                for model in models:
+                    model_row = row | {"model_id": model, "model_version": "2.2" if model == "challenge" else "1.0"}
+                    if model in individual:
+                        model_row.update({field: individual[model][field]
+                                          for field in ("status", "reason", "lead", "partner", "score")})
+                    points = model_row["score"]
+                    ratio = normalize_score(model, points) if points is not None else None
+                    model_row.update(normalized=display(ratio), normalized_exact=str(ratio) if ratio is not None else None,
+                                     score_band=band(ratio))
+                    model_races.append(model_row)
     if cards:
         raise ValueError("racecard rows outside ledger")
-    result = dict(reference=RELEASE, independent_matches=dict(counts), races=records, breakdown=breakdown)
+    result = dict(reference=RELEASE, independent_matches=dict(counts), races=records, breakdown=breakdown, model_races=model_races)
     with output.open("xb") as file:
         payload = json.dumps(result, ensure_ascii=False, sort_keys=True).encode()
         file.write(payload)

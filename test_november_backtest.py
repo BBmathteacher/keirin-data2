@@ -69,3 +69,17 @@ class ResearchBacktest(unittest.TestCase):
                 statuses = {(r["ticket"],r["status"]) for r in csv.DictReader(file)}
             self.assertIn(("exacta_forward","hit"), statuses)
             self.assertIn(("exacta_reverse","miss"), statuses)
+            site = root / "site-candidate"
+            subprocess.run([sys.executable, "-m", "research.november_statistics", "--reference",
+                            os.environ["KR_STEP7_REFERENCE"], "--frozen", str(frozen), "--digest", digest,
+                            "--outcomes", str(root), "--out", str(site)], check=True)
+            candidate = json.loads((site / "statistics-candidate.json").read_text())
+            self.assertFalse(candidate["official_statistics_eligible"])
+            for models in candidate["conditions"].values():
+                self.assertEqual(len(models), 8)
+                self.assertTrue(all(len(section["rows"]) == 80 for section in models.values()))
+            s_escape = candidate["conditions"]["conditional_no_contest"]["s_escape"]
+            self.assertEqual(s_escape["counts"]["scored"], 1)
+            self.assertEqual(sum(r["hits"] for r in s_escape["rows"] if r["ticket"] == "exacta_forward"), 1)
+            self.assertEqual(sum(r["hits"] for r in s_escape["rows"] if r["ticket"] == "exacta_reverse"), 0)
+            self.assertEqual(candidate["conditions"]["ordinary"]["challenge"]["counts"]["unscored"], 1)
