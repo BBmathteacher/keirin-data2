@@ -8,6 +8,10 @@ from scoring.a12.oracle import comparable, expected, bank_reference
 from scoring.a12.engine import bank_score
 from scoring.s_official.engine import score_race, RULES
 from scoring.seven.metrics import MODELS, GROUPS, TICKETS, band, display, normalize_score, summarize, wilson
+from scoring.v22.official.engine import evaluate_bank as challenge_bank
+from scoring.a12.banks import build_version as build_methods_bank
+from scoring.seven.bank_review import BANK_PATHS
+from scoring.v22.official.banks import build_version as build_challenge_bank, period_for
 from test_a12_official import annotation, banks, riders, set_value
 from test_formal_scoring import CUTOFF
 
@@ -73,6 +77,37 @@ class OfficialS(unittest.TestCase):
             result=self.calculate(rows)["models"]["escape"]["winner"]
             self.assertEqual((result["items"]["rival_win"]["points"],result["items"]["rival_win_extra"]["points"]),
                              (base,extra))
+
+    def test_bank_research_cutoff_keeps_pre_race_and_publication_times_separate(self):
+        self.assertEqual(period_for("2026-12"), ("2026-09-01", "2026-11-30"))
+        self.assertEqual(period_for("2027-01"), ("2026-10-01", "2026-12-31"))
+        publication = "2026-12-05T12:00:00+09:00"
+        context = dict(venue_code="01", race_date="2026-12-03", cutoff="2026-12-03T10:00:00+09:00")
+        entry = dict(rank=1, bottom_rank=30, winner_count=10, wins=5, points=15, overlap=False)
+        registry = [dict(version="2026-12", period_start="2026-09-01", period_end="2026-11-30",
+                         available_at=publication, venues={"01": entry | {"points": 20}},
+                         methods={"escape": {"01": entry}})]
+        for lookup, points in ((challenge_bank, 20), (lambda ctx, bank, **kw:
+                                                        bank_score(ctx, bank, "escape", **kw), 15)):
+            self.assertTrue(lookup(context, registry)["inputs"]["missing"])
+            retrospective = lookup(context, registry, research_bank_cutoff=publication)
+            self.assertEqual(retrospective["points"], points)
+            self.assertEqual(retrospective["inputs"]["available_at"], publication)
+            self.assertTrue(lookup(context | {"race_date": "2026-11-30"}, registry,
+                                   research_bank_cutoff=publication)["inputs"]["missing"])
+
+    def test_december_bank_registry_rebuilds_from_pinned_evidence(self):
+        source = Path(__file__).parent / "scoring/seven/evidence/2026-12/bank_characteristics.json"
+        for group, directory in zip(("challenge", "a12", "s"), BANK_PATHS, strict=True):
+            with self.subTest(group=group):
+                stored = json.loads((directory / "2026-12.json").read_text(encoding="utf-8"))
+                published = stored["available_at"]
+                if group == "challenge":
+                    rebuilt = build_challenge_bank(source, "2026-12", published_at=published)
+                else:
+                    settings = {"rules": RULES} if group == "s" else {}
+                    rebuilt = build_methods_bank(source, "2026-12", group=group, published_at=published, **settings)
+                self.assertEqual(rebuilt, stored)
 
     def test_s_banks_use_s_rank_and_cutoff(self):
         path=Path(__file__).parent/"scoring/s_official/banks/2026-11.json"

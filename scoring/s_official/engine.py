@@ -7,5 +7,5 @@ HERE = Path(__file__).parent
 RULES = json.loads((HERE / "rules.json").read_text(encoding="utf-8"))
 
 
-def score_race(rows, cutoff, registry, annotation=None):
-    return shared_score(rows, cutoff, registry, annotation, rules=RULES)
+def score_race(rows, cutoff, registry, annotation=None, *, research_bank_cutoff=None):
+    return shared_score(rows, cutoff, registry, annotation, rules=RULES, research_bank_cutoff=research_bank_cutoff)

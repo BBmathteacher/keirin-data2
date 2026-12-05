@@ -17,11 +17,14 @@ HERE = Path(__file__).parent
 EVIDENCE = HERE / "evidence"
 
 
-def freeze(archives, s_notes, s_banks, a_notes=None, a_banks=None, challenge_notes=None, challenge_banks=None):
+def freeze(archives, s_notes, s_banks, a_notes=None, a_banks=None, challenge_notes=None, challenge_banks=None,
+           *, research_bank_cutoff=None):
+    bank_options = {"research_bank_cutoff": research_bank_cutoff}
     a_home = HERE.parent / "a12"
     records = freeze_a(archives, a_notes if a_notes is not None else read(a_home / "evidence/annotations.json"),
                        load_registry([a_home / "banks"]) if a_banks is None else a_banks,
-                       challenge_notes=challenge_notes, challenge_banks=challenge_banks, allow_empty=True)
+                       challenge_notes=challenge_notes, challenge_banks=challenge_banks, allow_empty=True,
+                       **bank_options)
     for root in archives:
         for path in sorted(root.rglob("pre_race_snapshot.json")):
             rows = read(path)
@@ -31,10 +34,10 @@ def freeze(archives, s_notes, s_banks, a_notes=None, a_banks=None, challenge_not
             first = active[0]
             cutoff = first["captured_at"]
             note = s_notes.get(first["capture_id"], {})
-            result = score_race(rows, cutoff, s_banks, note)
-            if comparable(result) != expected(rows, cutoff, s_banks, note, s_grade=True):
+            result = score_race(rows, cutoff, s_banks, note, **bank_options)
+            if comparable(result) != expected(rows, cutoff, s_banks, note, s_grade=True, **bank_options):
                 raise ValueError(f"S-class independent comparison differs: {first['source_url']}")
-            if encoded(result) != encoded(score_race(rows[::-1], cutoff, s_banks, note)):
+            if encoded(result) != encoded(score_race(rows[::-1], cutoff, s_banks, note, **bank_options)):
                 raise ValueError("S-class replay differs under reversed rider order")
             records.append({"division": "s", "audit": result})
     def identity(record):
@@ -92,10 +95,10 @@ def candidate_rows(records):
                                   item_audit=encoded(item["items"]))
 
 
-def table(directory, name, rows):
+def table(directory, name, rows, *, fields=None):
     with (directory / (name + ".csv")).open("w", encoding="utf-8-sig", newline="") as file:
-        if rows:
-            writer = csv.DictWriter(file, list(rows[0]), lineterminator="\n")
+        if rows or fields:
+            writer = csv.DictWriter(file, fields or list(rows[0]), lineterminator="\n")
             writer.writeheader()
             writer.writerows(rows)
 

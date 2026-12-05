@@ -46,7 +46,7 @@ def stepped(value, reference, step, base):
     return base + (-1 if delta < 0 else 1) * min(5, abs(delta) // step)
 
 
-def reference(rows, cutoff, registry, annotation):
+def reference(rows, cutoff, registry, annotation, *, research_bank_cutoff=None):
     cars = {row["car_number"]: row for row in rows if not row["withdrawn"]}
     grades = {datum(row, "grade") for row in cars.values()}
     result = dict(status="excluded", reason="outside_challenge", score=None, raw_sum=None,
@@ -92,7 +92,8 @@ def reference(rows, cutoff, registry, annotation):
         return result | dict(reason="no_eligible_lead")
     if contest is None:
         return result | dict(status="unscored", reason="direct_contest_unknown", missing=["contest"])
-    bank, version, absent, overlap = bank_reference(registry, rows[0]["venue_code"], rows[0]["race_date"], cutoff)
+    bank, version, absent, overlap = bank_reference(registry, rows[0]["venue_code"], rows[0]["race_date"],
+                                                        research_bank_cutoff or cutoff)
     result.update(bank_data_version=version, bank_missing=absent, bank_overlap=overlap)
     stage = {"予選": 10, "準決勝": 5, "一般": 5, "選抜": 5, "決勝": 0}.get(annotation.get("race_type"))
     tie_keys = []

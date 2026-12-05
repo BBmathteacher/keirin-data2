@@ -1,0 +1,856 @@
+{
+  "version": "2026-12",
+  "group": "s",
+  "period_start": "2026-09-01",
+  "period_end": "2026-11-30",
+  "methods": {
+    "escape": {
+      "12": {
+        "rank": 23,
+        "bottom_rank": 13,
+        "wins": 16,
+        "winner_count": 111,
+        "points": 0,
+        "overlap": false
+      },
+      "13": {
+        "rank": 24,
+        "bottom_rank": 8,
+        "wins": 3,
+        "winner_count": 21,
+        "points": 0,
+        "overlap": false
+      },
+      "21": {
+        "rank": 22,
+        "bottom_rank": 14,
+        "wins": 13,
+        "winner_count": 90,
+        "points": 0,
+        "overlap": false
+      },
+      "24": {
+        "rank": 24,
+        "bottom_rank": 8,
+        "wins": 2,
+        "winner_count": 14,
+        "points": 0,
+        "overlap": false
+      },
+      "25": {
+        "rank": 33,
+        "bottom_rank": 3,
+        "wins": 7,
+        "winner_count": 78,
+        "points": -10,
+        "overlap": false
+      },
+      "26": {
+        "rank": 1,
+        "bottom_rank": 34,
+        "wins": 6,
+        "winner_count": 15,
+        "points": 15,
+        "overlap": false
+      },
+      "27": {
+        "rank": 8,
+        "bottom_rank": 28,
+        "wins": 17,
+        "winner_count": 69,
+        "points": 10,
+        "overlap": false
+      },
+      "28": {
+        "rank": 12,
+        "bottom_rank": 23,
+        "wins": 18,
+        "winner_count": 90,
+        "points": 5,
+        "overlap": false
+      },
+      "31": {
+        "rank": 4,
+        "bottom_rank": 31,
+        "wins": 6,
+        "winner_count": 21,
+        "points": 15,
+        "overlap": false
+      },
+      "34": {
+        "rank": 18,
+        "bottom_rank": 18,
+        "wins": 8,
+        "winner_count": 47,
+        "points": 0,
+        "overlap": false
+      },
+      "35": {
+        "rank": 9,
+        "bottom_rank": 27,
+        "wins": 9,
+        "winner_count": 37,
+        "points": 10,
+        "overlap": false
+      },
+      "36": {
+        "rank": 14,
+        "bottom_rank": 22,
+        "wins": 11,
+        "winner_count": 56,
+        "points": 0,
+        "overlap": false
+      },
+      "37": {
+        "rank": 15,
+        "bottom_rank": 21,
+        "wins": 7,
+        "winner_count": 36,
+        "points": 0,
+        "overlap": false
+      },
+      "38": {
+        "rank": 19,
+        "bottom_rank": 17,
+        "wins": 6,
+        "winner_count": 36,
+        "points": 0,
+        "overlap": false
+      },
+      "43": {
+        "rank": 24,
+        "bottom_rank": 8,
+        "wins": 12,
+        "winner_count": 84,
+        "points": 0,
+        "overlap": false
+      },
+      "44": {
+        "rank": 12,
+        "bottom_rank": 23,
+        "wins": 6,
+        "winner_count": 30,
+        "points": 5,
+        "overlap": false
+      },
+      "45": {
+        "rank": 21,
+        "bottom_rank": 15,
+        "wins": 7,
+        "winner_count": 45,
+        "points": 0,
+        "overlap": false
+      },
+      "46": {
+        "rank": 7,
+        "bottom_rank": 29,
+        "wins": 21,
+        "winner_count": 83,
+        "points": 10,
+        "overlap": false
+      },
+      "47": {
+        "rank": 32,
+        "bottom_rank": 4,
+        "wins": 7,
+        "winner_count": 69,
+        "points": -10,
+        "overlap": false
+      },
+      "48": {
+        "rank": 20,
+        "bottom_rank": 16,
+        "wins": 19,
+        "winner_count": 120,
+        "points": 0,
+        "overlap": false
+      },
+      "51": {
+        "rank": 24,
+        "bottom_rank": 8,
+        "wins": 6,
+        "winner_count": 42,
+        "points": 0,
+        "overlap": false
+      },
+      "53": {
+        "rank": 30,
+        "bottom_rank": 6,
+        "wins": 16,
+        "winner_count": 119,
+        "points": -10,
+        "overlap": false
+      },
+      "56": {
+        "rank": 1,
+        "bottom_rank": 34,
+        "wins": 6,
+        "winner_count": 15,
+        "points": 15,
+        "overlap": false
+      },
+      "61": {
+        "rank": 4,
+        "bottom_rank": 31,
+        "wins": 10,
+        "winner_count": 35,
+        "points": 15,
+        "overlap": false
+      },
+      "62": {
+        "rank": 3,
+        "bottom_rank": 33,
+        "wins": 5,
+        "winner_count": 15,
+        "points": 15,
+        "overlap": false
+      },
+      "63": {
+        "rank": 16,
+        "bottom_rank": 20,
+        "wins": 13,
+        "winner_count": 68,
+        "points": 0,
+        "overlap": false
+      },
+      "73": {
+        "rank": 35,
+        "bottom_rank": 1,
+        "wins": 2,
+        "winner_count": 42,
+        "points": -10,
+        "overlap": false
+      },
+      "74": {
+        "rank": 29,
+        "bottom_rank": 7,
+        "wins": 8,
+        "winner_count": 57,
+        "points": -10,
+        "overlap": false
+      },
+      "75": {
+        "rank": 10,
+        "bottom_rank": 26,
+        "wins": 11,
+        "winner_count": 52,
+        "points": 5,
+        "overlap": false
+      },
+      "81": {
+        "rank": 34,
+        "bottom_rank": 2,
+        "wins": 5,
+        "winner_count": 82,
+        "points": -10,
+        "overlap": false
+      },
+      "83": {
+        "rank": 24,
+        "bottom_rank": 8,
+        "wins": 3,
+        "winner_count": 21,
+        "points": 0,
+        "overlap": false
+      },
+      "84": {
+        "rank": 31,
+        "bottom_rank": 5,
+        "wins": 7,
+        "winner_count": 63,
+        "points": -10,
+        "overlap": false
+      },
+      "85": {
+        "rank": 6,
+        "bottom_rank": 30,
+        "wins": 6,
+        "winner_count": 22,
+        "points": 10,
+        "overlap": false
+      },
+      "86": {
+        "rank": 11,
+        "bottom_rank": 25,
+        "wins": 12,
+        "winner_count": 57,
+        "points": 5,
+        "overlap": false
+      },
+      "87": {
+        "rank": 17,
+        "bottom_rank": 19,
+        "wins": 13,
+        "winner_count": 69,
+        "points": 0,
+        "overlap": false
+      }
+    },
+    "makuri": {
+      "12": {
+        "rank": 13,
+        "bottom_rank": 23,
+        "wins": 34,
+        "winner_count": 111,
+        "points": 0,
+        "overlap": false
+      },
+      "13": {
+        "rank": 23,
+        "bottom_rank": 12,
+        "wins": 5,
+        "winner_count": 21,
+        "points": 0,
+        "overlap": false
+      },
+      "21": {
+        "rank": 19,
+        "bottom_rank": 17,
+        "wins": 24,
+        "winner_count": 90,
+        "points": 0,
+        "overlap": false
+      },
+      "24": {
+        "rank": 35,
+        "bottom_rank": 1,
+        "wins": 1,
+        "winner_count": 14,
+        "points": -10,
+        "overlap": false
+      },
+      "25": {
+        "rank": 31,
+        "bottom_rank": 5,
+        "wins": 14,
+        "winner_count": 78,
+        "points": -10,
+        "overlap": false
+      },
+      "26": {
+        "rank": 33,
+        "bottom_rank": 2,
+        "wins": 2,
+        "winner_count": 15,
+        "points": -10,
+        "overlap": false
+      },
+      "27": {
+        "rank": 28,
+        "bottom_rank": 8,
+        "wins": 15,
+        "winner_count": 69,
+        "points": 0,
+        "overlap": false
+      },
+      "28": {
+        "rank": 25,
+        "bottom_rank": 11,
+        "wins": 21,
+        "winner_count": 90,
+        "points": 0,
+        "overlap": false
+      },
+      "31": {
+        "rank": 30,
+        "bottom_rank": 6,
+        "wins": 4,
+        "winner_count": 21,
+        "points": -10,
+        "overlap": false
+      },
+      "34": {
+        "rank": 14,
+        "bottom_rank": 22,
+        "wins": 14,
+        "winner_count": 47,
+        "points": 0,
+        "overlap": false
+      },
+      "35": {
+        "rank": 5,
+        "bottom_rank": 31,
+        "wins": 13,
+        "winner_count": 37,
+        "points": 10,
+        "overlap": false
+      },
+      "36": {
+        "rank": 21,
+        "bottom_rank": 15,
+        "wins": 14,
+        "winner_count": 56,
+        "points": 0,
+        "overlap": false
+      },
+      "37": {
+        "rank": 7,
+        "bottom_rank": 28,
+        "wins": 12,
+        "winner_count": 36,
+        "points": 10,
+        "overlap": false
+      },
+      "38": {
+        "rank": 27,
+        "bottom_rank": 9,
+        "wins": 8,
+        "winner_count": 36,
+        "points": 0,
+        "overlap": false
+      },
+      "43": {
+        "rank": 15,
+        "bottom_rank": 19,
+        "wins": 24,
+        "winner_count": 84,
+        "points": 0,
+        "overlap": false
+      },
+      "44": {
+        "rank": 7,
+        "bottom_rank": 28,
+        "wins": 10,
+        "winner_count": 30,
+        "points": 10,
+        "overlap": false
+      },
+      "45": {
+        "rank": 12,
+        "bottom_rank": 24,
+        "wins": 14,
+        "winner_count": 45,
+        "points": 5,
+        "overlap": false
+      },
+      "46": {
+        "rank": 6,
+        "bottom_rank": 30,
+        "wins": 29,
+        "winner_count": 83,
+        "points": 10,
+        "overlap": false
+      },
+      "47": {
+        "rank": 32,
+        "bottom_rank": 4,
+        "wins": 12,
+        "winner_count": 69,
+        "points": -10,
+        "overlap": false
+      },
+      "48": {
+        "rank": 10,
+        "bottom_rank": 26,
+        "wins": 38,
+        "winner_count": 120,
+        "points": 5,
+        "overlap": false
+      },
+      "51": {
+        "rank": 15,
+        "bottom_rank": 19,
+        "wins": 12,
+        "winner_count": 42,
+        "points": 0,
+        "overlap": false
+      },
+      "53": {
+        "rank": 1,
+        "bottom_rank": 35,
+        "wins": 44,
+        "winner_count": 119,
+        "points": 15,
+        "overlap": false
+      },
+      "56": {
+        "rank": 33,
+        "bottom_rank": 2,
+        "wins": 2,
+        "winner_count": 15,
+        "points": -10,
+        "overlap": false
+      },
+      "61": {
+        "rank": 20,
+        "bottom_rank": 16,
+        "wins": 9,
+        "winner_count": 35,
+        "points": 0,
+        "overlap": false
+      },
+      "62": {
+        "rank": 29,
+        "bottom_rank": 7,
+        "wins": 3,
+        "winner_count": 15,
+        "points": -10,
+        "overlap": false
+      },
+      "63": {
+        "rank": 2,
+        "bottom_rank": 34,
+        "wins": 25,
+        "winner_count": 68,
+        "points": 15,
+        "overlap": false
+      },
+      "73": {
+        "rank": 3,
+        "bottom_rank": 33,
+        "wins": 15,
+        "winner_count": 42,
+        "points": 15,
+        "overlap": false
+      },
+      "74": {
+        "rank": 22,
+        "bottom_rank": 14,
+        "wins": 14,
+        "winner_count": 57,
+        "points": 0,
+        "overlap": false
+      },
+      "75": {
+        "rank": 18,
+        "bottom_rank": 18,
+        "wins": 14,
+        "winner_count": 52,
+        "points": 0,
+        "overlap": false
+      },
+      "81": {
+        "rank": 4,
+        "bottom_rank": 32,
+        "wins": 29,
+        "winner_count": 82,
+        "points": 15,
+        "overlap": false
+      },
+      "83": {
+        "rank": 15,
+        "bottom_rank": 19,
+        "wins": 6,
+        "winner_count": 21,
+        "points": 0,
+        "overlap": false
+      },
+      "84": {
+        "rank": 23,
+        "bottom_rank": 12,
+        "wins": 15,
+        "winner_count": 63,
+        "points": 0,
+        "overlap": false
+      },
+      "85": {
+        "rank": 26,
+        "bottom_rank": 10,
+        "wins": 5,
+        "winner_count": 22,
+        "points": 0,
+        "overlap": false
+      },
+      "86": {
+        "rank": 11,
+        "bottom_rank": 25,
+        "wins": 18,
+        "winner_count": 57,
+        "points": 5,
+        "overlap": false
+      },
+      "87": {
+        "rank": 9,
+        "bottom_rank": 27,
+        "wins": 22,
+        "winner_count": 69,
+        "points": 10,
+        "overlap": false
+      }
+    },
+    "sashi": {
+      "12": {
+        "rank": 16,
+        "bottom_rank": 20,
+        "wins": 61,
+        "winner_count": 111,
+        "points": 0,
+        "overlap": false
+      },
+      "13": {
+        "rank": 5,
+        "bottom_rank": 31,
+        "wins": 13,
+        "winner_count": 21,
+        "points": 10,
+        "overlap": false
+      },
+      "21": {
+        "rank": 8,
+        "bottom_rank": 28,
+        "wins": 53,
+        "winner_count": 90,
+        "points": 10,
+        "overlap": false
+      },
+      "24": {
+        "rank": 1,
+        "bottom_rank": 35,
+        "wins": 11,
+        "winner_count": 14,
+        "points": 15,
+        "overlap": false
+      },
+      "25": {
+        "rank": 2,
+        "bottom_rank": 34,
+        "wins": 57,
+        "winner_count": 78,
+        "points": 15,
+        "overlap": false
+      },
+      "26": {
+        "rank": 28,
+        "bottom_rank": 5,
+        "wins": 7,
+        "winner_count": 15,
+        "points": -10,
+        "overlap": false
+      },
+      "27": {
+        "rank": 17,
+        "bottom_rank": 19,
+        "wins": 37,
+        "winner_count": 69,
+        "points": 0,
+        "overlap": false
+      },
+      "28": {
+        "rank": 14,
+        "bottom_rank": 22,
+        "wins": 51,
+        "winner_count": 90,
+        "points": 0,
+        "overlap": false
+      },
+      "31": {
+        "rank": 21,
+        "bottom_rank": 15,
+        "wins": 11,
+        "winner_count": 21,
+        "points": 0,
+        "overlap": false
+      },
+      "34": {
+        "rank": 19,
+        "bottom_rank": 17,
+        "wins": 25,
+        "winner_count": 47,
+        "points": 0,
+        "overlap": false
+      },
+      "35": {
+        "rank": 34,
+        "bottom_rank": 2,
+        "wins": 15,
+        "winner_count": 37,
+        "points": -10,
+        "overlap": false
+      },
+      "36": {
+        "rank": 15,
+        "bottom_rank": 21,
+        "wins": 31,
+        "winner_count": 56,
+        "points": 0,
+        "overlap": false
+      },
+      "37": {
+        "rank": 27,
+        "bottom_rank": 9,
+        "wins": 17,
+        "winner_count": 36,
+        "points": 0,
+        "overlap": false
+      },
+      "38": {
+        "rank": 10,
+        "bottom_rank": 26,
+        "wins": 21,
+        "winner_count": 36,
+        "points": 5,
+        "overlap": false
+      },
+      "43": {
+        "rank": 11,
+        "bottom_rank": 23,
+        "wins": 48,
+        "winner_count": 84,
+        "points": 5,
+        "overlap": false
+      },
+      "44": {
+        "rank": 28,
+        "bottom_rank": 5,
+        "wins": 14,
+        "winner_count": 30,
+        "points": -10,
+        "overlap": false
+      },
+      "45": {
+        "rank": 18,
+        "bottom_rank": 18,
+        "wins": 24,
+        "winner_count": 45,
+        "points": 0,
+        "overlap": false
+      },
+      "46": {
+        "rank": 35,
+        "bottom_rank": 1,
+        "wins": 33,
+        "winner_count": 83,
+        "points": -10,
+        "overlap": false
+      },
+      "47": {
+        "rank": 3,
+        "bottom_rank": 33,
+        "wins": 50,
+        "winner_count": 69,
+        "points": 15,
+        "overlap": false
+      },
+      "48": {
+        "rank": 20,
+        "bottom_rank": 16,
+        "wins": 63,
+        "winner_count": 120,
+        "points": 0,
+        "overlap": false
+      },
+      "51": {
+        "rank": 11,
+        "bottom_rank": 23,
+        "wins": 24,
+        "winner_count": 42,
+        "points": 5,
+        "overlap": false
+      },
+      "53": {
+        "rank": 24,
+        "bottom_rank": 12,
+        "wins": 59,
+        "winner_count": 119,
+        "points": 0,
+        "overlap": false
+      },
+      "56": {
+        "rank": 28,
+        "bottom_rank": 5,
+        "wins": 7,
+        "winner_count": 15,
+        "points": -10,
+        "overlap": false
+      },
+      "61": {
+        "rank": 32,
+        "bottom_rank": 4,
+        "wins": 16,
+        "winner_count": 35,
+        "points": -10,
+        "overlap": false
+      },
+      "62": {
+        "rank": 28,
+        "bottom_rank": 5,
+        "wins": 7,
+        "winner_count": 15,
+        "points": -10,
+        "overlap": false
+      },
+      "63": {
+        "rank": 33,
+        "bottom_rank": 3,
+        "wins": 30,
+        "winner_count": 68,
+        "points": -10,
+        "overlap": false
+      },
+      "73": {
+        "rank": 7,
+        "bottom_rank": 29,
+        "wins": 25,
+        "winner_count": 42,
+        "points": 10,
+        "overlap": false
+      },
+      "74": {
+        "rank": 6,
+        "bottom_rank": 30,
+        "wins": 35,
+        "winner_count": 57,
+        "points": 10,
+        "overlap": false
+      },
+      "75": {
+        "rank": 22,
+        "bottom_rank": 14,
+        "wins": 27,
+        "winner_count": 52,
+        "points": 0,
+        "overlap": false
+      },
+      "81": {
+        "rank": 9,
+        "bottom_rank": 27,
+        "wins": 48,
+        "winner_count": 82,
+        "points": 10,
+        "overlap": false
+      },
+      "83": {
+        "rank": 11,
+        "bottom_rank": 23,
+        "wins": 12,
+        "winner_count": 21,
+        "points": 5,
+        "overlap": false
+      },
+      "84": {
+        "rank": 4,
+        "bottom_rank": 32,
+        "wins": 41,
+        "winner_count": 63,
+        "points": 15,
+        "overlap": false
+      },
+      "85": {
+        "rank": 23,
+        "bottom_rank": 13,
+        "wins": 11,
+        "winner_count": 22,
+        "points": 0,
+        "overlap": false
+      },
+      "86": {
+        "rank": 26,
+        "bottom_rank": 10,
+        "wins": 27,
+        "winner_count": 57,
+        "points": 0,
+        "overlap": false
+      },
+      "87": {
+        "rank": 25,
+        "bottom_rank": 11,
+        "wins": 34,
+        "winner_count": 69,
+        "points": 0,
+        "overlap": false
+      }
+    }
+  },
+  "available_at": "2026-12-05T21:11:52+09:00",
+  "source_sha256": "51f838693001f50f8d698b778024a510cd460a41169d2d8b0bc171df6fb9d18b"
+}

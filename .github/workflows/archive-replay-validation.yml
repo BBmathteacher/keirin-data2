@@ -144,6 +144,11 @@ jobs:
           for file in candidates.csv final_races.csv normalized.csv bands.csv tickets.csv audit.csv validation.json frozen.sha256; do
             cmp "scoring/seven/evidence/$file" "$work/seven/$file"
           done
+          python -m scoring.seven.bank_review --archive "$work/dec02" --archive "$work/dec03" \
+            --out "$work/december-bank-review"
+          for file in comparison.csv summary.json retrospective/bands.csv retrospective/tickets.csv retrospective/validation.json; do
+            cmp "scoring/seven/evidence/2026-12/review/$file" "$work/december-bank-review/$file"
+          done
       - name: Upload aggregate validation reports
         if: always()
         uses: actions/upload-artifact@v7

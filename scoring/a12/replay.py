@@ -29,11 +29,13 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def freeze(paths, notes, registry, *, challenge_notes=None, challenge_banks=None, allow_empty=False):
+def freeze(paths, notes, registry, *, challenge_notes=None, challenge_banks=None, allow_empty=False,
+           research_bank_cutoff=None):
     if challenge_notes is None:
         challenge_notes = read(CHALLENGE / "evidence" / "annotations.json")
     if challenge_banks is None:
         challenge_banks = load_registry([CHALLENGE / "banks"])
+    bank_options = {"research_bank_cutoff": research_bank_cutoff}
     records, used, seen = [], set(), set()
     for path in paths:
         for snapshot in sorted(path.rglob("pre_race_snapshot.json")):
@@ -50,19 +52,19 @@ def freeze(paths, notes, registry, *, challenge_notes=None, challenge_banks=None
             seen.add(day)
             if grades == {"A3"}:
                 note = challenge_notes.get(capture, {})
-                result = challenge(rows, decision, challenge_banks, note)
+                result = challenge(rows, decision, challenge_banks, note, **bank_options)
                 differences = [diff for diff in compare_challenge(
-                    result, challenge_reference(rows, decision, challenge_banks, note)) if diff[2] != diff[3]]
+                    result, challenge_reference(rows, decision, challenge_banks, note, **bank_options)) if diff[2] != diff[3]]
                 if differences:
                     raise ValueError(f"challenge regression {day}: {differences}")
                 records.append({"division": "challenge", "audit": result})
             else:
                 used.add(capture)
                 note = notes.get(capture, {})
-                result = score_race(rows, decision, registry, note)
-                if comparable(result) != expected(rows, decision, registry, note):
+                result = score_race(rows, decision, registry, note, **bank_options)
+                if comparable(result) != expected(rows, decision, registry, note, **bank_options):
                     raise ValueError(f"A1/A2 independent recalculation differs {day}")
-                if encoded(result) != encoded(score_race(rows[::-1], decision, registry, note)):
+                if encoded(result) != encoded(score_race(rows[::-1], decision, registry, note, **bank_options)):
                     raise ValueError(f"non-deterministic input order {day}")
                 records.append({"division": "a12", "audit": result})
     if set(notes) - used or (not records and not allow_empty):

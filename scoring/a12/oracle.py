@@ -68,7 +68,7 @@ def expected_points(model, f, positions, car, partner, sizes, bank, phase, *, s_
     }
 
 
-def expected(rows, cutoff, registry, note, *, s_grade=False):
+def expected(rows, cutoff, registry, note, *, s_grade=False, research_bank_cutoff=None):
     cars = {r["car_number"]: r for r in rows if not r["withdrawn"]}
     grades = {get(r,"grade") for r in cars.values()}
     meeting = note.get("meeting")
@@ -110,7 +110,8 @@ def expected(rows, cutoff, registry, note, *, s_grade=False):
     by_model = {}
     for model in NAMES:
         entries=[]
-        bank,version,absent,overlap = bank_reference(registry,model,rows[0]["venue_code"],rows[0]["race_date"],cutoff)
+        bank,version,absent,overlap = bank_reference(registry,model,rows[0]["venue_code"],rows[0]["race_date"],
+                                                         research_bank_cutoff or cutoff)
         for car in sorted(cars):
             main=p[car]
             slot=1 if model=="sashi" else 0

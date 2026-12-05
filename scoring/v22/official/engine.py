@@ -88,8 +88,8 @@ def evaluate_rivals(rivals, ranks, maximum_win):
     }
 
 
-def evaluate_bank(context, registry):
-    cutoff = timestamp(context["cutoff"])
+def evaluate_bank(context, registry, *, research_bank_cutoff=None):
+    cutoff = timestamp(research_bank_cutoff or context["cutoff"])
     day = date.fromisoformat(context["race_date"])
     usable = [v for v in registry if timestamp(v["available_at"]) <= cutoff
               and date.fromisoformat(v["period_end"]) < day]
@@ -218,7 +218,7 @@ def selection_inputs(candidate, data):
     }
 
 
-def score_race(rows, cutoff, registry, annotation=None):
+def score_race(rows, cutoff, registry, annotation=None, *, research_bank_cutoff=None):
     context = snapshot_context(rows, cutoff)
     if any(key.lower() == "pagetype" and "result" in value.lower()
            for key, value in parse_qsl(urlsplit(context["source_url"]).query)):
@@ -256,7 +256,7 @@ def score_race(rows, cutoff, registry, annotation=None):
         return result | {"status": "excluded", "reason": "no_eligible_lead"}
     if contest is None:
         return result | {"status": "unscored", "reason": "direct_contest_unknown", "missing": ["contest"]}
-    bank = evaluate_bank(context, registry)
+    bank = evaluate_bank(context, registry, research_bank_cutoff=research_bank_cutoff)
     common = {"bank": bank, "race_type": evaluate_race_type(annotation.get("race_type"))}
     candidates = [score_candidate(car, data, positions, common) for car in eligible]
     result.update(candidates=candidates, bank_data_version=bank["inputs"]["version"],

@@ -29,8 +29,8 @@ def field_data(active):
                   for key in FIELDS} for car, row in active.items()}
 
 
-def bank_score(context, registry, model, *, rules=RULES):
-    cutoff = timestamp(context["cutoff"])
+def bank_score(context, registry, model, *, rules=RULES, research_bank_cutoff=None):
+    cutoff = timestamp(research_bank_cutoff or context["cutoff"])
     day = date.fromisoformat(context["race_date"])
     usable = [(date.fromisoformat(v["period_end"]), timestamp(v["available_at"]), v)
               for v in registry if timestamp(v["available_at"]) <= cutoff
@@ -191,7 +191,7 @@ def integrate(models):
             "winner": winners[rep], "models": names, "representative": rep, "model_decisions": decisions}
 
 
-def score_race(rows, cutoff, registry, annotation=None, *, rules=RULES):
+def score_race(rows, cutoff, registry, annotation=None, *, rules=RULES, research_bank_cutoff=None):
     context = snapshot_context(rows, cutoff)
     if any(key.lower() == "pagetype" and "result" in value.lower()
            for key, value in parse_qsl(urlsplit(context["source_url"]).query)):
@@ -233,8 +233,10 @@ def score_race(rows, cutoff, registry, annotation=None, *, rules=RULES):
                       "integrated": held | {"models": [], "model_decisions": dict.fromkeys(MODELS, reason)}}
     data = field_data(active)
     round_item = audit(round_points, note.get("race_type"), "approved race phase")
-    models = {m: evaluate_model(m, data, positions, groups, bank_score(context, registry, m, rules=rules), round_item, rules=rules)
-              for m in MODELS}
+    models = {}
+    for model in MODELS:
+        bank = bank_score(context, registry, model, rules=rules, research_bank_cutoff=research_bank_cutoff)
+        models[model] = evaluate_model(model, data, positions, groups, bank, round_item, rules=rules)
     return out | {"models": models, "integrated": integrate(models)}
 
 
