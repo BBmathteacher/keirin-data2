@@ -46,7 +46,7 @@ export async function readDaily(app, day, {getFirestore, doc, getDocFromServer})
       if (seen.has(key)) return {state: "missing"};
       seen.add(key);
     }
-    return data.races.length ? {state: "ready", races: data.races} : {state: "empty"};
+    return data.races.length ? {state: "ready", races: data.races, updatedAt: data.updated_at} : {state: "empty"};
   } catch (error) {
     if (error.code === "permission-denied" || error.code === "unauthenticated") return {state: "denied"};
     if (["unavailable", "deadline-exceeded"].includes(error.code) || error instanceof TypeError) {

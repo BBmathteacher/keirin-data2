@@ -1,9 +1,10 @@
 """Run browser checks with Python Playwright and a local Chromium installation."""
-from datetime import datetime, timezone
+from datetime import datetime
 import json
 import mimetypes
 import os
 from pathlib import Path
+import shutil
 import unittest
 
 from playwright.sync_api import expect, sync_playwright
@@ -22,12 +23,18 @@ export const signOut = () => listener(null);
 FIRESTORE = """
 export const getFirestore = app => ({app});
 export function doc(db, name, day) {
-  if (name !== "kr_analytics_daily_v1" || day !== "2026-12-05" || !db.app) {
+  if (name !== "kr_analytics_daily_v1" || day !== globalThis.fixture.day || !db.app) {
     throw new Error("Unexpected daily document");
   }
   return day;
 }
 export async function getDocFromServer(day) {
+  if (globalThis.fixture.emulator) {
+    const response = await fetch("./emulator-test-read/" + day);
+    if (!response.ok) throw new Error("Emulator read failed");
+    const body = await response.json();
+    return {exists: () => true, data: () => body};
+  }
   if (globalThis.fixture.code) throw Object.assign(new Error(), {code:globalThis.fixture.code});
   return {exists: () => globalThis.fixture.races !== null,
     data: () => ({schema_version:"1",publication_status:"approved_official_v1",race_date:day,races:globalThis.fixture.races})};
@@ -57,19 +64,20 @@ class UI(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.playwright = sync_playwright().start()
-        cls.browser = cls.playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM", "/usr/bin/chromium"))
+        cls.browser = cls.playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM") or shutil.which("chromium"))
 
     @classmethod
     def tearDownClass(cls):
         cls.browser.close()
         cls.playwright.stop()
 
-    def open_app(self, races=None, code=None, width=1280, analysis=False):
+    def open_app(self, races=None, code=None, width=1280, analysis=False, *,
+                 day="2026-12-05", emulator_reader=None):
         context = self.browser.new_context(viewport={"width": width, "height": 900})
         self.addCleanup(context.close)
         page = context.new_page()
-        page.clock.set_fixed_time(datetime(2026, 12, 4, 16, tzinfo=timezone.utc))
-        page.add_init_script("globalThis.fixture = " + json.dumps({"races": races, "code": code}))
+        page.clock.set_fixed_time(datetime.fromisoformat(day + "T11:00:00+09:00"))
+        page.add_init_script("globalThis.fixture = " + json.dumps({"races": races, "code": code, "day": day, "emulator": bool(emulator_reader)}))
 
         def route_app(route):
             name = route.request.url.removeprefix(APP) or "index.html"
@@ -78,6 +86,9 @@ class UI(unittest.TestCase):
                 if analysis:
                     config["publicAnalysisContract"] = "official_analysis_v1"
                 route.fulfill(json=config)
+                return
+            if emulator_reader and name == "emulator-test-read/" + day:
+                route.fulfill(json=emulator_reader(day))
                 return
             path = HERE / name
             if not path.is_file() or not path.resolve().is_relative_to(HERE.resolve()):

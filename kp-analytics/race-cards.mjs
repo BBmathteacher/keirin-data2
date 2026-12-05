@@ -53,11 +53,16 @@ function overview(race, score, analysis) {
   ]);
 }
 
+function publicationMeta(data) {
+  const updated = data.updatedAt === undefined ? "未登録" : time(data.updatedAt);
+  return '<p class="muted publication-meta" role="status">データ状態：公開済み ／ 最終更新日時：' + updated + '</p>';
+}
+
 export function raceCards(data, period, enabled) {
   if (data.state !== "ready") return empty(labels[data.state]);
   const races = sortedRaces(data.races, period);
   if (!races.length) return empty("該当する時間帯の登録データなし");
-  return '<div class="race-cards">' + races.map(race => {
+  return publicationMeta(data) + '<div class="race-cards">' + races.map(race => {
     const score = officialScore(race);
     const analysis = approvedAnalysis(race, score, enabled);
     return '<article class="race-card"><header class="race-heading"><div><p class="race-venue">' +
@@ -91,11 +96,14 @@ export function raceDetail(data, key, enabled) {
   const analysis = approvedAnalysis(race, score, enabled);
   return '<article class="race-detail"><header class="race-heading"><h1 tabindex="-1">' +
     text(race.venue_name) + ' ' + race.race_number + 'R 詳細分析</h1><div class="race-rank">' +
-    stamp(score.rank) + '</div></header>' + overview(race, score, analysis) +
+    stamp(score.rank) + '</div></header>' + publicationMeta(data) + overview(race, score, analysis) +
     (analysis ?
       section("券種・買い目", tickets(analysis)) +
-      section("ライン構成", list(analysis.lines, line => Array.isArray(line) && line.length && line.every(carValid)
-        ? '<span class="car-group">' + line.map(car).join("") + '</span>' : "欠損")) +
+      section("ライン構成", list(analysis.lines, line => {
+        const cars = Array.isArray(line) ? line : line?.cars;
+        return Array.isArray(cars) && cars.length && cars.every(carValid)
+          ? '<span class="car-group">' + cars.map(car).join("") + '</span>' : "欠損";
+      })) +
       section("選手詳細成績", riders(analysis)) +
       section("配点内訳", list(analysis.breakdown, entry => facts([
         ["項目", text(entry?.label)], ["配点", value(entry?.points)],
