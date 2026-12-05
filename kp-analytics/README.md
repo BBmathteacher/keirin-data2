@@ -75,3 +75,6 @@ Ver.1.4の確定結果の分離保存、検索、券種別判定、集計用デ�
 
 Ver.1.5の週・月別統計、仮想購入条件、結果訂正の版管理案は
 [統計データ](firestore-review/STATISTICS-1.5.md)を参照。
+
+Ver.1.6の管理者領域については[管理者機能](firestore-review/ADMIN-1.6.md)、
+承認・本番接続・PR統合は[最終チェックリスト](firestore-review/RELEASE-CHECKLIST-1.6.md)を参照。

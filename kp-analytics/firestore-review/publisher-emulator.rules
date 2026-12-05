@@ -64,5 +64,54 @@ service cloud.firestore {
       allow update: if writer() && appendOnly(resource.data.races, resource.data.race_keys);
       allow list, delete: if false;
     }
+    function adminReviewer() {
+      return request.auth != null && request.auth.token.kr_admin == true;
+    }
+    match /kr_admin_v1/operations {
+      allow get: if adminReviewer();
+      allow list, write: if false;
+    }
+    match /kr_admin_v1/{kind}/proposals/{id} {
+      function validIdentity(d) {
+        return d.version is int && d.version <= 999 && d.series is string
+          && id == d.series + '--' + string(d.version)
+          && ((kind == 'corrections' && d.version >= 2
+              && d.series.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}_(0[1-9]|1[0-2])$'))
+            || (kind == 'policies' && d.version >= 1 && d.series.matches('^[a-z][a-z0-9_-]{0,39}$')));
+      }
+      function sha(value) { return value is string && value.matches('^[a-f0-9]{64}$'); }
+      function stake(value) { return value is int && value >= 100 && value <= 1000000 && value % 100 == 0; }
+      function previousApproved(d) {
+        let previous = d.series + '--' + string(d.version - 1);
+        return (kind == 'corrections' && d.version == 2) || (kind == 'policies' && d.version == 1)
+          || (exists(/databases/$(database)/documents/kr_admin_v1/$(kind)/approvals/$(previous))
+            && (kind != 'corrections'
+              || get(/databases/$(database)/documents/kr_admin_v1/$(kind)/proposals/$(previous)).data.evidence_sha256 == d.previous_sha256));
+      }
+      function validProposal(d) {
+        let common = ['series', 'version', 'evidence_sha256', 'submitted_by', 'submitted_at'];
+        return validIdentity(d) && sha(d.evidence_sha256)
+          && d.submitted_by == request.auth.uid && d.submitted_at == request.time && previousApproved(d)
+          && ((kind == 'corrections' && d.keys().hasOnly(common.concat(['previous_sha256']))
+              && sha(d.previous_sha256) && d.previous_sha256 != d.evidence_sha256)
+            || (kind == 'policies' && d.keys().hasOnly(common.concat(['stakes']))
+              && d.stakes.keys().hasOnly(['wide', 'quinella', 'exacta'])
+              && stake(d.stakes.wide) && stake(d.stakes.quinella) && stake(d.stakes.exacta)));
+      }
+      allow get, list: if adminReviewer() && kind in ['corrections', 'policies'];
+      allow create: if adminReviewer() && validProposal(request.resource.data);
+      allow update, delete: if false;
+    }
+    match /kr_admin_v1/{kind}/approvals/{id} {
+      function validApproval(d) {
+        let proposal = get(/databases/$(database)/documents/kr_admin_v1/$(kind)/proposals/$(id));
+        return d.keys().hasOnly(['approved_by', 'approved_at'])
+          && d.approved_by == request.auth.uid && d.approved_at == request.time
+          && proposal.data.submitted_by != request.auth.uid;
+      }
+      allow get, list: if adminReviewer() && kind in ['corrections', 'policies'];
+      allow create: if adminReviewer() && kind in ['corrections', 'policies'] && validApproval(request.resource.data);
+      allow update, delete: if false;
+    }
   }
 }

@@ -79,3 +79,10 @@ body > main {grid-area: main; margin: 0; min-width: 0}
   .stats-panel th,.stats-panel td {padding:7px 3px;font-size:.76rem;overflow-wrap:anywhere}
   .stats-panel th:first-child {width:24%}
 }
+.admin-panel {margin-top:14px}
+.admin-panel th,.admin-panel td {border-color:#304765}
+.admin-register input {max-width:100%}
+.admin-register {align-items:end}
+.admin-detail {margin:9px 0;padding:10px;border:1px solid #304765;border-radius:6px}
+.admin-detail summary {cursor:pointer;min-height:32px}
+@media(max-width:650px) { .admin-register label {width:100%} }
