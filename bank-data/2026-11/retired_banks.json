@@ -1,0 +1,86 @@
+[
+  {
+    "bank_code": "33",
+    "bank_name": "花月園",
+    "bank_status": "retired",
+    "circumference_m": 400,
+    "effective_straight_m": null,
+    "cant_degrees": null,
+    "retired_month": "2010.3",
+    "bank_source_url": "https://www.keirin.jp/pc/dfw/portal/guest/data/bankrecord/bankrecord.html",
+    "bank_fetched_at": "2026-12-04T13:03:22+09:00",
+    "code_source_url": "https://newikis.com/ja/電話投票"
+  },
+  {
+    "bank_code": "41",
+    "bank_name": "一宮",
+    "bank_status": "retired",
+    "circumference_m": 400,
+    "effective_straight_m": null,
+    "cant_degrees": null,
+    "retired_month": "2019.3",
+    "bank_source_url": "https://www.keirin.jp/pc/dfw/portal/guest/data/bankrecord/bankrecord.html",
+    "bank_fetched_at": "2026-12-04T13:03:22+09:00",
+    "code_source_url": "https://newikis.com/ja/電話投票"
+  },
+  {
+    "bank_code": "52",
+    "bank_name": "大津",
+    "bank_status": "retired",
+    "circumference_m": 500,
+    "effective_straight_m": null,
+    "cant_degrees": null,
+    "retired_month": "2011.3",
+    "bank_source_url": "https://www.keirin.jp/pc/dfw/portal/guest/data/bankrecord/bankrecord.html",
+    "bank_fetched_at": "2026-12-04T13:03:22+09:00",
+    "code_source_url": "https://newikis.com/ja/電話投票"
+  },
+  {
+    "bank_code": "58",
+    "bank_name": "甲子園",
+    "bank_status": "retired",
+    "circumference_m": 400,
+    "effective_straight_m": null,
+    "cant_degrees": null,
+    "retired_month": "2002.3",
+    "bank_source_url": "https://www.keirin.jp/pc/dfw/portal/guest/data/bankrecord/bankrecord.html",
+    "bank_fetched_at": "2026-12-04T13:03:22+09:00",
+    "code_source_url": "https://newikis.com/ja/電話投票"
+  },
+  {
+    "bank_code": "59",
+    "bank_name": "西宮",
+    "bank_status": "retired",
+    "circumference_m": 333,
+    "effective_straight_m": null,
+    "cant_degrees": null,
+    "retired_month": "2002.3",
+    "bank_source_url": "https://www.keirin.jp/pc/dfw/portal/guest/data/bankrecord/bankrecord.html",
+    "bank_fetched_at": "2026-12-04T13:03:22+09:00",
+    "code_source_url": "https://newikis.com/ja/電話投票"
+  },
+  {
+    "bank_code": "72",
+    "bank_name": "観音寺",
+    "bank_status": "retired",
+    "circumference_m": 400,
+    "effective_straight_m": null,
+    "cant_degrees": null,
+    "retired_month": "2012.3",
+    "bank_source_url": "https://www.keirin.jp/pc/dfw/portal/guest/data/bankrecord/bankrecord.html",
+    "bank_fetched_at": "2026-12-04T13:03:22+09:00",
+    "code_source_url": "https://newikis.com/ja/電話投票"
+  },
+  {
+    "bank_code": "82",
+    "bank_name": "門司",
+    "bank_status": "retired",
+    "circumference_m": 500,
+    "effective_straight_m": null,
+    "cant_degrees": null,
+    "retired_month": "2002.3",
+    "bank_source_url": "https://www.keirin.jp/pc/dfw/portal/guest/data/bankrecord/bankrecord.html",
+    "bank_fetched_at": "2026-12-04T13:03:22+09:00",
+    "code_source_url": "https://newikis.com/ja/電話投票"
+  }
+]
