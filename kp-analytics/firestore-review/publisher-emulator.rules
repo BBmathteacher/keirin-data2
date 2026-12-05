@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Emulator-only writer identity. Never deploy this file to a live project.
+    match /kr_analytics_daily_v1/{day} {
+      function validDay() {
+        return day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+      }
+      function envelope(data) {
+        return validDay() && data.keys().hasAll(['schema_version', 'race_date', 'publication_status', 'races'])
+          && data.schema_version == '1' && data.race_date == day
+          && data.publication_status == 'approved_official_v1'
+          && data.races is list && data.races.size() > 0;
+      }
+      function writer() {
+        return request.auth != null && request.auth.token.kr_emulator_publisher == true;
+      }
+      function appendOnly(oldRaces, oldKeys) {
+        let data = request.resource.data;
+        let index = oldRaces.size();
+        let row = data.races[index];
+        let key = {'venue_code': row.venue_code, 'race_number': row.race_number};
+        return envelope(data) && data.keys().hasOnly(['schema_version', 'race_date', 'publication_status', 'races', 'race_keys', 'updated_at'])
+          && data.races == oldRaces.concat([row])
+          && data.race_keys == oldKeys.concat([key])
+          && !oldKeys.hasAny([key])
+          && row.venue_code.matches('^[0-9]{2}$')
+          && row.race_number is int && row.race_number >= 1 && row.race_number <= 12
+          && row.scheduled_start_at is timestamp && request.time < row.scheduled_start_at
+          && row.scoring.status == 'official_scored' && row.scoring.final_score_allowed == true
+          && row.analysis.publication_status == 'approved_official_analysis_v1'
+          && data.updated_at == request.time;
+      }
+      allow get: if validDay() && (writer() || !exists(/databases/$(database)/documents/kr_analytics_daily_v1/$(day))
+        || (envelope(resource.data)
+          && resource.data.keys().hasOnly(['schema_version', 'race_date', 'publication_status', 'races', 'race_keys', 'updated_at'])));
+      allow create: if writer() && appendOnly([], []);
+      allow update: if writer() && appendOnly(resource.data.races, resource.data.race_keys);
+      allow list, delete: if false;
+    }
+  }
+}

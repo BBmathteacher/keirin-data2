@@ -21,14 +21,79 @@ def exact_fields(value, fields):
 def instant(value):
     if not isinstance(value, str) or "T" not in value:
         raise ValueError("timestamp must be ISO 8601 with timezone")
-    parsed = datetime.fromisoformat(value)
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        raise ValueError("invalid ISO 8601 timestamp") from None
     if parsed.utcoffset() is None:
         raise ValueError("timestamp must include timezone")
     return parsed
 
 
-def validate(document):
-    if not exact_fields(document, TOP) or document["schema_version"] != "1" or (
+STATS = set("term score score_rank escape makuri sashi mark first second third other win top2 top3 S H B".split())
+ANALYSIS = {"schema_version", "publication_status", "model", "tickets", "lines",
+            "riders", "breakdown", "bank_adjustment", "selection_reason"}
+TICKETS = {"2車単": 2, "2車複": 2, "3連単": 3, "3連複": 3, "ワイド": 2}
+
+
+def finite_number(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def label(value):
+    return isinstance(value, str) and bool(value.strip()) and len(value) <= 300
+
+
+def car(value):
+    return type(value) is int and 1 <= value <= 9
+
+
+def car_list(values):
+    return isinstance(values, list) and bool(values) and all(map(car, values)) and len(values) == len(set(values))
+
+
+def validate_analysis(data):
+    if not isinstance(data, dict) or set(data) - {"score_100"} != ANALYSIS or (
+            data["schema_version"], data["publication_status"]) != ("1", "approved_official_analysis_v1"):
+        raise ValueError("invalid analysis fields")
+    if "score_100" in data and (not finite_number(data["score_100"]) or not 0 <= data["score_100"] <= 100):
+        raise ValueError("invalid supplied normalized score")
+    model = data["model"]
+    if not exact_fields(model, {"name", "version"}) or not all(map(label, model.values())):
+        raise ValueError("missing model identity")
+    if not finite_number(data["bank_adjustment"]) or not label(data["selection_reason"]):
+        raise ValueError("missing selection evidence")
+    for key in ("riders", "tickets", "lines", "breakdown"):
+        if not isinstance(data[key], list) or not data[key]:
+            raise ValueError("missing " + key)
+    cars = set()
+    for rider in data["riders"]:
+        if not exact_fields(rider, {"car_number", "name", "grade", "stats"}) or (
+                not car(rider["car_number"]) or rider["car_number"] in cars or
+                not label(rider["name"]) or not label(rider["grade"]) or
+                not exact_fields(rider["stats"], STATS) or not all(map(finite_number, rider["stats"].values()))):
+            raise ValueError("invalid or incomplete rider stats")
+        cars.add(rider["car_number"])
+    lined = set()
+    for line in data["lines"]:
+        if not exact_fields(line, {"cars"}) or not car_list(line["cars"]) or lined.intersection(line["cars"]):
+            raise ValueError("invalid or duplicate line cars")
+        lined.update(line["cars"])
+    if lined != cars:
+        raise ValueError("line/rider keys differ")
+    for ticket in data["tickets"]:
+        if not exact_fields(ticket, {"kind", "cars"}) or not isinstance(ticket["kind"], str) or (
+                not car_list(ticket["cars"]) or TICKETS.get(ticket["kind"]) != len(ticket["cars"])
+                or not set(ticket["cars"]) <= cars):
+            raise ValueError("invalid ticket")
+    for entry in data["breakdown"]:
+        if not exact_fields(entry, {"label", "points"}) or not label(entry["label"]) or not finite_number(entry["points"]):
+            raise ValueError("invalid breakdown")
+
+
+def validate(document, *, extended=False):
+    fields = TOP | {"updated_at", "race_keys"} if extended else TOP
+    if not exact_fields(document, fields) or document["schema_version"] != "1" or (
             document["publication_status"] != PUBLICATION_STATUS):
         raise ValueError("invalid publication envelope")
     day = document["race_date"]
@@ -39,7 +104,7 @@ def validate(document):
         raise ValueError("expected at least one approved race")
     keys = set()
     for row in races:
-        if not exact_fields(row, RACE):
+        if not exact_fields(row, RACE | {"analysis"} if extended else RACE):
             raise ValueError("invalid race fields")
         venue, number = row["venue_code"], row["race_number"]
         if not isinstance(venue, str) or not re.fullmatch(r"[0-9]{2}", venue) or (
@@ -56,7 +121,7 @@ def validate(document):
         if not exact_fields(scoring, SCORING) or scoring["status"] != "official_scored" or (
                 scoring["final_score_allowed"] is not True):
             raise ValueError("formal publication is not approved")
-        if type(scoring["score"]) not in (int, float) or not math.isfinite(scoring["score"]):
+        if not finite_number(scoring["score"]):
             raise ValueError("invalid official score")
         if scoring["rank"] not in ("SS", "S", "A", "B", "ランク外"):
             raise ValueError("unknown official rank")
@@ -64,12 +129,20 @@ def validate(document):
                                   instant(scoring["scored_at"]))
         if start.astimezone(TOKYO).date().isoformat() != day or not capture <= scored < start:
             raise ValueError("publication is missing pre-race timing evidence")
+        if extended:
+            validate_analysis(row["analysis"])
+            if not scored <= instant(document["updated_at"]):
+                raise ValueError("publication precedes scoring")
+    if extended and document["race_keys"] != [
+            {"venue_code": row["venue_code"], "race_number": row["race_number"]} for row in races]:
+        raise ValueError("inconsistent race key index")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("document")
+    parser.add_argument("--extended", action="store_true")
     args = parser.parse_args()
     with open(args.document, encoding="utf-8") as handle:
-        validate(json.load(handle))
+        validate(json.load(handle), extended=args.extended)
     print("Publication structure verified")
