@@ -6,3 +6,9 @@ Added snapshot_pipeline.py: strict timestamp/source checks, feature allowlist, r
 
 ## 0.93 research validation
 Added static rule consistency checks; no race scoring or betting recommendations. Unresolved rules retained.
+
+## A級1・2班 正式採点
+
+- FⅠ・FⅡのA1/A2に逃げ・捲り・差しを追加し、各候補の内訳と方式別・統合の採否を保存。
+- A級1・2班の決まり手別バンク順位を保持し、既存の月次集計を共用。
+- チャレンジVer.2.2の回帰検証と、発走前に固定した採点の独立比較、確定結果との分離照合を追加。

@@ -13,6 +13,7 @@ on:
       - fix/kr-step25-replay
       - fix/kr-step3b-evidence
       - feature/kr-challenge-v22-verification
+      - feature/kr-challenge-v22-official
       - release/scoring-v1.0-research
       - main
     paths:
@@ -23,6 +24,7 @@ on:
       - "test_backtest_engine.py"
       - "test_formal_scoring.py"
       - "test_challenge_v22_official.py"
+      - "test_a12_official.py"
       - "run_pipeline.py"
       - "research_archive.py"
       - "scripts/replay_archive_check.py"
@@ -89,6 +91,21 @@ jobs:
               --report "$RUNNER_TEMP/kr-validation-reports/$id" || status=1
           done
           exit "$status"
+      - name: Verify formal A-class replay and saved evidence
+        if: github.event_name == 'pull_request' && github.base_ref == 'feature/kr-challenge-v22-official'
+        env:
+          ARCHIVE_ROOT: ${{ steps.archive.outputs.root }}
+        shell: bash
+        run: |
+          work=$(mktemp -d "$RUNNER_TEMP/kr-a-class.XXXXXX")
+          python -m collection.replay --raw-dir "$ARCHIVE_ROOT/46786143688" --out "$work/dec02"
+          python -m collection.replay --raw-dir "$ARCHIVE_ROOT/47061317635" --out "$work/dec03"
+          digest=$(python -m scoring.a12.replay freeze --archive "$work/dec02" --archive "$work/dec03" --out "$work/frozen.jsonl")
+          python -m scoring.a12.replay evaluate --frozen "$work/frozen.jsonl" --expected-sha256 "$digest" \
+            --outcomes "$work/dec02" --outcomes "$work/dec03" --out "$work"
+          for file in frozen.jsonl backtest.csv backtest.json; do
+            cmp "scoring/a12/evidence/$file" "$work/$file"
+          done
       - name: Upload aggregate validation reports
         if: always()
         uses: actions/upload-artifact@v7
