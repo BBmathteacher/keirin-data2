@@ -66,4 +66,4 @@ jobs:
           python -m pip install playwright
           python -m playwright install --with-deps chromium
       - name: Build and verify Pages with offline fixtures
-        run: python -m scripts.check_pages_fixture reviewed-pages
+        run: python -m scripts.check_pages_fixture . --reference reviewed-pages
