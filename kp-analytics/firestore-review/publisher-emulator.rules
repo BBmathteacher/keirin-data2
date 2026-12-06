@@ -91,11 +91,59 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/kr_admin_v1/$(kind)/audit/$(request.resource.data.audit_id)).data.before == resource.data.value;
       allow list, delete: if false;
     }
+    function liveSoloPermit(kind, id, uid) {
+      let permit = get(/databases/$(database)/documents/kr_admin_v1/$(kind)/solo_permits/$(id)).data;
+      return permit.enabled == true && permit.uid == uid && permit.expires_at > request.time;
+    }
+    match /kr_admin_v1/{kind}/solo_permits/{id} {
+      // Trusted setup seeds an explicitly enabled, per-proposal, expiring permit.
+      allow get: if adminReviewer() && request.auth.token.kr_solo_rehearsal == true
+        && kind in ['corrections', 'policies'] && resource.data.uid == request.auth.uid;
+      allow list, write: if false;
+    }
+    match /kr_admin_v1/{kind}/solo_approvals/{id} {
+      function freshAuth() {
+        let permit = get(/databases/$(database)/documents/kr_admin_v1/$(kind)/solo_permits/$(id)).data;
+        return request.auth.token.auth_time is int
+          && permit.not_before is timestamp
+          && request.auth.token.auth_time * 1000 >= permit.not_before.toMillis()
+          && request.auth.token.auth_time * 1000 <= request.time.toMillis()
+          && request.time.toMillis() - request.auth.token.auth_time * 1000 <= 120000;
+      }
+      function validSolo(d) {
+        let proposal = get(/databases/$(database)/documents/kr_admin_v1/$(kind)/proposals/$(id)).data;
+        return d.keys().hasOnly(['approved_by', 'approved_at', 'reason', 'confirmation', 'proposal_sha256',
+            'previous_sha256', 'auth_time', 'mode'])
+          && d.mode == 'solo_rehearsal' && proposal.submitted_by == request.auth.uid
+          && d.approved_by == request.auth.uid && d.approved_at == request.time
+          && d.auth_time == request.auth.token.auth_time
+          && d.reason in ['single_admin_rehearsal', 'continuity_drill']
+          && d.confirmation == 'SOLO_EMULATOR ' + kind + '/' + id
+          && d.proposal_sha256 == proposal.evidence_sha256
+          && d.previous_sha256 == (kind == 'corrections' ? proposal.previous_sha256 : null)
+          && !exists(/databases/$(database)/documents/kr_admin_v1/$(kind)/approvals/$(id))
+          && liveSoloPermit(kind, id, request.auth.uid);
+      }
+      allow get: if reviewerOrWorker() && kind in ['corrections', 'policies'];
+      allow create: if adminReviewer() && request.auth.token.kr_solo_rehearsal == true && freshAuth()
+        && kind in ['corrections', 'policies'] && validSolo(request.resource.data);
+      allow list, update, delete: if false;
+    }
     match /kr_admin_v1/{kind}/audit/{entry} {
+      function approvedIdentity(d, proposal) {
+        let solo = d.get('approval_mode', '') == 'solo_rehearsal';
+        let collection = solo ? 'solo_approvals' : 'approvals';
+        let approval = get(/databases/$(database)/documents/kr_admin_v1/$(kind)/$(collection)/$(d.audit_reference)).data;
+        return solo
+          ? approval.approved_by == proposal.submitted_by && approval.reason == d.approval_reason
+            && approval.approved_by == d.approval_actor && approval.approved_at == d.approval_at
+            && liveSoloPermit(kind, d.audit_reference, approval.approved_by)
+            && !exists(/databases/$(database)/documents/kr_admin_v1/$(kind)/approvals/$(d.audit_reference))
+          : approval.approved_by != proposal.submitted_by;
+      }
       function approvedChange(d, target) {
-        let approval = get(/databases/$(database)/documents/kr_admin_v1/$(kind)/approvals/$(d.audit_reference)).data;
         let proposal = get(/databases/$(database)/documents/kr_admin_v1/$(kind)/proposals/$(d.audit_reference)).data;
-        return approval.approved_by != proposal.submitted_by && proposal.series == d.series
+        return approvedIdentity(d, proposal) && proposal.series == d.series
           && d.after.version == proposal.version && d.after.sha256 == proposal.evidence_sha256
           && d.last_version == proposal.version
           && ((!exists(/databases/$(database)/documents/kr_admin_v1/$(kind)/active/$(d.series))
@@ -162,7 +210,8 @@ service cloud.firestore {
         let proposal = get(/databases/$(database)/documents/kr_admin_v1/$(kind)/proposals/$(id));
         return d.keys().hasOnly(['approved_by', 'approved_at'])
           && d.approved_by == request.auth.uid && d.approved_at == request.time
-          && proposal.data.submitted_by != request.auth.uid;
+          && proposal.data.submitted_by != request.auth.uid
+          && !exists(/databases/$(database)/documents/kr_admin_v1/$(kind)/solo_approvals/$(id));
       }
       allow get: if reviewerOrWorker() && kind in ['corrections', 'policies'];
       allow list: if adminReviewer() && kind in ['corrections', 'policies'];
