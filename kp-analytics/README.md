@@ -78,3 +78,13 @@ Ver.1.5の週・月別統計、仮想購入条件、結果訂正の版管理案�
 
 Ver.1.6の管理者領域については[管理者機能](firestore-review/ADMIN-1.6.md)、
 承認・本番接続・PR統合は[最終チェックリスト](firestore-review/RELEASE-CHECKLIST-1.6.md)を参照。
+
+## Ver.2.0 リリース候補
+
+- [実データ復旧・照合](firestore-review/DATA-2.0-RECOVERY.md)
+- [正式7モデルの公開契約・返還集計案](firestore-review/DATA-CONTRACT-2.0.md)
+- [Firebase接続・バックアップ・復旧計画](firestore-review/RELEASE-PLAN-2.0.md)
+
+管理者1名の方式は隔離検証用。既存の二者承認が既定。
+隔離試験では専用クレームと操作ごとの期限付き許可を設定し、対象と理由を確認して再認証する。
+公開データには反映されない。本番の利用にはこの方式の承認と別途の運用設計が必要。
