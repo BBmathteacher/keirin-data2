@@ -1,6 +1,15 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KR Analytics Ver.1.6</title><style>
 *{box-sizing:border-box}body{margin:0;background:#090909;color:#f5f5f5;font:15px system-ui,sans-serif}button,input{font:inherit}button{cursor:pointer;color:inherit}aside{position:fixed;width:230px;inset:0 auto 0 0;background:linear-gradient(150deg,#280707,#100d0d 55%,#310909);border-right:1px solid #772222;padding:18px 12px;overflow:auto}.brand{font-size:26px;font-weight:900;font-style:italic;padding:14px 8px}.red{color:#ff3939}nav button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #342020;padding:15px 12px;font-weight:700;border-radius:7px}nav button.active,.action{background:linear-gradient(145deg,#a91313,#400606);border:1px solid #ff4545;box-shadow:inset 0 0 15px #e42a2a44,0 0 10px #ff000022}main{margin-left:230px;padding:18px 24px;max-width:1800px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.mode{background:#201414;border:1px solid #784040;border-radius:8px;padding:9px}.banner{margin-bottom:14px;width:100%;display:block;border:1px solid #692222;border-radius:8px}.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0}.action{border-radius:10px;padding:20px 12px;text-align:left;font-weight:800;font-size:18px}.action small{display:block;font-size:12px;font-weight:400;margin-top:6px;color:#efcccc}.grid{display:grid;grid-template-columns:1.45fr 1fr;gap:16px}.panel{background:linear-gradient(135deg,#201010,#110e0e 70%);border:1px solid #743030;border-radius:12px;padding:18px;min-width:0}.panel h2{font-size:17px;margin:0 0 16px}.tabs{display:flex;gap:6px}.tabs button,.plain{background:#211717;border:1px solid #604040;border-radius:7px;padding:9px 12px}.tabs button.active{background:#8e1111;border-color:#ff4444}.empty{color:#bbaaaa;text-align:center;padding:28px 8px;border:1px dashed #503333;border-radius:8px;margin-top:12px}.ranks,.stats{display:flex;gap:8px}.metric{flex:1;background:#160f0f;border:1px solid #593030;border-radius:8px;text-align:center;padding:12px 5px}.metric b{display:block;font-size:26px;margin-top:8px}.rank{display:block;border-radius:5px;padding:4px;font-weight:800}.task{display:flex;gap:10px;align-items:center;padding:13px 0;border-bottom:1px solid #392222}.muted{color:#b9a7a7;font-size:13px}.notice{padding:12px;border-left:3px solid #d33;background:#251313;margin:14px 0}.chart{height:160px;background:repeating-linear-gradient(to top,transparent 0 31px,#452626 32px 33px);display:grid;place-items:center;color:#bbaaaa}.page{margin-top:18px}footer{margin:22px 0;color:#a88;font-size:12px}button:focus-visible{outline:2px solid white;outline-offset:3px}@media(max-width:1000px){aside{width:185px}main{margin-left:185px;padding:14px}.actions{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}@media(max-width:650px){aside{position:static;width:auto;padding:8px}.brand{padding:4px 8px}nav{display:flex;overflow:auto;gap:4px}nav button{width:auto;white-space:nowrap;padding:10px}main{margin:0;padding:10px}header{flex-wrap:wrap}.action{font-size:15px;padding:13px}.panel{padding:12px}.banner{border-radius:4px}}
-input,select{background:#170e0e;color:white;border:1px solid #744040;border-radius:7px;padding:10px;max-width:100%}.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0}.filters label{display:grid;gap:5px;color:#d9bbbb}.wide{grid-column:1/-1}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{padding:12px;border-bottom:1px solid #533030;text-align:left}th{color:#f0baba}button:disabled{opacity:.45;cursor:not-allowed}.stage{padding:12px;border-bottom:1px solid #432323;display:flex;justify-content:space-between}.bannerfallback{background:linear-gradient(110deg,#260707,#080808,#4a0909);padding:25px;border:1px solid #a22;border-radius:8px;text-align:center;font-size:26px;font-weight:900;font-style:italic}.bannerfallback small{display:block;font-size:14px;margin-top:8px}.tabs{flex-wrap:wrap}.stampgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.stampgrid figure{margin:0;background:#100d0d;border:1px solid #593030;border-radius:8px;padding:8px;text-align:center}.stampgrid img{width:100%;height:150px;object-fit:contain}.stampgrid figcaption{padding:6px;font-weight:bold}dialog{background:#201010;color:white;border:1px solid #a33;border-radius:12px;padding:24px;width:min(420px,90vw)}dialog::backdrop{background:#000b}dialog form{display:grid;gap:12px}dialog label{display:grid;gap:5px}dialog input{width:100%}.banner-home{display:block;width:100%;padding:0;border:0;background:none;text-align:inherit;cursor:pointer}.banner-home [hidden]{display:none!important}.banner-home .bannerfallback:not([hidden]){display:block}.race-stamp{width:52px;height:52px;object-fit:contain;vertical-align:middle}</style><link rel="stylesheet" href="race-cards.css"></head><body><button type="button" class="banner-home" aria-label="ホームに戻る" onclick="go(0)"><img class="banner" src="assets/banner.png" alt="KR Analytics 正式表題イラスト" onerror="this.hidden=true;document.getElementById('fallback').hidden=false"><span id="fallback" class="bannerfallback" hidden>KR <span class="red">Analytics</span><small>競輪データ分析システム</small></span></button><aside><div class="brand">▥ KR <span class="red">Analytics</span></div><nav id="nav"></nav><p class="muted">Ver.1.6</p></aside><main><header><div><strong>KR Analytics</strong> <span class="muted">競輪データ分析システム</span></div><div class="tabs"><button class="mode" id="switchMode" hidden>閲覧者モードへ</button><button class="mode" id="mode">管理者ログイン</button></div></header><div id="content"></div><footer>KR Analytics Ver.1.6 ｜ 研究用分析</footer></main><dialog id="login"><form id="loginForm"><h2>管理者ログイン</h2><label>メールアドレス<input id="email" type="email" autocomplete="username" required></label><label>パスワード<input id="password" type="password" autocomplete="current-password" required></label><p id="authStatus" role="status" class="muted"></p><button class="plain" type="submit">ログイン</button><button class="plain" type="button" id="closeLogin">閉じる</button></form></dialog><script>
+input,select{background:#170e0e;color:white;border:1px solid #744040;border-radius:7px;padding:10px;max-width:100%}.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0}.filters label{display:grid;gap:5px;color:#d9bbbb}.wide{grid-column:1/-1}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{padding:12px;border-bottom:1px solid #533030;text-align:left}th{color:#f0baba}button:disabled{opacity:.45;cursor:not-allowed}.stage{padding:12px;border-bottom:1px solid #432323;display:flex;justify-content:space-between}.bannerfallback{background:linear-gradient(110deg,#260707,#080808,#4a0909);padding:25px;border:1px solid #a22;border-radius:8px;text-align:center;font-size:26px;font-weight:900;font-style:italic}.bannerfallback small{display:block;font-size:14px;margin-top:8px}.tabs{flex-wrap:wrap}.stampgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.stampgrid figure{margin:0;background:#100d0d;border:1px solid #593030;border-radius:8px;padding:8px;text-align:center}.stampgrid img{width:100%;height:150px;object-fit:contain}.stampgrid figcaption{padding:6px;font-weight:bold}dialog{background:#201010;color:white;border:1px solid #a33;border-radius:12px;padding:24px;width:min(420px,90vw)}dialog::backdrop{background:#000b}dialog form{display:grid;gap:12px}dialog label{display:grid;gap:5px}dialog input{width:100%}.banner-home{display:block;width:100%;padding:0;border:0;background:none;text-align:inherit;cursor:pointer}.banner-home [hidden]{display:none!important}.banner-home .bannerfallback:not([hidden]){display:block}.race-stamp{width:52px;height:52px;object-fit:contain;vertical-align:middle}</style><link rel="stylesheet" href="race-cards.css"></head><body><button type="button" class="banner-home" aria-label="ホームに戻る" onclick="go(0)"><img class="banner" src="assets/banner.png" alt="KR Analytics 正式表題イラスト" onerror="this.hidden=true;document.getElementById('fallback').hidden=false"><span id="fallback" class="bannerfallback" hidden>KR <span class="red">Analytics</span><small>競輪データ分析システム</small></span></button><aside><div class="brand">▥ KR <span class="red">Analytics</span></div><nav id="nav"></nav><p class="muted">Ver.1.6</p></aside><main><header><div><strong>KR Analytics</strong> <span class="muted">競輪データ分析システム</span></div><div class="tabs"><button class="mode" id="switchMode" hidden>閲覧者モードへ</button><button class="mode" id="mode">管理者ログイン</button></div></header><div id="content"></div><footer>KR Analytics Ver.1.6 ｜ 研究用分析</footer></main><dialog id="login"><form id="loginForm"><h2>管理者ログイン</h2><label>メールアドレス<input id="email" type="email" autocomplete="username" required></label><label>パスワード<input id="password" type="password" autocomplete="current-password" required></label><p id="authStatus" role="status" class="muted"></p><button class="plain" type="submit">ログイン</button><button class="plain" type="button" id="closeLogin">閉じる</button></form></dialog><dialog id="solo-confirm" aria-labelledby="solo-title"><form id="solo-form">
+<h2 id="solo-title">隔離環境の1名承認を確認</h2><p id="solo-preview"></p>
+<p class="muted">申請者自身の練習用承認を記録します。公開データは変更されません。</p>
+<label>変更理由<select name="reason" required><option value="">選択してください</option>
+<option value="single_admin_rehearsal">管理者1名での検証</option>
+<option value="continuity_drill">業務継続訓練</option></select></label>
+<label>確認文字列 <code id="solo-phrase"></code><input name="confirmation" required autocomplete="off"></label>
+<label>再認証パスワード<input type="password" name="password" required autocomplete="current-password"></label>
+<p role="status" id="solo-message"></p><button type="submit" class="plain">再認証して隔離承認</button>
+<button type="button" id="solo-cancel" class="plain">取消</button></form></dialog><script>
 const pages=['ホーム','データ収集','スコアリング','レース分析','結果・収支','データ管理','タスク管理','システム設定','統計データ'],icons=['⌂','▤','▦','▥','◉','▱','☑','⚙','▥'];let page=0,admin=false,authenticated=false,tab=0;const periods=['','day','night','midnight'];let renderAdmin=()=>empty('管理領域は未接続です。'), openAdmin=()=>{};let renderStatistics=()=>empty('統計データを取得中');let renderHistory=()=>empty('過去データを取得中'), openHistory=()=>{};let renderDaily=()=>empty('開催データを取得中'), renderRaceDetail=renderDaily, selectedRace=null;const tasks=['07:30 モーニング・デイ データ収集・採点','12:00 ナイター・ミッドナイト データ収集・採点','01:00 結果取得・統計更新'];const empty=t=>`<div class="empty">${t}</div>`;const panel=(t,c)=>`<section class="panel"><h2>${t}</h2>${c}</section>`;const ranks=()=>`<div class="ranks">${['SS','S','A','B','合計'].map((r,i)=>`<div class="metric"><span class="rank" style="background:${['#62248c','#a21c1c','#926000','#174b83','#342222'][i]}">${r}</span><b>—</b></div>`).join('')}</div>`;const taskList=()=>tasks.map(t=>`<div class="task">□ <span>${t}</span></div>`).join('');const action=(i,t,s)=>`<button class="action" onclick="go(${i})">${t}<small>${s}</small></button>`;function go(i){if(!admin&&[5,7].includes(i))return;selectedRace=null;page=i;render();if(i===5&&admin)openAdmin();if((i===1&&!admin)||i===4)openHistory();window.scrollTo(0,0)}function render(){document.getElementById('mode').textContent=authenticated?'管理者ログアウト':'管理者ログイン';const sw=document.getElementById('switchMode');sw.hidden=!authenticated;sw.textContent=admin?'閲覧者モードへ':'管理者モードへ';document.getElementById('nav').innerHTML=pages.map((p,i)=>!admin&&[5,7].includes(i)?'':`<button class="${page===i?'active':''}" onclick="go(${i})">${icons[i]}　${!admin&&i===1?"過去データ":p}</button>`).join('');let html='';if(selectedRace){html='<div class="page"><button type="button" class="race-back" data-race-back>‹ レース一覧に戻る</button>'+renderRaceDetail(selectedRace)+'</div>';}else if(page===0){html=`<div class="actions">${action(1,admin?'▤ データ収集':'▤ 過去データ',admin?'出走表・成績の取得':'収集済みレース情報')}${action(2,'▦ スコアリング','Ver.2.1 採点基盤')}${action(3,'▥ 分析結果','開催別・ランク別')}${action(4,'◉ 結果・収支','結果照合・統計')}</div><div class="grid">${panel('本日の開催',`<div class="tabs">${['全時間帯','モーニング・デイ','ナイター','ミッドナイト'].map((x,i)=>`<button class="${tab===i?'active':''}" onclick="tab=${i};render()">${x}</button>`).join('')}</div>${renderDaily(periods[tab])}`)}${panel('本日のランク別集計',ranks())}${panel('回収率の推移','<div class="chart">実績データ未登録</div>')}${panel('直近の成績（過去30日）','<div class="stats">'+['的中率','回収率','レース数'].map(x=>`<div class="metric">${x}<b>—</b></div>`).join('')+'</div>')}${panel('本日のタスク（予定）',taskList())}${panel('システム状況',empty('自動実行は未接続'))}</div>`}else{html=views(page)} document.getElementById('content').innerHTML=html}
 const select=(label,items)=>'<label>'+label+'<select>'+items.map(x=>'<option>'+x+'</option>').join('')+'</select></label>';
 const date=()=>'<label>対象日<input type="date" value="'+new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'})+'"></label>';
@@ -26,12 +35,16 @@ import {raceCards, raceDetail} from './race-cards.mjs';
 import {readResults, joinHistory, historyView} from './history.mjs';
 import {collectStatistics, dateRange, periodKey} from './statistics.mjs';
 import {statisticsView} from './statistics-view.mjs';
-import {readAdmin, registerAdmin, approveAdmin, dashboard} from './admin-dashboard.mjs';
-let adminDb, adminSdk, adminUser, adminEpoch=0, adminStatus='disabled', adminData, adminMessage='';
-renderAdmin = () => dashboard(adminStatus,adminData,adminUser?.uid,adminMessage);
+import {readAdmin, registerAdmin, approveAdmin, dashboard, soloPreview, approveSolo} from './admin-dashboard.mjs';
+let adminDb, adminSdk, adminUser, adminEpoch=0, adminStatus='disabled', adminData, adminMessage='', soloAllowed=false, soloRequest, authSdk;
+const soloDialog=document.getElementById('solo-confirm');
+const soloForm=document.getElementById('solo-form');
+const soloMessage=document.getElementById('solo-message');
+renderAdmin = () => dashboard(adminStatus,adminData,adminUser?.uid,adminMessage,soloAllowed);
 function clearAdmin() {
   ++adminEpoch;
   adminData = null;
+  closeSolo();
   adminMessage = '';
   adminStatus = 'disabled';
 }
@@ -41,7 +54,7 @@ async function refreshAdmin(message='') {
   adminStatus = 'loading';
   render();
   try {
-    const data = await readAdmin(adminDb,adminSdk);
+    const data = await readAdmin(adminDb,adminSdk,soloAllowed);
     if (epoch !== adminEpoch) return;
     adminData = data;
     adminStatus = 'ready';
@@ -54,6 +67,61 @@ async function refreshAdmin(message='') {
   render();
 }
 openAdmin = refreshAdmin;
+function closeSolo() {
+  soloRequest = null;
+  soloForm.reset();
+  soloMessage.textContent = '';
+  if (soloDialog.open) soloDialog.close();
+}
+document.getElementById('solo-cancel').onclick = closeSolo;
+soloDialog.addEventListener('cancel', closeSolo);
+async function openSolo(kind, id) {
+  if (!admin || !soloAllowed || !adminUser || !adminDb || adminStatus !== 'ready') return;
+  const epoch = adminEpoch;
+  try {
+    const preview = await soloPreview(adminDb,adminSdk,adminUser,kind,id);
+    if (epoch !== adminEpoch) return;
+    closeSolo();
+    soloRequest = preview;
+    const p = preview.proposal;
+    const change = kind === 'policies'
+      ? '｜新条件（円） ワイド ' + p.stakes.wide + '・二車複 ' + p.stakes.quinella + '・二車単 ' + p.stakes.exacta
+      : '｜前版 SHA-256 ' + p.previous_sha256;
+    document.getElementById('solo-preview').textContent = '対象 ' + id + change + '｜申請 SHA-256 ' + p.evidence_sha256;
+    document.getElementById('solo-phrase').textContent = preview.phrase;
+    soloDialog.showModal();
+  } catch {
+    if (epoch === adminEpoch) refreshAdmin('この申請には有効な隔離承認の許可がありません。');
+  }
+}
+soloForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!admin || !soloAllowed || !adminUser?.email || !soloRequest) return;
+  const preview = soloRequest, user = adminUser, epoch = adminEpoch;
+  const {reason, confirmation} = Object.fromEntries(new FormData(soloForm));
+  if (confirmation !== preview.phrase || !reason) {
+    soloMessage.textContent = '変更理由と確認文字列を確認してください。';
+    return;
+  }
+  const credential = authSdk.EmailAuthProvider.credential(user.email, soloForm.elements.password.value);
+  soloForm.elements.password.value = '';
+  const submit = soloForm.querySelector('[type=submit]');
+  submit.disabled = true;
+  try {
+    await authSdk.reauthenticateWithCredential(user,credential);
+    const {claims} = await authSdk.getIdTokenResult(user,true);
+    if (epoch !== adminEpoch || soloRequest !== preview || !admin || !soloAllowed) return;
+    await approveSolo(adminDb,adminSdk,user,preview,reason,confirmation,claims.auth_time);
+    if (epoch === adminEpoch && soloRequest === preview) {
+      closeSolo();
+      refreshAdmin('隔離承認を記録しました。');
+    }
+  } catch {
+    if (epoch === adminEpoch) soloMessage.textContent = '再認証または隔離承認が拒否されました。';
+  } finally {
+    submit.disabled = false;
+  }
+});
 async function writeAdmin(action, message) {
   if (!admin || !adminDb || !adminUser || adminStatus !== 'ready') return;
   const epoch = ++adminEpoch;
@@ -192,9 +260,10 @@ content.addEventListener('submit', event => {
   }
 });
 content.addEventListener('click', event => {
-  const adminButton = event.target.closest('button[data-admin-approve],button[data-admin-refresh]');
+  const adminButton = event.target.closest('button[data-admin-approve],button[data-admin-refresh],button[data-admin-solo]');
   if (adminButton) {
     if (adminButton.hasAttribute('data-admin-refresh')) refreshAdmin();
+    else if (adminButton.hasAttribute('data-admin-solo')) openSolo(adminButton.dataset.ledger,adminButton.dataset.adminSolo);
     else if (window.confirm('この版の審査結果を記録します。\n対象：' + adminButton.dataset.adminApprove +
       '\n公開データには反映されません。')) {
       writeAdmin(()=>approveAdmin(adminDb,adminSdk,adminUser,adminButton.dataset.ledger,
@@ -249,6 +318,7 @@ const {initializeApp}=await import('https://www.gstatic.com/firebasejs/11.10.0/f
 app=initializeApp(cfg.firebase);
 if(!cfg.adminUid)throw Error();
 const m=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
+authSdk=m;
 auth=m.getAuth(app);
 const demoAdmin = cfg.adminEmulator === true && cfg.firebase.projectId === 'demo-kr-analytics'
   && ['localhost','127.0.0.1'].includes(location.hostname);
@@ -264,15 +334,21 @@ m.onAuthStateChanged(auth,async user=>{
   const session=++authEpoch;
   clearAdmin();
   adminUser=null;
+  soloAllowed=false;
   authenticated=false;
   admin=false;
   render();
-  let allowed=!!user&&user.uid===cfg.adminUid;
+  let allowed=!!user&&user.uid===cfg.adminUid, soloClaim=false;
   if(demoAdmin&&user){
-    try{allowed=(await m.getIdTokenResult(user)).claims.kr_admin===true;}catch{allowed=false;}
+    try{
+      const {claims}=await m.getIdTokenResult(user);
+      allowed=claims.kr_admin===true;
+      soloClaim=claims.kr_solo_rehearsal===true;
+    }catch{allowed=false;}
   }
   if(session!==authEpoch)return;
   authenticated=allowed;
+  soloAllowed=allowed&&demoAdmin&&soloClaim&&cfg.soloEmulatorRehearsal===true;
   admin=authenticated;
   adminUser=allowed&&demoAdmin?user:null;++statisticsRequest;statisticsState=statisticsEnabled?'idle':'disabled';statisticsFacts=[];++historyRequest;historyState='disabled';historyRows=[];if(!admin&&[5,7].includes(page))page=0;if(!user||authenticated){refreshDaily(app);if(page===5&&admin)openAdmin();if((page===1&&!admin)||page===4)openHistory();}else{++request;daily={state:'loading'};render();}if(admin){dialog.close();status.textContent='';}else if(user){status.textContent='管理者権限がありません。';await signOut(auth);}});
 }catch{status.textContent='Firebase設定が未完了です。';if(app){refreshDaily(app);}else{daily={state:'error'};render();}}

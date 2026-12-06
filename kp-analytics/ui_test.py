@@ -16,10 +16,17 @@ AUTH = """
 let listener;
 export const getAuth = app => ({app});
 export const connectAuthEmulator = () => {};
-export const getIdTokenResult = user => ({claims:{kr_admin:["test-admin","test-reviewer"].includes(user.uid)}});
+export const getIdTokenResult = user => ({claims:{
+  kr_admin:["test-admin","test-reviewer","solo-author"].includes(user.uid),
+  kr_solo_rehearsal:user.uid === "solo-author",auth_time:globalThis.fixture.soloAuthTime}});
+export const EmailAuthProvider = {credential:(email,password)=>({email,password})};
+export async function reauthenticateWithCredential(user, credential) {
+  if (credential.email !== user.email || credential.password !== "stub-password")
+    throw new Error("invalid credentials");
+}
 export const onAuthStateChanged = (auth, fn) => { listener=fn; fn(null); };
 export const signInWithEmailAndPassword = (auth, email) =>
-  listener({uid: email === 'administrator@example.test' ? 'test-admin' : email === 'reviewer@example.test' ? 'test-reviewer' : 'other-user'});
+  listener({uid: email === 'administrator@example.test' ? 'test-admin' : email === 'reviewer@example.test' ? 'test-reviewer' : email === 'solo@example.test' ? 'solo-author' : 'other-user',email});
 export const signOut = () => listener(null);
 """
 FIRESTORE = """
@@ -103,13 +110,13 @@ class UI(unittest.TestCase):
         cls.playwright.stop()
 
     def open_app(self, races=None, code=None, width=1280, analysis=False, *,
-                 day="2026-12-05", emulator_reader=None, history_reader=None, statistics=False, statistics_policy=None, admin_bridge=None):
+                 day="2026-12-05", emulator_reader=None, history_reader=None, statistics=False, statistics_policy=None, admin_bridge=None, solo_auth_time=None):
         origin = "http://localhost:8370/" if admin_bridge else APP
         context = self.browser.new_context(viewport={"width": width, "height": 900})
         self.addCleanup(context.close)
         page = context.new_page()
         page.clock.set_fixed_time(datetime.fromisoformat(day + "T11:00:00+09:00"))
-        page.add_init_script("globalThis.fixture = " + json.dumps({"races": races, "code": code, "day": day, "emulator": bool(emulator_reader), "history": bool(history_reader)}))
+        page.add_init_script("globalThis.fixture = " + json.dumps({"races": races, "code": code, "day": day, "emulator": bool(emulator_reader), "history": bool(history_reader), "soloAuthTime": solo_auth_time}))
 
         def route_app(route):
             name = route.request.url.removeprefix(origin) or "index.html"
@@ -126,6 +133,8 @@ class UI(unittest.TestCase):
                 if admin_bridge:
                     config["firebase"]["projectId"] = "demo-kr-analytics"
                     config["adminEmulator"] = True
+                    if solo_auth_time is not None:
+                        config["soloEmulatorRehearsal"] = True
                 route.fulfill(json=config)
                 return
             if emulator_reader and name == "emulator-test-read/" + day:

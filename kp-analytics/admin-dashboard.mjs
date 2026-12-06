@@ -21,7 +21,7 @@ const table = (headers, rows) => '<div class="tablewrap"><table><thead><tr>' + h
   '<th scope="col">' + header + '</th>').join("") + '</tr></thead><tbody>' + rows.map(row =>
     '<tr>' + row.map(value => '<td>' + value + '</td>').join("") + '</tr>').join("") + '</tbody></table></div>';
 
-export async function readAdmin(db, sdk) {
+export async function readAdmin(db, sdk, solo = false) {
   const {doc, collection, getDocFromServer, getDocsFromServer, query, orderBy, limit} = sdk;
   const ops = await getDocFromServer(doc(db, namespace, "operations"));
   const ledgers = await Promise.all(kinds.map(async kind => {
@@ -29,7 +29,10 @@ export async function readAdmin(db, sdk) {
       orderBy("submitted_at", "desc"), limit(50)));
     return [kind, await Promise.all(proposals.docs.map(async document => {
       const approval = await getDocFromServer(doc(db, namespace, kind, "approvals", document.id));
-      return {...document.data(), id: document.id, approval: approval.exists() ? approval.data() : null};
+      const exception = solo && !approval.exists()
+        ? await getDocFromServer(doc(db, namespace, kind, "solo_approvals", document.id)) : null;
+      return {...document.data(), id: document.id,
+        approval: approval.exists() ? approval.data() : exception?.exists() ? exception.data() : null};
     }))];
   }));
   return {operations: ops.exists() ? ops.data() : null, ledgers: Object.fromEntries(ledgers)};
@@ -52,7 +55,31 @@ export async function approveAdmin(db, sdk, user, kind, id) {
     {approved_by: user.uid, approved_at: sdk.serverTimestamp()});
 }
 
-function ledger(kind, entries, uid) {
+export async function soloPreview(db, sdk, user, kind, id) {
+  if (!kinds.includes(kind) || !user?.uid || !/^[a-zA-Z0-9_-]{1,46}--\d{1,3}$/.test(id)) throw Error("invalid request");
+  const [permit, request] = await Promise.all(["solo_permits", "proposals"].map(path =>
+    sdk.getDocFromServer(sdk.doc(db, namespace, kind, path, id))));
+  if (!permit.exists() || !request.exists()) throw Error("missing permit");
+  const {enabled, uid, expires_at} = permit.data();
+  const proposal = request.data();
+  const expiry = typeof expires_at?.toMillis === "function" ? expires_at.toMillis() : Date.parse(expires_at);
+  if (enabled !== true || uid !== user.uid || !(expiry > Date.now())
+      || proposal.submitted_by !== user.uid) throw Error("ineligible permit");
+  return {kind, id, proposal, phrase: "SOLO_EMULATOR " + kind + "/" + id};
+}
+
+export async function approveSolo(db, sdk, user, preview, reason, confirmation, authTime) {
+  if (confirmation !== preview.phrase || !["single_admin_rehearsal", "continuity_drill"].includes(reason)
+      || !Number.isInteger(authTime)) throw Error("confirmation required");
+  await sdk.setDoc(sdk.doc(db, namespace, preview.kind, "solo_approvals", preview.id), {
+    approved_by: user.uid, approved_at: sdk.serverTimestamp(), reason, confirmation,
+    proposal_sha256: preview.proposal.evidence_sha256,
+    previous_sha256: preview.proposal.previous_sha256 ?? null,
+    auth_time: authTime, mode: "solo_rehearsal",
+  });
+}
+
+function ledger(kind, entries, uid, solo) {
   const title = kind === "corrections" ? "結果訂正" : "仮想購入条件";
   const extra = kind === "corrections"
     ? '<label>直前版のSHA-256<input name="previous_sha256" required pattern="[a-f0-9]{64}"></label>'
@@ -67,19 +94,22 @@ function ledger(kind, entries, uid) {
     extra + '<button class="plain" type="submit">申請を登録</button></form>';
   const rows = entries.map(entry => [
     label(entry.series), numeric(entry.version), displayTime(entry.submitted_at),
-    entry.approval ? "承認済み" : "承認待ち",
+    entry.approval?.mode === "solo_rehearsal" ? "隔離自己承認済み" : entry.approval ? "承認済み" : "承認待ち",
     displayTime(entry.approval?.approved_at),
     kind === "policies" ? [entry.stakes?.wide, entry.stakes?.quinella, entry.stakes?.exacta].map(numeric).join(" / ") :
       (typeof entry.evidence_sha256 === "string" && /^[a-f0-9]{64}$/.test(entry.evidence_sha256)
         ? '<code>' + escape(entry.evidence_sha256.slice(0, 12)) + '</code>' : "未取得"),
     !entry.approval && entry.submitted_by !== uid && /^[a-zA-Z0-9_-]{1,46}--\d{1,3}$/.test(entry.id) ?
-      '<button type="button" class="plain" data-admin-approve="' + escape(entry.id) + '" data-ledger="' + kind + '">承認</button>' : "—",
+      '<button type="button" class="plain" data-admin-approve="' + escape(entry.id) + '" data-ledger="' + kind + '">承認</button>' :
+      solo && !entry.approval && entry.submitted_by === uid && /^[a-zA-Z0-9_-]{1,46}--\d{1,3}$/.test(entry.id) ?
+        '<button type="button" class="plain" data-admin-solo="' + escape(entry.id) +
+        '" data-ledger="' + kind + '">例外承認を確認</button>' : "—",
   ]);
   return panel(title + "の登録・監査", '<p class="muted">最新50件。登録・承認は隔離環境のみ。公開反映は停止中。</p>' +
     form + table(["対象", "版", "登録日時", "状態", "承認日時", kind === "policies" ? "条件（ワイド / 二車複 / 二車単）" : "資料ハッシュ（冒頭）", "審査"], rows));
 }
 
-export function dashboard(status, data, uid, message) {
+export function dashboard(status, data, uid, message, solo = false) {
   const header = '<h1>管理者ダッシュボード</h1><p class="notice">本番実行は無効です。</p>';
   if (status !== "ready") return header + '<p role="status" class="empty">' +
     ({disabled:"管理領域は未接続です。",loading:"管理データの取得中です。",denied:"管理領域の読取権限がありません。",
@@ -111,5 +141,5 @@ export function dashboard(status, data, uid, message) {
       (!Array.isArray(ops?.storage) ? "<p>未取得</p>" : "")) +
     panel("接続状況", table(["接続先", "状態"], [["Firestore Emulator", "接続済み"], ["本番Firebase", "保留"],
       ["採点モデル", state(ops?.connections?.scoring)], ["公開パイプライン", state(ops?.connections?.publication)]])) +
-    ledger("corrections", data.ledgers.corrections, uid) + ledger("policies", data.ledgers.policies, uid);
+    ledger("corrections", data.ledgers.corrections, uid, solo) + ledger("policies", data.ledgers.policies, uid, solo);
 }
