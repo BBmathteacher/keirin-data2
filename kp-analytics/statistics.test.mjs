@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {chooseResults, collectStatistics, dateRange, periodKey, summarize} from "./statistics.mjs";
 
 const dates = ["2026-11-29", "2026-11-30", "2026-12-01"];
-const policy = {status: "approved", id: "fixture", unit_yen:100, stakes: {"ワイド":100,"2車複":200,"2車単":100}};
+const policy = {status: "approved", id: "fixture", version:"test", effective_from:"2026-11-29", unit_yen:100, stakes: {"ワイド":100,"2車複":200,"2車単":100}};
 const fact = (race_date, race_key, rank, score, ticket_type, outcome, payout, model_version="2.2") =>
   ({race_date,race_key,rank,score,ticket_type,outcome,payout,model_id:"fixture",model_version,result_state:"final"});
 const facts = [
@@ -26,16 +26,16 @@ test("JST calendar keys cover Sunday, Monday, month, leap day and year boundarie
 
 test("weighted overall, ranks, tickets and independent exacta match reference", () => {
   const s = summarize(facts,dates,"week",{},policy);
-  assert.equal(s.overall.returnRate,100*1100/600);
+  assert.equal(s.overall.returnRate,225);
   assert.notEqual(s.overall.returnRate,175);
   assert.equal(s.research.returnRate,1200);
   assert.deepEqual(s.ranks.map(r=>[r.label,r.eligible,r.hits,r.averageScore]),
     [["SS",1,0,90],["S",0,0,null],["A",1,1,0],["B",1,1,60]]);
-  assert.deepEqual(s.tickets.map(r=>r.returnRate),[150,200,1200]);
+  assert.deepEqual(s.tickets.map(r=>r.returnRate),[150,300,1200]);
   assert.deepEqual(s.trend,[
-    {key:"2026-11-23",overall:300,exacta:null},{key:"2026-11-30",overall:160,exacta:1200}]);
+    {key:"2026-11-23",overall:300,exacta:null},{key:"2026-11-30",overall:200,exacta:1200}]);
   assert.deepEqual(summarize(facts,dates,"month",{},policy).trend,[
-    {key:"2026-11",overall:125,exacta:null},{key:"2026-12",overall:300,exacta:1200}]);
+    {key:"2026-11",overall:150,exacta:null},{key:"2026-12",overall:300,exacta:1200}]);
   assert.equal(s.overall.averageScore,50);
   assert.equal(s.overall.hitRate,200/3);
 });
@@ -45,7 +45,7 @@ test("no assumed stakes or missing refund; zero is recognized and empty is null"
   assert.equal(noPolicy.overall.returnRate,null);
   assert.equal(noPolicy.overall.hits,2);
   const missingRefund = facts.map(row=>row.outcome==="refund"?{...row,payout:null}:row);
-  assert.equal(summarize(missingRefund,dates,"month",{},policy).overall.returnRate,null);
+  assert.equal(summarize(missingRefund,dates,"month",{},policy).overall.returnRate,225);
   const zero = summarize([facts[1]],dates,"week",{},policy).overall;
   assert.equal(zero.returnRate,0);
   assert.equal(zero.hitRate,0);
@@ -94,4 +94,12 @@ test("identical unordered tickets are counted once and refund never counts as a 
   assert.equal(output.overall.eligible,1);
   assert.equal(output.overall.hits,1);
   assert.equal(output.exclusions.duplicate_ticket,1);
+});
+
+test("version and effective date are required for the whole return cohort", () => {
+  for (const override of [{version:""},{effective_from:"2026-02-30"},{effective_from:"2026-11-30"}]) {
+    const result = summarize(facts,dates,"month",{}, {...policy,...override}).overall;
+    assert.equal(result.returnRate,null);
+    assert.equal(result.hits,2);
+  }
 });

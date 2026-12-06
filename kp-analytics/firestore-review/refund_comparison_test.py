@@ -1,4 +1,4 @@
-"""Independent policy comparison, versus the unchanged JavaScript gross implementation."""
+"""Independent policy comparison, versus the approved JavaScript exclusion policy."""
 import json
 from pathlib import Path
 import shutil
@@ -38,7 +38,7 @@ class RefundComparison(unittest.TestCase):
             compare([item("a", "miss"), item("a", "refund")])
 
     @unittest.skipUnless(shutil.which("node"), "Node required for application cross-check")
-    def test_javascript_gross_baseline_matches_weighted_oracle(self):
+    def test_javascript_refund_exclusion_matches_weighted_oracle(self):
         module = (Path(__file__).resolve().parent.parent / "statistics.mjs").as_uri()
         script = f'''
             import {{ summarize }} from {json.dumps(module)};
@@ -47,13 +47,13 @@ class RefundComparison(unittest.TestCase):
                           model_version:"1", score:50 }};
             const inputs=[["hit","ワイド",300],["miss","2車複",0],["refund","2車複",100]]
               .map(([outcome,ticket_type,payout],i) => ({{...base,outcome,ticket_type,payout,race_key:String(i)}}));
-            const r=summarize(inputs,[day],"week",{{}},{{status:"approved",id:"isolated",unit_yen:100,
+            const r=summarize(inputs,[day],"week",{{}},{{status:"approved",id:"isolated",version:"test",effective_from:day,unit_yen:100,
                           stakes:{{"ワイド":200,"2車複":100}}}}).overall;
             process.stdout.write(JSON.stringify([r.returnRate,r.hitRate]));
         '''
         expected = compare([item("a", "hit", 200, 300), item("b", "miss"), item("c", "refund", 100, 100)])
         rates = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", script]))
-        self.assertEqual(rates, [float(expected["refund_included_rate"]["display_percent"]),
+        self.assertEqual(rates, [float(expected["refund_excluded_rate"]["display_percent"]),
                                  float(expected["hit_rate"]["display_percent"])])
 
 
