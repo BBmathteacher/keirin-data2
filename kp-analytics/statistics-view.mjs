@@ -1,5 +1,5 @@
 import {escape, time} from "./daily.mjs";
-import {summarize} from "./statistics.mjs";
+import {policyReady, summarize} from "./statistics.mjs";
 
 const NOTE = "※全体回収率はB〜SSのワイド・二車複の回収率を指す。";
 const percentages = value => Number.isFinite(value) ? value.toFixed(1) + "%" : "–";
@@ -7,7 +7,7 @@ const score = value => Number.isFinite(value) ? value.toFixed(2) : "–";
 const labels = {
   pending: "未確定", unlinked: "照合不能", cancelled: "開催中止", revision_conflict: "結果訂正版の競合", duplicate_ticket: "買い目重複",
   missing_ticket: "買い目なし", rank_outside: "対象ランク外", missing_score_metadata: "採点・モデル情報欠損",
-  refund: "返還（的中率から除外）", unresolved_ticket: "券種の判定保留",
+  refund: "返還（回収率・的中率から除外）", unresolved_ticket: "券種の判定保留",
 };
 const stateText = {
   disabled: "統計データの公開接続は準備中です。", idle: "期間を指定して集計してください。",
@@ -72,7 +72,7 @@ export function statisticsView(state, filters, facts, days, updatedAt, policy, a
   return form + '<section class="panel stats-panel" aria-label="集計範囲"><p role="status">集計対象期間 ' +
     escape(days[0]) + ' ～ ' + escape(days.at(-1)) + ' JST ／ データ更新日時 ' + freshness +
     ' ／ データ未登録日 ' + absentDays + '日</p>' +
-    (policy?.status !== "approved" ? '<p class="muted">承認済みの仮想購入条件が未登録のため、回収率は「–」です。</p>' : '') +
+    (!policyReady(policy) ? '<p class="muted">承認済みの仮想購入条件・版・適用開始日を確認できないため、回収率は「–」です。</p>' : '') +
     '</section>' + table("全体と独立研究", [{label:"全体", ...summary.overall},
       {label:"二車単（研究）", ...summary.research}]) +
     trendChart(summary.trend, filters.period) + table("ランク別（ワイド・二車複）", summary.ranks) +

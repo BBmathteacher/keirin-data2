@@ -93,7 +93,7 @@ class Reflection(unittest.TestCase):
         self.apply('policies', policy_series, 1)
         approved_report = recalculation(self.store, series, policy_series)
         self.assertEqual(approved_report['approval_policy'], f'{policy_series}--1')
-        self.assertAlmostEqual(approved_report['after']['overall']['returnRate'], 200/3)
+        self.assertIsNone(approved_report['after']['overall']['returnRate'])
         undo = prepare(self.store, 'corrections', series, 'rollback')
         reflect(self.store, undo, digest(undo))
         self.assertEqual(recalculation(self.store, series)['after']['overall']['hits'], 1)

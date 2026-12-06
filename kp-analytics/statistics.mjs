@@ -90,9 +90,16 @@ function category(row) {
   return null;
 }
 
-function stake(policy, kind) {
+export function policyReady(policy) {
+  return policy?.status === "approved" && policy.unit_yen === 100 &&
+    typeof policy.id === "string" && Boolean(policy.id.trim()) &&
+    typeof policy.version === "string" && Boolean(policy.version.trim()) &&
+    typeof policy.effective_from === "string" && validDate(policy.effective_from);
+}
+
+function stake(policy, kind, day) {
   const amount = policy?.stakes?.[kind];
-  return policy?.status === "approved" && policy.unit_yen === 100 && typeof policy.id === "string" && policy.id.trim() &&
+  return policyReady(policy) && day >= policy.effective_from &&
     yen(amount) && amount > 0 && amount % 100 === 0 ? amount : null;
 }
 
@@ -104,14 +111,12 @@ function measures(rows, policy) {
   for (const row of rows) {
     const reason = category(row);
     if (reason) excluded[reason] = (excluded[reason] ?? 0) + 1;
-    if (reason && reason !== "refund") continue;
     if (reason === "refund") refunds++;
-    else {
-      eligible++;
-      if (row.outcome === "hit") hits++;
-      scores.set(row.race_date + "/" + row.race_key, row.score);
-    }
-    const amount = stake(policy, row.ticket_type);
+    if (reason) continue;
+    eligible++;
+    if (row.outcome === "hit") hits++;
+    scores.set(row.race_date + "/" + row.race_key, row.score);
+    const amount = stake(policy, row.ticket_type, row.race_date);
     if (amount === null || !yen(row.payout)) {
       incomplete = true;
       continue;

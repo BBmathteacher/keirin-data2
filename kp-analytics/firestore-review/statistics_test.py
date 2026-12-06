@@ -9,7 +9,7 @@ from publish_results import COLLECTION, ResultStore, publish
 from results_test import DAY as BASE, export, fixture, previous_race, read, ui_test
 
 DATES = ("2026-11-30", "2026-12-01")
-POLICY = {"status": "approved", "id": "isolated-browser-fixture", "unit_yen": 100,
+POLICY = {"status": "approved", "id": "isolated-browser-fixture", "unit_yen": 100, "version": "test", "effective_from": DATES[0],
           "stakes": {"ワイド": 100, "2車複": 200, "2車単": 100}}
 
 
@@ -59,7 +59,7 @@ class StatisticsBrowserTest(unittest.TestCase):
                 page = self.open(width, POLICY)
                 expect = ui_test.expect
                 expect(page.get_by_text("※全体回収率はB〜SSのワイド・二車複の回収率を指す。", exact=True)).to_be_visible()
-                expect(page.get_by_text("116.7%", exact=True).first).to_be_visible()
+                expect(page.get_by_text("150.0%", exact=True).first).to_be_visible()
                 expect(page.get_by_text("データ更新日時", exact=False)).not_to_contain_text("データ更新日時 未登録")
                 expect(page.locator(".stats-chart h3")).to_have_text(["2026-11-30"])
                 page.get_by_label("集計単位").select_option("month")
@@ -74,11 +74,11 @@ class StatisticsBrowserTest(unittest.TestCase):
                 page.get_by_label("採用モデル").select_option("テストモデル")
                 page.get_by_label("モデル版").select_option("2.2")
                 page.get_by_role("button", name="集計", exact=True).click()
-                expect(page.get_by_text("66.7%", exact=True).first).to_be_visible()
+                expect(page.get_by_text("0.0%", exact=True).first).to_be_visible()
 
     def test_no_approval_shows_dash(self):
         page = self.open(390, None)
-        ui_test.expect(page.get_by_text("承認済みの仮想購入条件が未登録", exact=False)).to_be_visible()
+        ui_test.expect(page.get_by_text("承認済みの仮想購入条件・版・適用開始日を確認できない", exact=False)).to_be_visible()
         ui_test.expect(page.locator("tbody tr").first.locator("td").first).to_have_text("–")
         ui_test.expect(page.locator("tbody tr").first.locator("td").nth(1)).to_have_text("100.0%")
 

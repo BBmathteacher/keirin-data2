@@ -38,8 +38,11 @@ class ReflectionStore(Emulator):
     def commit_reflection(self, paths, state, event, prior):
         writes = []
         for path, row, update in zip(paths, (state, event), (prior, None)):
+            fields = wire(row)['mapValue']['fields']
+            if 'approval_at' in row:
+                fields['approval_at'] = wire(row['approval_at'], timestamp=True)
             writes.append({
-                'update': {'name': f'{DB}/documents/{path}', 'fields': wire(row)['mapValue']['fields']},
+                'update': {'name': f'{DB}/documents/{path}', 'fields': fields},
                 'currentDocument': {'updateTime': update} if update else {'exists': False},
                 'updateTransforms': [{'fieldPath': 'committed_at', 'setToServerValue': 'REQUEST_TIME'}],
             })
@@ -85,13 +88,14 @@ def policy_content(proposal, version, series):
     }}
 
 
-def prepare(store, kind, series, action, version=None, artifact=None):
+def prepare(store, kind, series, action, version=None, artifact=None, *, solo_rehearsal=False):
     day = identifier(kind, series)
     active_path, audit_base = paths(kind, series)
     prior, update = store.read(active_path, optional=True)
     before = prior['value'] if prior else None
     last = prior['last_version'] if prior else (1 if day else 0)
     audit_key = None
+    approval_audit = {}
     if action == 'rollback':
         if not prior or prior['action'] != 'apply':
             raise ValueError('latest change cannot be rolled back')
@@ -107,10 +111,17 @@ def prepare(store, kind, series, action, version=None, artifact=None):
             raise ValueError('rollback requires a separately approved reconciliation')
         identity = f'{series}--{version}'
         proposal, _ = store.read(f'{ROOT}/{kind}/proposals/{identity}')
-        approval, _ = store.read(f'{ROOT}/{kind}/approvals/{identity}')
-        if (proposal['series'], proposal['version']) != (series, version) or (
-                proposal['submitted_by'] == approval['approved_by']):
-            raise ValueError('independent approval required')
+        approval_path = 'solo_approvals' if solo_rehearsal else 'approvals'
+        approval, _ = store.read(f'{ROOT}/{kind}/{approval_path}/{identity}')
+        same_person = proposal['submitted_by'] == approval['approved_by']
+        if (proposal['series'], proposal['version']) != (series, version) or same_person != solo_rehearsal:
+            raise ValueError('approval does not match the required mode')
+        if solo_rehearsal:
+            if (approval['mode'] != 'solo_rehearsal' or approval['proposal_sha256'] != proposal['evidence_sha256']
+                    or approval['previous_sha256'] != proposal.get('previous_sha256')):
+                raise ValueError('solo approval does not match proposal evidence')
+            approval_audit = {'approval_mode': 'solo_rehearsal', 'approval_reason': approval['reason'],
+                              'approval_actor': approval['approved_by'], 'approval_at': approval['approved_at']}
         audit_key = identity
         if day:
             if before is None:
@@ -129,7 +140,7 @@ def prepare(store, kind, series, action, version=None, artifact=None):
         last = version
     change = {'action': action, 'kind': kind, 'series': series, 'before': before, 'after': after,
               'audit_reference': audit_key, 'previous_update': update, 'last_version': last,
-              'actor': 'kr-demo-publisher'}
+              'actor': 'kr-demo-publisher', **approval_audit}
     return change
 
 
@@ -179,7 +190,11 @@ def main():
     parser.add_argument('--artifact', type=Path)
     parser.add_argument('--policy')
     parser.add_argument('--confirm-sha256')
+    parser.add_argument('--solo-rehearsal', action='store_true',
+                        help='Read an explicitly enabled, isolated solo approval; default uses two reviewers.')
     args = parser.parse_args()
+    if args.solo_rehearsal and args.action != 'apply':
+        parser.error('--solo-rehearsal is available for apply only')
     store = ReflectionStore()
     if args.action == 'statistics':
         if args.kind != 'corrections':
@@ -187,7 +202,8 @@ def main():
         result = recalculation(store, args.series, args.policy)
     else:
         change = prepare(store, args.kind, args.series, args.action, args.version,
-                         args.artifact.read_bytes() if args.artifact else None)
+                         args.artifact.read_bytes() if args.artifact else None,
+                         solo_rehearsal=args.solo_rehearsal)
         if args.confirm_sha256:
             reflect(store, change, args.confirm_sha256)
             result = {'committed': args.confirm_sha256}
