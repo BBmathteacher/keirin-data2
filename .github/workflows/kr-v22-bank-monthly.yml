@@ -4,7 +4,15 @@ on:
     # 09:00 JST on the first day of each month.
     - cron: '0 0 1 * *'
   workflow_dispatch:
+    inputs:
+      push_data:
+        description: "Append the verified version to data/kr-v22-banks (false = build and verify only)"
+        type: boolean
+        default: false
 
+# Safety gate (docs/bank-monthly-operations.md): the schedule stays inert until the repository
+# variable KR_BANK_MONTHLY_ENABLED is set to "true" after quality, start-date, history and
+# rollback checks are approved. Manual runs default to verify-only.
 permissions:
   contents: write
 
@@ -14,6 +22,7 @@ concurrency:
 
 jobs:
   refresh:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.KR_BANK_MONTHLY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 110
     steps:
@@ -58,6 +67,7 @@ jobs:
         if: steps.prepare.outputs.publish == 'true'
         env:
           BANK_VERSION: ${{ steps.prepare.outputs.version }}
+          PUSH_DATA: ${{ github.event_name == 'schedule' || inputs.push_data }}
         shell: bash
         run: |
           read -r start end <<< "$(python -m scoring.v22.official.banks period "$BANK_VERSION")"
@@ -86,4 +96,9 @@ jobs:
           git -C "$archive" config user.name 'github-actions[bot]'
           git -C "$archive" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git -C "$archive" commit -m "Archive KR Ver.2.2 bank data for $BANK_VERSION"
-          git -C "$archive" push origin HEAD:refs/heads/data/kr-v22-banks
+          git -C "$archive" show --stat HEAD
+          if [ "$PUSH_DATA" = "true" ]; then
+            git -C "$archive" push origin HEAD:refs/heads/data/kr-v22-banks
+          else
+            echo "Verify-only run: data/kr-v22-banks was not updated."
+          fi

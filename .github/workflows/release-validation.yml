@@ -66,4 +66,6 @@ jobs:
           python -m pip install playwright
           python -m playwright install --with-deps chromium
       - name: Build and verify Pages with offline fixtures
-        run: python -m scripts.check_pages_fixture . --reference reviewed-pages
+        # The research static build patches its reviewed layout (c826465). The production
+        # KR Analytics UI is newer and is verified by kp-analytics/ui_test.py instead.
+        run: python -m scripts.check_pages_fixture reviewed-pages
