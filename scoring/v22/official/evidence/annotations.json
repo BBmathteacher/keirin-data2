@@ -1,0 +1,184 @@
+{
+  "06be53e4e074258a955b5686fc7205c85228fd97b02efa65d20af1b889e2f356": {
+    "capture_id": "06be53e4e074258a955b5686fc7205c85228fd97b02efa65d20af1b889e2f356",
+    "contest": null,
+    "evidence": "発走前原本の出走表見出しに掲載されたレース区分。ジカ競りは判定材料不足。",
+    "race_type": "決勝",
+    "source_sha256": "c45b2b50551488b3a4ec7941eade70d3357bf47c3d993e23859d38578d5a2429"
+  },
+  "06e40df2be901d744d61c8e6a35101ec1e41d494f0e4ce64a07710690892e1f8": {
+    "capture_id": "06e40df2be901d744d61c8e6a35101ec1e41d494f0e4ce64a07710690892e1f8",
+    "contest": null,
+    "evidence": "発走前原本の出走表見出しに掲載されたレース区分。ジカ競りは判定材料不足。",
+    "race_type": "一般",
+    "source_sha256": "e7812d82ee81f060e5ab2601dd92a0d93554af86aa04d01b6a0688ae1c9bda19"
+  },
+  "262f1062be4536dc19b772ef28ce194423a23042cc136192a997158bff4912e2": {
+    "capture_id": "262f1062be4536dc19b772ef28ce194423a23042cc136192a997158bff4912e2",
+    "contest": null,
+    "evidence": "発走前原本の出走表見出しに掲載されたレース区分。ジカ競りは判定材料不足。",
+    "race_type": "選抜",
+    "source_sha256": "4774c5363b06aa8f578395c88e3ee0428f3260162b5bac67571f7bf38f0216fb"
+  },
+  "35edb4d8101cabda988bfb1b92adab241457f550d01d1b1cee9ba7dd634d5d76": {
+    "capture_id": "35edb4d8101cabda988bfb1b92adab241457f550d01d1b1cee9ba7dd634d5d76",
+    "contest": null,
+    "evidence": "発走前原本の出走表見出しに掲載されたレース区分。ジカ競りは判定材料不足。",
+    "race_type": "予選",
+    "source_sha256": "57f8b0e4bf0a52ae43df3cc4a97be4cda4726ec4ca6fa59cfa51073b2849fb83"
+  },
+  "4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba": {
+    "capture_id": "4155a8f8713dc287b9d07fbb1770d207da242ba55b2b5362aa39b8833bf714ba",
+    "contest": false,
+    "evidence": "発走前原本の並び予想と選手コメントを照合。駒壽の番手は松丸。別線は小出、単騎は梶山。発走前の全ラインと選手コメントの照合でジカ競り無し。",
+    "race_type": "予選",
+    "source_sha256": "0fa1fb6ce7f94e1135642a1c95076ebd5fd47612695477c82d0c94ba50d31587"
+  },
+  "587fad5880ee41b566273f4d3b14f0d5b4f291f732d8f36a92a1e9db4c40cbb5": {
+    "capture_id": "587fad5880ee41b566273f4d3b14f0d5b4f291f732d8f36a92a1e9db4c40cbb5",
+    "contest": null,
+    "evidence": "発走前原本の出走表見出しに掲載されたレース区分。ジカ競りは判定材料不足。",
+    "race_type": "選抜",
+    "source_sha256": "3ffad2c3fea33a39f801df48fe2efb5040a617faadd8b4c4884f50057efabcdd"
+  },
+  "592498246cb39f25200370caaefa0962cc7f201b4c6393e26f46790169fa229f": {
+    "capture_id": "592498246cb39f25200370caaefa0962cc7f201b4c6393e26f46790169fa229f",
+    "contest": null,
+    "evidence": "発走前原本の出走表見出しに掲載されたレース区分。ジカ競りは判定材料不足。",
+    "race_type": "予選",
+    "source_sha256": "42c3673e3864c72c4a7eddedac1cf0ce8be4e7068c0af5adfffe3c5f30d5d8e7"
+  },
+  "64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf": {
+    "capture_id": "64dd13e615362d4f0c0911006d85cba6d047229d9c1b45bf40813d1beb6e49cf",
+    "contest": false,
+    "evidence": "発走前原本の並び予想と選手コメントを照合。花田の番手は山田。中野の番手は邊見、藤野は北勢。別線は大中と白崎。発走前の全ラインと選手コメントの照合でジカ競り無し。",
+    "race_type": "準決勝",
+    "source_sha256": "5cbb0a926d5048018b7a156079242b23f731d8d822451e7c61db9b26ddcce638"
+  },
+  "6c98c12ba699a55a4ca25590aa39e66e9f56c1662c4eab7e61eb3cf604e58eee": {
+    "capture_id": "6c98c12ba699a55a4ca25590aa39e66e9f56c1662c4eab7e61eb3cf604e58eee",
+    "contest": null,
+    "evidence": "発走前原本の出走表見出しに掲載されたレース区分。ジカ競りは判定材料不足。",
+    "race_type": "選抜",
+    "source_sha256": "75908aa7ed995d3cf2d0d95c3cbcd7788f606587f8403118efda617bb427ffcf"
+  },
+  "774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f": {
+    "capture_id": "774b1947a493c60c01a2decc3dad372a793621283213ac216444f4976f0a586f",
+    "contest": false,
+    "evidence": "発走前原本の並び予想と選手コメントを照合。秋山の番手は天沼。大本の番手は川村。柳沼の番手は北村、塚本は北村の後ろ。発走前の全ラインと選手コメントの照合でジカ競り無し。",
+    "race_type": "決勝",
+    "source_sha256": "68edf624e975c9773f92d118bd081596cad298efe94445389bd389df0518cecc"
+  },
+  "7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059": {
+    "capture_id": "7c22573118765367d68814c785c6bfccbe91b07f1c17ddf9ac6d3c06c0faa059",
+    "contest": false,
+    "evidence": "発走前原本の並び予想と選手コメントを照合。福田の番手は小林高。岡田は地元3番手、別線は小林寛と松本を先頭とする並び。発走前の全ラインと選手コメントの照合でジカ競り無し。",
+    "race_type": "準決勝",
+    "source_sha256": "4a7cc884406cb32104952697bf8e2a6c1ba4e8a80a203d6e8f5fe0392ca56975"
+  },
+  "80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4": {
+    "capture_id": "80bfc70e33fe1e4f01ed78d884a3ca2840ab1f005afe5e7b092da801305c1ba4",
+    "contest": false,
+    "evidence": "発走前原本の並び予想と選手コメントを照合。冨倉の番手は山崎。早坂、野崎、千澤は後位。野口と吉原は単騎を表明。発走前の全ラインと選手コメントの照合でジカ競り無し。",
+    "race_type": "予選",
+    "source_sha256": "f4198ec7d297298038cf476e1e8c6ac48898da063c6d9ea7b4eb8e6c5a6029b6"
+  },
+  "9152009b76fe9c79888279456a8fb5cb169784c341817d39abaa20e9254a87eb": {
+    "capture_id": "9152009b76fe9c79888279456a8fb5cb169784c341817d39abaa20e9254a87eb",
+    "contest": null,
+    "evidence": "発走前原本の出走表見出しに掲載されたレース区分。ジカ競りは判定材料不足。",
+    "race_type": "予選",
+    "source_sha256": "b989ea6d8eb144bd3021bfcb0de163f78081d270dc1dc2988e605344e9292b7a"
+  },
+  "948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d": {
+    "capture_id": "948480da9c913881141d322601dfc18e885247c4581e3080f5ffdd409657b87d",
+    "contest": false,
+    "evidence": "発走前原本の並び予想と選手コメントを照合。田崎の番手は大越、伊藤は栃木勢。上野の番手は元砂。別線は松本と梶應。発走前の全ラインと選手コメントの照合でジカ競り無し。",
+    "race_type": "予選",
+    "source_sha256": "bea1037e37d9613d11f50e7c6fc4b16be83f24974537da231ddf934645912685"
+  },
+  "a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55": {
+    "capture_id": "a4faa16d8cb50932464dcbd1555031198607afa979bca8d8d2c5163247e84d55",
+    "contest": false,
+    "evidence": "発走前原本の並び予想と選手コメントを照合。西原の番手は藤田のみ。別線は田上・舟山を先頭とする並びとコメントが一致。発走前の全ラインと選手コメントの照合でジカ競り無し。",
+    "race_type": "準決勝",
+    "source_sha256": "83e9dc0d41cbd54ef216241e520ec1979fad90f98fde59e12a4343117f31f838"
+  },
+  "abd43732290e8fb165268f8afef5e8313c6f8a56e794f77dc2bd1de7e83a72b7": {
+    "capture_id": "abd43732290e8fb165268f8afef5e8313c6f8a56e794f77dc2bd1de7e83a72b7",
+    "contest": null,
+    "evidence": "発走前原本の出走表見出しに掲載されたレース区分。ジカ競りは判定材料不足。",
+    "race_type": "決勝",
+    "source_sha256": "532f1ee6dcfc10b2dcbf6efa7ff4b9bd025cdbe6bd4a091168b2ae1cd101f8e1"
+  },
+  "b8dea37c4717a5d92e9b144c9ed3553abdd3c00d12d0bb4e52a119a9fa943cb9": {
+    "capture_id": "b8dea37c4717a5d92e9b144c9ed3553abdd3c00d12d0bb4e52a119a9fa943cb9",
+    "contest": null,
+    "evidence": "発走前原本の出走表見出しに掲載されたレース区分。ジカ競りは判定材料不足。",
+    "race_type": "一般",
+    "source_sha256": "43f396d6486e95d20ae4ba87586bf509b18b67391def8ff943b97747fa1f5fa2"
+  },
+  "befcee07ff3cf965c2730d3fa3e4fa4363d6846026cf4a021a7e1ebd737f9106": {
+    "capture_id": "befcee07ff3cf965c2730d3fa3e4fa4363d6846026cf4a021a7e1ebd737f9106",
+    "contest": null,
+    "evidence": "発走前原本の出走表見出しに掲載されたレース区分。ジカ競りは判定材料不足。",
+    "race_type": "選抜",
+    "source_sha256": "679a54a2d76e6b55a711305f3c28acf0085b587302892dbde0a66011de51b023"
+  },
+  "c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611": {
+    "capture_id": "c582977fed0d88713542c12d382a79e6079a5f04240b2dd66265fcf023ef2611",
+    "contest": false,
+    "evidence": "発走前原本の並び予想と選手コメントを照合。高橋の番手は水本、中村と藤光が後位。加藤と柴田は別線、佐藤は単騎。発走前の全ラインと選手コメントの照合でジカ競り無し。",
+    "race_type": "予選",
+    "source_sha256": "9fae9490c29b61f60475bb5d090abd98b5f8e0cc300376457f2af57dacb85a5a"
+  },
+  "c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b": {
+    "capture_id": "c70aada2159976eeca36edf255b6099d66fd8563b7618a9ea0c96711ac3a741b",
+    "contest": false,
+    "evidence": "発走前原本の並び予想と選手コメントを照合。藤岡の番手は藤田。齊藤の番手は吉田。光岡は桜井を選び、山内は南関3番手。発走前の全ラインと選手コメントの照合でジカ競り無し。",
+    "race_type": "準決勝",
+    "source_sha256": "46df1b39af969b4ce7e58998390ad78ef2a6f871bab4c7bc579f2c512d39de83"
+  },
+  "cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a": {
+    "capture_id": "cc4969039a9a30477cd08a5996626d5c680bae13ea47c5607e63aa433a76e20a",
+    "contest": false,
+    "evidence": "発走前原本の並び予想と選手コメントを照合。齊藤の番手は藤野、落合が3番手。花田の番手は光岡、小塚が愛知3番手。関根は単騎。発走前の全ラインと選手コメントの照合でジカ競り無し。",
+    "race_type": "予選",
+    "source_sha256": "ca473a6999633fbaede1eed7a230d22bdb26b5c0ee74d7cd5fd8665de538b112"
+  },
+  "cedb9544009e84dbce310e39b1175afc5a7c390d94f635d932607868ced5d321": {
+    "capture_id": "cedb9544009e84dbce310e39b1175afc5a7c390d94f635d932607868ced5d321",
+    "contest": null,
+    "evidence": "発走前原本の出走表見出しに掲載されたレース区分。ジカ競りは判定材料不足。",
+    "race_type": "一般",
+    "source_sha256": "d0318a3625d6f0026bdddd911958010cf1a7221809d4a4b62609a98e2a91409f"
+  },
+  "d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf": {
+    "capture_id": "d8a083a1c671bf322cf4db021d71aa27de57d7309a8495f7693e6bca9d78eccf",
+    "contest": false,
+    "evidence": "発走前原本の並び予想と選手コメントを照合。福田の番手は相良。別線は吉成・等々力を先頭とする並び。発走前の全ラインと選手コメントの照合でジカ競り無し。",
+    "race_type": "予選",
+    "source_sha256": "a9c0c6163e6f64a82f2f8af050b06442696782fe7097ee4289f34a44c54d39ed"
+  },
+  "e93dca234cf908bce2620bdda777f7a58f45ff661cf0ee828641b7a0077cd6f9": {
+    "capture_id": "e93dca234cf908bce2620bdda777f7a58f45ff661cf0ee828641b7a0077cd6f9",
+    "contest": null,
+    "evidence": "発走前原本の出走表見出しに掲載されたレース区分。ジカ競りは判定材料不足。",
+    "race_type": "一般",
+    "source_sha256": "daa571af5662f95761de79b1b7b99b4f7dfbe54a077c28b73c8165ade2d85072"
+  },
+  "f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299": {
+    "capture_id": "f274812a152b70b0f803a5adcf2a3e5205d9f4687f1ef52163a2ae0289e18299",
+    "contest": false,
+    "evidence": "発走前原本の並び予想と選手コメントを照合。中野の番手は邊見、山内は北勢。別線は小川・布居の並び。発走前の全ラインと選手コメントの照合でジカ競り無し。",
+    "race_type": "予選",
+    "source_sha256": "eb517ed2a028b69e2c2ba15aa50a5636425a26fa8b94a83e54a7d35893cfe85f"
+  },
+  "f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6": {
+    "capture_id": "f936a8b459bfe55888974fb66f5d05aee4f2cf5c02661d63c911c4bdc3a308e6",
+    "contest": false,
+    "evidence": "発走前原本の並び予想と選手コメントを照合。田沼の番手は青木、平澤は地元勢。別線は増成・関谷を先頭とする並び。発走前の全ラインと選手コメントの照合でジカ競り無し。",
+    "race_type": "予選",
+    "source_sha256": "c6d54a16fbb8a5fbe00e2eac75e26f9cedb59a1d25f26198a4836f47104baa8b"
+  }
+}

@@ -1,0 +1,318 @@
+{
+  "A1": {
+    "a_escape": {
+      "version": "0.91",
+      "model": "a_escape",
+      "meeting": "F1",
+      "status": "research_lead_conditions_met",
+      "components": {
+        "dominant_method": {
+          "value": 8,
+          "dominant": true,
+          "threshold": 5,
+          "points": 10
+        },
+        "race_first": {
+          "field": "B",
+          "value": 9,
+          "rank": 1,
+          "points": 10
+        },
+        "win": {
+          "value": 55.0,
+          "threshold": 50,
+          "points": 10
+        },
+        "top3": {
+          "value": 85.0,
+          "threshold": 80,
+          "points": 5
+        },
+        "score_rank_first": {
+          "value": 1,
+          "points": 5
+        }
+      },
+      "known_lead_subtotal": 40,
+      "missing_inputs": [],
+      "unresolved_conditions": [],
+      "unresolved": [
+        "partial lead points",
+        "partner points",
+        "line points",
+        "race points",
+        "strong opponent definition",
+        "bank points and lists"
+      ],
+      "partner_received": false,
+      "partner_scoring": "not_implemented_source_incomplete",
+      "score": null,
+      "rank": null,
+      "final_score_allowed": false
+    },
+    "a_makuri": {
+      "version": "0.91",
+      "model": "a_makuri",
+      "meeting": "F1",
+      "status": "research_partial",
+      "components": {
+        "dominant_method": {
+          "value": 2,
+          "dominant": false,
+          "threshold": 5,
+          "points": null
+        },
+        "race_first": {
+          "field": "makuri",
+          "value": 2,
+          "rank": 2,
+          "points": null
+        },
+        "win": {
+          "value": 55.0,
+          "threshold": 50,
+          "points": 10
+        },
+        "top3": {
+          "value": 85.0,
+          "threshold": 80,
+          "points": 5
+        },
+        "score_rank_first": {
+          "value": 1,
+          "points": 5
+        }
+      },
+      "known_lead_subtotal": 20,
+      "missing_inputs": [],
+      "unresolved_conditions": [
+        "dominant_method",
+        "race_first"
+      ],
+      "unresolved": [
+        "partial lead points",
+        "partner points",
+        "line points",
+        "race points",
+        "strong opponent definition",
+        "bank points and lists"
+      ],
+      "partner_received": false,
+      "partner_scoring": "not_implemented_source_incomplete",
+      "score": null,
+      "rank": null,
+      "final_score_allowed": false
+    },
+    "a_sashi": {
+      "version": "0.91",
+      "model": "a_sashi",
+      "meeting": "F1",
+      "status": "research_partial",
+      "components": {
+        "dominant_method": {
+          "value": 1,
+          "dominant": false,
+          "threshold": 5,
+          "points": null
+        },
+        "race_first": {
+          "field": "sashi",
+          "value": 1,
+          "rank": 3,
+          "points": null
+        },
+        "win": {
+          "value": 55.0,
+          "threshold": 40,
+          "points": 10
+        },
+        "top3": {
+          "value": 85.0,
+          "threshold": 70,
+          "points": 5
+        },
+        "score_rank_first": {
+          "value": 1,
+          "points": 5
+        }
+      },
+      "known_lead_subtotal": 20,
+      "missing_inputs": [],
+      "unresolved_conditions": [
+        "dominant_method",
+        "race_first"
+      ],
+      "unresolved": [
+        "partial lead points",
+        "partner points",
+        "line points",
+        "race points",
+        "strong opponent definition",
+        "bank points and lists"
+      ],
+      "partner_received": false,
+      "partner_scoring": "not_implemented_source_incomplete",
+      "score": null,
+      "rank": null,
+      "final_score_allowed": false
+    }
+  },
+  "S1": {
+    "s_escape": {
+      "version": "0.91",
+      "model": "s_escape",
+      "meeting": "F1",
+      "status": "research_lead_conditions_met",
+      "components": {
+        "dominant_method": {
+          "value": 8,
+          "dominant": true,
+          "threshold": 5,
+          "points": 10
+        },
+        "race_first": {
+          "field": "B",
+          "value": 9,
+          "rank": 1,
+          "points": 5
+        },
+        "win": {
+          "value": 55.0,
+          "threshold": 40,
+          "points": 10
+        },
+        "top3": {
+          "value": 85.0,
+          "threshold": 70,
+          "points": 5
+        },
+        "score_rank_first": {
+          "value": 1,
+          "points": 5
+        }
+      },
+      "known_lead_subtotal": 35,
+      "missing_inputs": [],
+      "unresolved_conditions": [],
+      "unresolved": [
+        "partial lead points",
+        "partner points",
+        "line points",
+        "race points",
+        "strong opponent definition",
+        "bank points and lists"
+      ],
+      "partner_received": false,
+      "partner_scoring": "not_implemented_source_incomplete",
+      "score": null,
+      "rank": null,
+      "final_score_allowed": false
+    },
+    "s_makuri": {
+      "version": "0.91",
+      "model": "s_makuri",
+      "meeting": "F1",
+      "status": "research_partial",
+      "components": {
+        "dominant_method": {
+          "value": 2,
+          "dominant": false,
+          "threshold": 5,
+          "points": null
+        },
+        "race_first": {
+          "field": "makuri",
+          "value": 2,
+          "rank": 2,
+          "points": null
+        },
+        "win": {
+          "value": 55.0,
+          "threshold": 40,
+          "points": 10
+        },
+        "top3": {
+          "value": 85.0,
+          "threshold": 70,
+          "points": 5
+        },
+        "score_rank_first": {
+          "value": 1,
+          "points": 5
+        }
+      },
+      "known_lead_subtotal": 20,
+      "missing_inputs": [],
+      "unresolved_conditions": [
+        "dominant_method",
+        "race_first"
+      ],
+      "unresolved": [
+        "partial lead points",
+        "partner points",
+        "line points",
+        "race points",
+        "strong opponent definition",
+        "bank points and lists"
+      ],
+      "partner_received": false,
+      "partner_scoring": "not_implemented_source_incomplete",
+      "score": null,
+      "rank": null,
+      "final_score_allowed": false
+    },
+    "s_sashi": {
+      "version": "0.91",
+      "model": "s_sashi",
+      "meeting": "F1",
+      "status": "research_partial",
+      "components": {
+        "dominant_method": {
+          "value": 1,
+          "dominant": false,
+          "threshold": 5,
+          "points": null
+        },
+        "race_first": {
+          "field": "sashi",
+          "value": 1,
+          "rank": 3,
+          "points": null
+        },
+        "win": {
+          "value": 55.0,
+          "threshold": 30,
+          "points": 10
+        },
+        "top3": {
+          "value": 85.0,
+          "threshold": 60,
+          "points": 5
+        },
+        "score_rank_first": {
+          "value": 1,
+          "points": 5
+        }
+      },
+      "known_lead_subtotal": 20,
+      "missing_inputs": [],
+      "unresolved_conditions": [
+        "dominant_method",
+        "race_first"
+      ],
+      "unresolved": [
+        "partial lead points",
+        "partner points",
+        "line points",
+        "race points",
+        "strong opponent definition",
+        "bank points and lists"
+      ],
+      "partner_received": false,
+      "partner_scoring": "not_implemented_source_incomplete",
+      "score": null,
+      "rank": null,
+      "final_score_allowed": false
+    }
+  }
+}

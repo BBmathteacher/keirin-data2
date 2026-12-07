@@ -1,0 +1,12 @@
+{
+  "version": "0.96",
+  "purpose": "synthetic Firebase connectivity test only",
+  "models": {
+    "challenge_escape": {
+      "status": "synthetic_test",
+      "score": null,
+      "rank": null,
+      "final_score_allowed": false
+    }
+  }
+}

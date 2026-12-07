@@ -1,0 +1,301 @@
+"""Run browser checks with Python Playwright and a local Chromium installation."""
+from datetime import datetime
+import json
+import mimetypes
+import os
+from pathlib import Path
+import shutil
+import unittest
+
+from playwright.sync_api import expect, sync_playwright
+
+HERE = Path(__file__).parent
+APP = "https://kr-analytics.test/"
+FIREBASE = "https://www.gstatic.com/firebasejs/11.10.0/"
+AUTH = """
+let listener;
+export const getAuth = app => ({app});
+export const connectAuthEmulator = () => {};
+export const getIdTokenResult = user => ({claims:{
+  firebase:{sign_in_provider:"password"}, kr_viewer:user.uid === "test-viewer",
+  kr_admin:["test-admin","test-reviewer","solo-author"].includes(user.uid),
+  kr_solo_rehearsal:user.uid === "solo-author",auth_time:globalThis.fixture.soloAuthTime}});
+export const EmailAuthProvider = {credential:(email,password)=>({email,password})};
+export async function reauthenticateWithCredential(user, credential) {
+  if (credential.email !== user.email || credential.password !== "stub-password")
+    throw new Error("invalid credentials");
+}
+export const onAuthStateChanged = (auth, fn) => { listener=fn;
+  fn(globalThis.fixture.user ? {uid:globalThis.fixture.user,email:"invited@example.test"} : null); };
+export const signInWithEmailAndPassword = (auth, email) =>
+  listener({uid: email === 'administrator@example.test' ? 'test-admin' : email === 'reviewer@example.test' ? 'test-reviewer' : email === 'solo@example.test' ? 'solo-author' : email === 'invited@example.test' ? 'test-viewer' : 'other-user',email});
+export const signOut = () => listener(null);
+"""
+FIRESTORE = """
+export const getFirestore = app => ({app});
+export const connectFirestoreEmulator = () => {};
+export const collection = (db, ...path) => path.join("/");
+export const orderBy = () => null;
+export const limit = () => null;
+export const query = path => path;
+export const serverTimestamp = () => null;
+async function admin(path, body) {
+  const response = await fetch("./admin-test/" + path, body === undefined ? undefined :
+    {method:"POST", body:JSON.stringify(body)});
+  if (!response.ok) throw Object.assign(new Error(), {code:"permission-denied"});
+  return response.json();
+}
+export const getDocsFromServer = async path => ({
+  docs:(await admin(path)).map(record => ({id:record.id, data:() => record.data})),
+});
+export const setDoc = (ref, fields) => admin(ref.path, fields);
+export function doc(db, name, day, ...tail) {
+  if (name === "kr_admin_v1") return {path:[name,day,...tail].join("/")};
+  if (globalThis.fixture.history) return {name, day};
+  if (name !== "kr_analytics_daily_v1" || day !== globalThis.fixture.day || !db.app) {
+    throw new Error("Unexpected daily document");
+  }
+  return day;
+}
+export async function getDocFromServer(day) {
+  if (day?.path) {
+    const data = await admin(day.path);
+    return {exists:()=>data!==null,data:()=>data};
+  }
+  if (globalThis.fixture.history) {
+    const response = await fetch("./history-test-read/" + day.name + "/" + day.day);
+    if (response.status === 404) return {exists: () => false};
+    if (!response.ok) throw new Error("Emulator history read failed");
+    const body = await response.json();
+    return {exists: () => true, data: () => body};
+  }
+  if (globalThis.fixture.emulator) {
+    const response = await fetch("./emulator-test-read/" + day);
+    if (!response.ok) throw new Error("Emulator read failed");
+    const body = await response.json();
+    return {exists: () => true, data: () => body};
+  }
+  if (globalThis.fixture.code) throw Object.assign(new Error(), {code:globalThis.fixture.code});
+  return {exists: () => globalThis.fixture.races !== null,
+    data: () => ({schema_version:"1",publication_status:"approved_official_v1",race_date:day,races:globalThis.fixture.races})};
+}
+"""
+RACE = dict(venue_code="28", venue_name="テスト開催場", race_number=6, grade="A3", period="day",
+            scheduled_start_at="2026-12-05T10:40:00+09:00", captured_at="2026-12-05T09:00:00+09:00")
+FORMAL = RACE | {"scoring": {"status": "official_scored", "final_score_allowed": True,
+                            "score": 0, "rank": "A", "scored_at": "2026-12-05T09:05:00+09:00"}}
+
+
+ANALYSIS = {
+    "schema_version": "1", "publication_status": "approved_official_analysis_v1",
+    "score_100": 73.5, "model": {"name": "テスト採用モデル", "version": "2.2"},
+    "tickets": [{"kind": "3連単", "cars": [1, 3, 9]}],
+    "lines": [[1, 3, 9], [2, 4], [5, 6, 7, 8]],
+    "riders": [{"car_number": 1, "name": "テスト選手", "grade": "A3",
+                "stats": {"score": 80.32, "H": None, "B": 0, "win": 0}}],
+    "breakdown": [{"label": "テスト項目", "points": 8}],
+    "bank_adjustment": 0, "selection_reason": "テスト用の採用理由",
+    "private_note": "画面に出してはいけない情報",
+}
+CARD = FORMAL | {"analysis": ANALYSIS}
+
+
+class UI(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.playwright = sync_playwright().start()
+        cls.browser = cls.playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM") or shutil.which("chromium"))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.playwright.stop()
+
+    def open_app(self, races=None, code=None, width=1280, analysis=False, *,
+                 day="2026-12-05", emulator_reader=None, history_reader=None, statistics=False, statistics_policy=None, admin_bridge=None, solo_auth_time=None, user="test-viewer"):
+        origin = "http://localhost:8370/" if admin_bridge else APP
+        context = self.browser.new_context(viewport={"width": width, "height": 900})
+        self.addCleanup(context.close)
+        page = context.new_page()
+        page.clock.set_fixed_time(datetime.fromisoformat(day + "T11:00:00+09:00"))
+        page.add_init_script("globalThis.fixture = " + json.dumps({"races": races, "code": code, "day": day, "emulator": bool(emulator_reader), "history": bool(history_reader), "soloAuthTime": solo_auth_time,
+                                                                "user": None if admin_bridge else user}))
+
+        def route_app(route):
+            name = route.request.url.removeprefix(origin) or "index.html"
+            if name == "auth-config.json":
+                config = {"firebase": {"apiKey": "test"}, "adminUid": "test-admin"}
+                if analysis:
+                    config["publicAnalysisContract"] = "official_analysis_v1"
+                if history_reader:
+                    config["publicResultsContract"] = "official_results_v1"
+                if statistics:
+                    config["publicStatisticsContract"] = "official_statistics_v1"
+                if statistics_policy is not None:
+                    config["approvedVirtualPurchase"] = statistics_policy
+                if admin_bridge:
+                    config["firebase"]["projectId"] = "demo-kr-analytics"
+                    config["adminEmulator"] = True
+                    if solo_auth_time is not None:
+                        config["soloEmulatorRehearsal"] = True
+                route.fulfill(json=config)
+                return
+            if emulator_reader and name == "emulator-test-read/" + day:
+                route.fulfill(json=emulator_reader(day))
+                return
+            if history_reader and name.startswith("history-test-read/"):
+                _, collection, requested_day = name.split("/")
+                document = history_reader(collection, requested_day)
+                if document is None:
+                    route.fulfill(status=404)
+                else:
+                    route.fulfill(json=document)
+                return
+            if admin_bridge and name.startswith("admin-test/"):
+                try:
+                    result = admin_bridge(name.removeprefix("admin-test/"), route.request.post_data_json)
+                except PermissionError:
+                    route.fulfill(status=403)
+                else:
+                    route.fulfill(body=json.dumps(result), content_type="application/json")
+                return
+            path = HERE / name
+            if not path.is_file() or not path.resolve().is_relative_to(HERE.resolve()):
+                route.fulfill(status=404)
+                return
+            route.fulfill(path=path, content_type=mimetypes.guess_type(path)[0])
+
+        modules = {"firebase-app.js": "export const initializeApp = cfg => cfg;",
+                   "firebase-auth.js": AUTH, "firebase-firestore.js": FIRESTORE}
+        context.route("**/*", lambda route: route.abort())
+        context.route(origin + "**", route_app)
+        context.route(FIREBASE + "*", lambda route: route.fulfill(
+            body=modules[route.request.url.removeprefix(FIREBASE)],
+            content_type="text/javascript", headers={"access-control-allow-origin": "*"}))
+        page.goto(origin)
+        return page
+
+    def test_display_desktop_and_mobile(self):
+        for width, name in [(1280, "desktop"), (390, "mobile")]:
+            with self.subTest(width=width):
+                page = self.open_app([CARD], width=width, analysis=True)
+                row = page.locator(".race-card")
+                expect(row).to_have_count(1)
+                expect(row.get_by_text("0", exact=True)).to_be_visible()
+                expect(row.get_by_role("img", name="A 評価スタンプ")).to_be_visible()
+                expect(row).to_contain_text("09:00")
+                expect(row).to_contain_text("09:05")
+                expect(row).to_contain_text("10:40")
+                self.assertTrue(page.locator(".banner").evaluate("(img) => img.complete && img.naturalWidth > 0"))
+                self.assertTrue(page.evaluate("document.documentElement.scrollWidth === innerWidth"))
+                if os.environ.get("KR_UI_CAPTURES"):
+                    page.screenshot(path=Path(os.environ["KR_UI_CAPTURES"]) / f"{name}-fixture.png", full_page=True)
+                expect(row.get_by_text("73.5 / 100", exact=True)).to_be_visible()
+                expect(row.get_by_text("3連単", exact=True)).to_be_visible()
+                row.get_by_role("button", name="詳細分析").click()
+                detail = page.locator(".race-detail")
+                expect(detail.get_by_role("heading", name="テスト開催場 6R 詳細分析")).to_be_focused()
+                expect(detail.get_by_text("テスト用の採用理由")).to_be_visible()
+                expect(detail.get_by_text("テスト項目")).to_be_visible()
+                expect(detail.get_by_text("テスト選手")).to_be_visible()
+                expect(detail.get_by_text("欠損", exact=True).first).to_be_visible()
+                expect(detail.get_by_text("画面に出してはいけない情報")).to_have_count(0)
+                self.assertTrue(page.evaluate("document.documentElement.scrollWidth === innerWidth"))
+                if os.environ.get("KR_UI_CAPTURES"):
+                    page.screenshot(path=Path(os.environ["KR_UI_CAPTURES"]) / f"{name}-detail-fixture.png", full_page=True)
+                page.get_by_role("button", name="レース一覧に戻る").click()
+                expect(row.get_by_role("button", name="詳細分析")).to_be_focused()
+                page.get_by_role("button", name="ナイター", exact=True).click()
+                expect(page.get_by_text("該当する時間帯の登録データなし")).to_be_visible()
+
+    def test_read_states(self):
+        for races, code, message in [
+            (None, None, "本日のデータ未登録"),
+            (None, "unavailable", "通信エラー"),
+            (None, "permission-denied", "開催データの読み取り権限がありません"),
+            ([FORMAL, FORMAL], None, "開催データ欠損"),
+        ]:
+            with self.subTest(message=message):
+                expect(self.open_app(races, code).get_by_role("status").filter(has_text=message)).to_be_visible()
+
+    def test_missing_and_research_do_not_display_score(self):
+        research = RACE | {"scoring": FORMAL["scoring"] | {"status": "research_partial", "score": 98}}
+        missing = FORMAL | {"race_number": 7, "grade": None, "captured_at": None,
+                            "scoring": FORMAL["scoring"] | {"score": None}}
+        page = self.open_app([research, missing])
+        # Viewers list SS/S/A/B only (approved 2026-12-07); unscored and missing races stay for admins.
+        expect(page.get_by_text("該当する時間帯の登録データなし")).to_be_visible()
+        expect(page.locator(".race-card")).to_have_count(0)
+        expect(page.get_by_text("98", exact=True)).to_have_count(0)
+
+    def test_approved_data_gate_and_missing_conversion(self):
+        page = self.open_app([CARD])
+        page.locator(".race-open").click()
+        expect(page.get_by_text("公開用の詳細分析データ未登録")).to_be_visible()
+        expect(page.get_by_text("テスト採用モデル", exact=False)).to_have_count(0)
+        invalid = CARD | {"race_number": 7, "analysis": ANALYSIS | {"score_100": None}}
+        draft = CARD | {"race_number": 8, "analysis": ANALYSIS | {"publication_status": "draft"}}
+        page = self.open_app([invalid, draft], analysis=True)
+        expect(page.locator(".race-card").nth(0)).to_contain_text("100点換算欠損")
+        expect(page.locator(".race-card").nth(1)).not_to_contain_text("テスト採用モデル")
+
+    def test_car_palette_and_all_stamp_assets(self):
+        races = [CARD | {"race_number": index, "scoring": FORMAL["scoring"] | {"rank": rank}}
+                 for index, rank in enumerate(("SS", "S", "A", "B"), start=1)]
+        page = self.open_app(races, analysis=True)
+        for rank in ("SS", "S", "A", "B"):
+            img = page.get_by_role("img", name=f"{rank} 評価スタンプ", exact=True)
+            expect(img).to_be_visible()
+            expect(img).to_have_js_property("complete", True)
+            self.assertGreater(img.evaluate("(node) => node.naturalWidth"), 0)
+        page.locator(".race-open").first.click()
+        expected = ["rgb(255, 255, 255)", "rgb(17, 17, 17)", "rgb(191, 32, 44)",
+                    "rgb(23, 87, 174)", "rgb(242, 209, 65)", "rgb(22, 128, 68)",
+                    "rgb(242, 134, 49)", "rgb(243, 163, 192)", "rgb(100, 43, 147)"]
+        for n, color in enumerate(expected, start=1):
+            expect(page.locator(f".race-detail .car-{n}").first).to_have_css("background-color", color)
+        page.get_by_role("button", name="ホームに戻る").click()
+        expect(page.locator(".race-card")).to_have_count(4)
+
+    def test_anonymous_sees_only_the_login_gate(self):
+        page = self.open_app([CARD], analysis=True, user=None)
+        expect(page.get_by_text("招待制の研究アプリです")).to_be_visible()
+        expect(page.locator(".race-card")).to_have_count(0)
+        expect(page.get_by_text("本日の開催", exact=True)).to_have_count(0)
+        page.locator("#mode").click()
+        page.locator("#email").fill("invited@example.test")
+        page.locator("#password").fill("stub-password")
+        page.locator("#loginForm button[type=submit]").click()
+        expect(page.locator(".race-card")).to_have_count(1)
+        expect(page.locator("#switchMode")).to_be_hidden()
+        page.locator("#mode").click()
+        expect(page.locator(".race-card")).to_have_count(0)
+        expect(page.get_by_text("招待制の研究アプリです")).to_be_visible()
+
+    def test_viewer_admin_navigation_and_banner(self):
+        page = self.open_app(user=None)
+        nav = page.locator("#nav")
+        expect(nav.get_by_role("button", name="データ管理")).to_have_count(0)
+        page.locator("#mode").click()
+        expect(page.locator("#login")).to_be_visible()
+        page.locator("#email").fill("viewer@example.test")
+        page.locator("#password").fill("stub-password")
+        page.locator("#loginForm button[type=submit]").click()
+        expect(page.locator("#authStatus")).to_have_text("閲覧権限がありません（招待制）。")
+        page.locator("#email").fill("administrator@example.test")
+        page.locator("#password").fill("stub-password")
+        page.locator("#loginForm button[type=submit]").click()
+        expect(nav.get_by_role("button", name="データ管理")).to_be_visible()
+        nav.get_by_role("button", name="データ管理").click()
+        page.locator(".banner").click()
+        expect(page.get_by_text("本日の開催", exact=True)).to_be_visible()
+        page.locator("#switchMode").click()
+        expect(nav.get_by_role("button", name="データ管理")).to_have_count(0)
+        page.locator("#switchMode").click()
+        expect(nav.get_by_role("button", name="データ管理")).to_be_visible()
+        page.locator("#mode").click()
+        expect(nav.get_by_role("button", name="データ管理")).to_have_count(0)
+
+
+if __name__ == "__main__":
+    unittest.main()

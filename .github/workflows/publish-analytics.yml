@@ -2,24 +2,49 @@ name: Publish scoring result to Firebase Analytics
 on:
   workflow_dispatch:
     inputs:
+      archive_date:
+        description: "Archive research data for this date (YYYY-MM-DD); no publication"
+        type: string
+      target_date:
+        description: "Pipeline collection date in Japan (YYYY-MM-DD; blank uses today)"
+        type: string
       input_file:
-        description: "Path to a prepared research-only JSON payload"
-        required: true
-        default: "analytics_payload.json"
+        description: "Prepared payload (main defaults to analytics_payload.json, research runs the pipeline when blank)"
         type: string
       run_id:
-        description: "Unique Firestore document ID"
-        required: true
+        description: "Firestore document ID (required on main, generated on research when blank)"
         type: string
-      publish_firestore:
-        description: "Write to Firestore (requires repository secrets)"
-        required: true
+      build_pages_preview:
+        description: "Build a static Pages preview artifact without deploying"
         default: false
         type: boolean
+      deploy_pages:
+        description: "Deploy the verified public site to the existing GitHub Pages URL"
+        default: false
+        type: boolean
+      verify_admin:
+        description: "Run the real administrator batch and verify cross-run locking"
+        default: false
+        type: boolean
+      verify_ui:
+        description: "Verify the ANALYTICS screen in Chromium against Firestore"
+        default: false
+        type: boolean
+      publish_firestore:
+        description: "Write to Firestore and verify readback"
+        default: false
+        type: boolean
+
+concurrency:
+  group: analytics-publish-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
+
 jobs:
-  validate-and-publish:
+  validate-main-payload:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -27,17 +52,27 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Validate main workflow mode
+        env:
+          RESEARCH_OPTIONS: ${{ inputs.archive_date != '' || inputs.target_date != '' || inputs.build_pages_preview || inputs.deploy_pages || inputs.verify_admin || inputs.verify_ui }}
+        run: |
+          if [[ "$RESEARCH_OPTIONS" == true ]]; then
+            echo "Research pipeline options require a research branch."
+            exit 1
+          fi
       - name: Test publisher and readback
         run: python -m unittest test_firebase_analytics_v098 test_analytics_readback_v099 -v
       - name: Validate payload without writing
         env:
-          INPUT_FILE: ${{ inputs.input_file }}
+          INPUT_FILE: ${{ inputs.input_file || 'analytics_payload.json' }}
           RUN_ID: ${{ inputs.run_id }}
         run: |
           python - <<'PY'
           import json, os
           from pathlib import Path
           from scripts.publish_analytics import build_document
+          if not os.environ['RUN_ID'].strip():
+              raise SystemExit('run_id is required on main')
           build_document(json.loads(Path(os.environ['INPUT_FILE']).read_text(encoding='utf-8')), os.environ['RUN_ID'])
           print('Research payload validated')
           PY
@@ -47,7 +82,7 @@ jobs:
       - name: Publish Firestore document
         if: ${{ inputs.publish_firestore }}
         env:
-          INPUT_FILE: ${{ inputs.input_file }}
+          INPUT_FILE: ${{ inputs.input_file || 'analytics_payload.json' }}
           RUN_ID: ${{ inputs.run_id }}
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
@@ -60,4 +95,206 @@ jobs:
         with:
           name: scoring-analytics-${{ github.run_number }}
           if-no-files-found: warn
-          path: ${{ inputs.input_file }}
+          path: ${{ inputs.input_file || 'analytics_payload.json' }}
+
+  validate-and-publish:
+    if: ${{ github.ref != 'refs/heads/main' && inputs.archive_date == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Validate deployment inputs
+        if: ${{ inputs.deploy_pages }}
+        env:
+          VALID_DEPLOY: ${{ inputs.publish_firestore && inputs.input_file == '' && !inputs.verify_admin && github.ref == 'refs/heads/release/scoring-v1.0-research' }}
+        run: |
+          if [[ "$VALID_DEPLOY" != true ]]; then
+            echo "Deploy requires the research branch, publish_firestore, and a full pipeline run." >&2
+            exit 1
+          fi
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run tests
+        run: python -m unittest discover -v
+      - name: Install Firebase Admin
+        if: ${{ inputs.publish_firestore || inputs.verify_ui || inputs.verify_admin }}
+        run: python -m pip install -r requirements-firebase.txt
+      - name: Run integrated pipeline
+        if: ${{ inputs.input_file == '' && !inputs.verify_admin }}
+        env:
+          TARGET_DATE_INPUT: ${{ inputs.target_date }}
+          RUN_ID: ${{ inputs.run_id }}
+          PUBLISH_FIRESTORE: ${{ inputs.publish_firestore }}
+          FIREBASE_PROJECT_ID: ${{ inputs.publish_firestore && secrets.FIREBASE_PROJECT_ID || '' }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ inputs.publish_firestore && secrets.FIREBASE_SERVICE_ACCOUNT_JSON || '' }}
+        run: |
+          args=(--out pipeline-output --run-id "${RUN_ID:-pipeline-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}}")
+          if [[ -n "$TARGET_DATE_INPUT" ]]; then args+=(--date "$TARGET_DATE_INPUT"); fi
+          if [[ "$PUBLISH_FIRESTORE" == true ]]; then
+            : "${FIREBASE_SERVICE_ACCOUNT_JSON:?FIREBASE_SERVICE_ACCOUNT_JSON secret is missing}"
+            python -m analytics_lock run --executor "github:${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}" -- \
+              python run_pipeline.py "${args[@]}" --publish-firestore
+          else
+            python run_pipeline.py "${args[@]}"
+          fi
+      - name: Check out reviewed Pages baseline
+        if: ${{ (inputs.build_pages_preview || inputs.deploy_pages) && inputs.publish_firestore && inputs.input_file == '' && !inputs.verify_admin }}
+        uses: actions/checkout@v7
+        with:
+          ref: c826465c0be76a9f284e90c0cd05d430e494b7af
+          path: reviewed-pages
+          persist-credentials: false
+      - name: Build static Pages preview
+        if: ${{ (inputs.build_pages_preview || inputs.deploy_pages) && inputs.publish_firestore && inputs.input_file == '' && !inputs.verify_admin }}
+        run: |
+          python build_analytics_pages.py --artifacts pipeline-output/firebase \
+            --site-base reviewed-pages --out pages-preview
+      - name: Install static browser verification
+        if: ${{ (inputs.build_pages_preview || inputs.deploy_pages) && inputs.publish_firestore && inputs.input_file == '' && !inputs.verify_admin }}
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+      - name: Verify the static Pages candidate
+        if: ${{ (inputs.build_pages_preview || inputs.deploy_pages) && inputs.publish_firestore && inputs.input_file == '' && !inputs.verify_admin }}
+        run: python -m scripts.check_pages_preview pages-preview
+      - name: Upload static Pages preview
+        if: ${{ (inputs.build_pages_preview || inputs.deploy_pages) && inputs.publish_firestore && inputs.input_file == '' && !inputs.verify_admin }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: analytics-pages-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: pages-preview/
+      - name: Upload Pages deployment bundle
+        if: ${{ inputs.deploy_pages && inputs.publish_firestore && inputs.input_file == '' && !inputs.verify_admin && github.ref == 'refs/heads/release/scoring-v1.0-research' }}
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: pages-preview/
+      - name: Validate prepared payload
+        if: ${{ inputs.input_file != '' }}
+        env:
+          INPUT_FILE: ${{ inputs.input_file }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from scripts.publish_analytics import build_document
+          run_id = os.environ["RUN_ID"] or f"pipeline-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
+          build_document(json.loads(Path(os.environ["INPUT_FILE"]).read_text(encoding="utf-8")), run_id)
+          print("Research payload validated")
+          PY
+      - name: Publish prepared payload
+        if: ${{ inputs.input_file != '' && inputs.publish_firestore && !inputs.verify_admin }}
+        env:
+          INPUT_FILE: ${{ inputs.input_file }}
+          RUN_ID: ${{ inputs.run_id }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          run_id="${RUN_ID:-pipeline-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}}"
+          python -m analytics_lock run --executor "github:${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}" -- \
+            bash -e -c 'python scripts/publish_analytics.py --input "$1" --run-id "$2"
+            python scripts/verify_analytics.py --run-id "$2"' _ "$INPUT_FILE" "$run_id"
+      - name: Install browser test dependencies
+        if: ${{ inputs.verify_ui || inputs.verify_admin }}
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+      - name: Verify ANALYTICS against live Firestore
+        if: ${{ inputs.verify_ui && !inputs.verify_admin }}
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          VERIFY_JUST_PUBLISHED: ${{ inputs.publish_firestore && inputs.input_file == '' }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          if [[ "$VERIFY_JUST_PUBLISHED" == true ]]; then
+            export EXPECTED_RUN_ID="${RUN_ID:-pipeline-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}}"
+          fi
+          python -m scripts.check_analytics_ui
+      - name: Verify administrator batch against live Firestore
+        if: ${{ inputs.verify_admin }}
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          TARGET_DATE_INPUT: ${{ inputs.target_date }}
+        run: python -m scripts.check_admin_ui
+      - name: Upload browser verification
+        if: always() && (inputs.verify_ui || inputs.verify_admin)
+        uses: actions/upload-artifact@v7
+        with:
+          name: analytics-ui-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ui-verification/research.png
+            ui-verification/admin-batch-research.png
+          if-no-files-found: ignore
+      - name: Upload pipeline reports
+        if: always() && inputs.input_file == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: scoring-analytics-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: ignore
+          path: pipeline-output/firebase/status.json
+
+  deploy-pages:
+    needs: validate-and-publish
+    if: ${{ inputs.deploy_pages && github.ref == 'refs/heads/release/scoring-v1.0-research' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy verified site to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  archive-research:
+    if: ${{ inputs.archive_date != '' && github.ref == 'refs/heads/release/scoring-v1.0-research' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies and test
+        run: |
+          python -m pip install -r requirements.txt -r requirements-firebase.txt
+          python -m unittest discover -v
+      - name: Preserve the research archive without publishing
+        env:
+          ARCHIVE_DATE: ${{ inputs.archive_date }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          python -m analytics_lock run --executor "archive:${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}" -- \
+            python research_archive.py --date "$ARCHIVE_DATE" --out research-output --store > archive-summary.json
+          cat archive-summary.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("archive-summary.json").read_text())
+          print("::notice file=research_archive.py,line=1 title=Archive receipt::" + json.dumps(report, ensure_ascii=False))
+          PY
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          report = json.loads(Path("archive-summary.json").read_text())
+          print("| Metric | Value |")
+          print("| --- | --- |")
+          for key, value in report.items():
+              if key != "timings":
+                  print(f"| {key} | {value} |")
+          for key, value in report["timings"].items():
+              print(f"| {key} | {value} |")
+          PY
+      - name: Upload aggregate receipt only
+        uses: actions/upload-artifact@v7
+        with:
+          name: research-archive-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: archive-summary.json

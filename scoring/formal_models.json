@@ -1,0 +1,111 @@
+{
+  "schema_version": "1",
+  "maximum_points": 110,
+  "models": {
+    "formal_v21": {
+      "version": "2.1",
+      "status": "blocked",
+      "specification_status": "formal_verification_pending",
+      "missing_material": [
+        "primary_rules",
+        "model_scope",
+        "approved_examples"
+      ],
+      "approval_references": [],
+      "candidate_conditions": null,
+      "tie_fields": null,
+      "adjustments": null
+    },
+    "challenge_a_v22": {
+      "version": "2.2",
+      "status": "blocked",
+      "specification_status": "approval_reported_rules_missing",
+      "missing_material": [
+        "approved_rule_document",
+        "approved_examples"
+      ],
+      "approval_references": [],
+      "candidate_conditions": null,
+      "tie_fields": null,
+      "adjustments": null
+    },
+    "a_f1_escape": {
+      "version": "2.1",
+      "status": "blocked",
+      "specification_status": "formal_verification_pending",
+      "missing_material": [
+        "model_rule_document",
+        "approved_examples"
+      ],
+      "approval_references": [],
+      "candidate_conditions": null,
+      "tie_fields": null,
+      "adjustments": null
+    },
+    "a_f1_makuri": {
+      "version": "2.1",
+      "status": "blocked",
+      "specification_status": "formal_verification_pending",
+      "missing_material": [
+        "model_rule_document",
+        "approved_examples"
+      ],
+      "approval_references": [],
+      "candidate_conditions": null,
+      "tie_fields": null,
+      "adjustments": null
+    },
+    "a_f1_sashi": {
+      "version": "2.1",
+      "status": "blocked",
+      "specification_status": "formal_verification_pending",
+      "missing_material": [
+        "model_rule_document",
+        "approved_examples"
+      ],
+      "approval_references": [],
+      "candidate_conditions": null,
+      "tie_fields": null,
+      "adjustments": null
+    },
+    "s_f1_escape": {
+      "version": "2.1",
+      "status": "blocked",
+      "specification_status": "formal_verification_pending",
+      "missing_material": [
+        "model_rule_document",
+        "approved_examples"
+      ],
+      "approval_references": [],
+      "candidate_conditions": null,
+      "tie_fields": null,
+      "adjustments": null
+    },
+    "s_f1_makuri": {
+      "version": "2.1",
+      "status": "blocked",
+      "specification_status": "formal_verification_pending",
+      "missing_material": [
+        "model_rule_document",
+        "approved_examples"
+      ],
+      "approval_references": [],
+      "candidate_conditions": null,
+      "tie_fields": null,
+      "adjustments": null
+    },
+    "s_f1_sashi": {
+      "version": "2.1",
+      "status": "blocked",
+      "specification_status": "formal_verification_pending",
+      "missing_material": [
+        "model_rule_document",
+        "approved_examples"
+      ],
+      "approval_references": [],
+      "candidate_conditions": null,
+      "tie_fields": null,
+      "adjustments": null
+    }
+  }
+}

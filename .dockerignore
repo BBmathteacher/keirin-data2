@@ -1,0 +1,14 @@
+**
+!requirements.txt
+!requirements-firebase.txt
+!*.py
+!model_rules.json
+!rules.json
+!scripts/
+!scripts/*.py
+!kp-analytics/
+!kp-analytics/**
+!deploy/
+!deploy/Dockerfile
+test_*.py
+firebase_smoke_test.json

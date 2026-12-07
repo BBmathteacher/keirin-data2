@@ -1,0 +1,104 @@
+name: KR Ver.2.2 monthly bank data
+on:
+  schedule:
+    # 09:00 JST on the first day of each month.
+    - cron: '0 0 1 * *'
+  workflow_dispatch:
+    inputs:
+      push_data:
+        description: "Append the verified version to data/kr-v22-banks (false = build and verify only)"
+        type: boolean
+        default: false
+
+# Safety gate (docs/bank-monthly-operations.md): the schedule stays inert until the repository
+# variable KR_BANK_MONTHLY_ENABLED is set to "true" after quality, start-date, history and
+# rollback checks are approved. Manual runs default to verify-only.
+permissions:
+  contents: write
+
+concurrency:
+  group: kr-v22-bank-monthly
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.KR_BANK_MONTHLY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: b109f66cc8f1fd0ca98452217dd21601daa9e49c
+          path: bank-collector
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r bank-collector/requirements.txt
+      - name: Prepare immutable data branch
+        id: prepare
+        shell: bash
+        run: |
+          version=$(TZ=Asia/Tokyo date +%Y-%m)
+          if [[ "$version" < 2027-01 ]]; then
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          archive="$RUNNER_TEMP/kr-bank-history"
+          branch=data/kr-v22-banks
+          if git ls-remote --exit-code --heads origin "$branch"; then
+            git fetch origin "$branch"
+            git worktree add -b "$branch" "$archive" FETCH_HEAD
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then exit "$status"; fi
+            git worktree add -b "$branch" "$archive" HEAD
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -e "$archive/scoring/v22/official/banks/$version.json" ] &&
+             [ -e "$archive/scoring/a12/banks/$version.json" ] &&
+             [ -e "$archive/scoring/s_official/banks/$version.json" ]; then
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Collect, verify, and append snapshot
+        if: steps.prepare.outputs.publish == 'true'
+        env:
+          BANK_VERSION: ${{ steps.prepare.outputs.version }}
+          PUSH_DATA: ${{ github.event_name == 'schedule' || inputs.push_data }}
+        shell: bash
+        run: |
+          read -r start end <<< "$(python -m scoring.v22.official.banks period "$BANK_VERSION")"
+          python bank-collector/bank-data/collect.py "$start" "$end" --cache "$RUNNER_TEMP/kr-bank-cache" --output "$RUNNER_TEMP/kr-bank-evidence.json"
+          python bank-collector/bank-data/build.py "$RUNNER_TEMP/kr-bank-evidence.json" "$RUNNER_TEMP/kr-bank-built"
+          python bank-collector/bank-data/verify.py "$RUNNER_TEMP/kr-bank-built"
+          archive="$RUNNER_TEMP/kr-bank-history"
+          directory=scoring/v22/official/banks
+          a12_directory=scoring/a12/banks
+          source="$RUNNER_TEMP/kr-bank-built/bank_characteristics.json"
+          if [ ! -e "$archive/$directory/$BANK_VERSION.json" ]; then
+            python -m scoring.v22.official.banks publish "$BANK_VERSION" --source "$source" --out "$archive/$directory"
+            cp -n "$source" "$archive/$directory/$BANK_VERSION.source.json"
+            git -C "$archive" add "$directory/$BANK_VERSION.json" "$directory/$BANK_VERSION.source.json"
+          fi
+          if [ ! -e "$archive/$a12_directory/$BANK_VERSION.json" ]; then
+            python -m scoring.a12.banks "$BANK_VERSION" --source "$source" --out "$archive/$a12_directory"
+            cp -n "$source" "$archive/$a12_directory/$BANK_VERSION.source.json"
+            git -C "$archive" add "$a12_directory/$BANK_VERSION.json" "$a12_directory/$BANK_VERSION.source.json"
+          fi
+          s_directory=scoring/s_official/banks
+          if [ ! -e "$archive/$s_directory/$BANK_VERSION.json" ]; then
+            python -m scoring.a12.banks "$BANK_VERSION" --group s --source "$source" --out "$archive/$s_directory"
+            git -C "$archive" add "$s_directory/$BANK_VERSION.json"
+          fi
+          git -C "$archive" config user.name 'github-actions[bot]'
+          git -C "$archive" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$archive" commit -m "Archive KR Ver.2.2 bank data for $BANK_VERSION"
+          git -C "$archive" show --stat HEAD
+          if [ "$PUSH_DATA" = "true" ]; then
+            git -C "$archive" push origin HEAD:refs/heads/data/kr-v22-banks
+          else
+            echo "Verify-only run: data/kr-v22-banks was not updated."
+          fi

@@ -1,0 +1,79 @@
+name: KR Analytics site (GitHub Pages)
+
+# Delivers the static Ver.2.0 site from main to the existing URL .../keirin-data2/kp-analytics/.
+# Site delivery only: no data collection, no Firebase credentials, no Firestore writes.
+# Manual run (approval-based). Data access is controlled by Firebase Auth and the Firestore rules.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Site unit tests
+        working-directory: kp-analytics
+        run: node --test
+      - name: Assemble the static site
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=kp-analytics
+          out=_site/kp-analytics
+          mkdir -p "$out/assets"
+          cp "$src"/index.html "$src"/research.html "$src"/race-cards.css "$src"/auth-config.json \
+             "$src"/admin.js "$src"/analytics.js "$out"/
+          for f in "$src"/*.mjs; do
+            case "$f" in *.test.mjs) ;; *) cp "$f" "$out"/ ;; esac
+          done
+          cp "$src"/assets/*.png "$out"/assets/
+          # The site root forwards to the existing URL.
+          printf '%s\n' '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">' \
+            '<meta http-equiv="refresh" content="0; url=kp-analytics/"><title>KR Analytics</title></head>' \
+            '<body><a href="kp-analytics/">KR Analytics</a></body></html>' > _site/index.html
+          touch _site/.nojekyll
+      - name: Check the site carries no credentials and is invitation-only
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          config = json.load(open("_site/kp-analytics/auth-config.json", encoding="utf-8"))
+          assert set(config) <= {"firebase", "adminUid", "publicAnalysisContract", "publicResultsContract",
+                                 "publicStatisticsContract", "approvedVirtualPurchase"}, "unexpected config keys"
+          assert config["firebase"]["projectId"] == "analytics-57b49"
+          assert "adminEmulator" not in config and "soloEmulatorRehearsal" not in config
+          PY
+          ! grep -rlE "PRIVATE KEY|private_key|client_email" _site
+          grep -q "招待制の研究アプリです" _site/kp-analytics/index.html
+          find _site -type f | sort
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}kp-analytics/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

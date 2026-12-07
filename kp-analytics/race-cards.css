@@ -1,0 +1,88 @@
+/* The banner spans the entire shell. The existing illustration remains unchanged. */
+.banner-home {grid-area: banner; background: #08101d}
+.banner-home .banner {max-height: 225px; object-fit: contain}
+body {display: grid; grid-template-columns: 230px minmax(0, 1fr); grid-template-areas: "banner banner" "nav main";
+  background: #0a1322; color: #f4f7ff}
+body > aside {grid-area: nav; position: sticky; top: 0; align-self: start; width: auto; min-width: 0;
+  background: #101d32; border-color: #2f4667}
+body > main {grid-area: main; margin: 0; min-width: 0}
+.panel, .metric {background: #111e33; border-color: #304765}
+.chart {background-color: #101b2d}
+.tabs button, .plain, .mode {background: #182941; border-color: #405878; min-height: 44px}
+.tabs button.active {background: #2a4e79; border-color: #8fc3ff}
+.muted {color: #aabdd7}
+.race-cards {display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); gap: 14px; margin-top: 16px}
+.race-card, .race-detail {min-width: 0; background: linear-gradient(150deg,#1b3457,#111e33 65%); border: 1px solid #476389;
+  padding: 16px; border-radius: 12px; overflow-wrap: anywhere}
+.race-heading {display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px}
+.race-heading h1, .race-heading h3, .race-venue {margin: 0}
+.race-heading h3 {font-size: 2rem}
+.race-venue {color: #a8cef8; font-weight: 700}
+.race-rank {display: flex; align-items: center; gap: 5px; font-weight: bold}
+.race-facts {display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,128px),1fr)); margin: 0; gap: 12px}
+.race-facts dt {color: #aabdd7; font-size: .8rem}
+.race-facts dd {margin: 4px 0 0}
+.original-score {font-size: 1.45rem; font-weight: 700}
+.race-tickets, .race-section {border-top: 1px solid #415b7c; margin-top: 16px; padding-top: 12px}
+.race-section h2 {font-size: 1rem; margin: 0 0 10px}
+.race-list {margin: 0; padding: 0; list-style: none; display: grid; gap: 8px}
+.race-list > li {padding: 10px; background: #13243b; border-radius: 6px}
+.race-open, .race-back {min-height: 44px; border-radius: 7px; background: #254c78; border: 1px solid #6e9acf; padding: 8px 14px}
+.race-open {display: flex; width: 100%; justify-content: space-between; align-items: center; margin-top: 16px}
+.race-back {margin: 0 0 12px}
+.car-group {display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle}
+.car-number {min-width: 29px; height: 29px; display: inline-grid; place-items: center; border: 1px solid #ffffff61; border-radius: 5px;
+  color: #fff; font-weight: 800; vertical-align: middle}
+.car-1 {background:#fff;color:#111} .car-2 {background:#111} .car-3 {background:#bf202c}
+.car-4 {background:#1757ae} .car-5 {background:#f2d141;color:#181818} .car-6 {background:#168044}
+.car-7 {background:#f28631;color:#1e130a} .car-8 {background:#f3a3c0;color:#24121a} .car-9 {background:#642b93}
+.rider-heading {margin-bottom: 12px}
+@media(max-width:1000px) {body {grid-template-columns:185px minmax(0,1fr)}}
+@media(max-width:650px) {
+  body {grid-template-columns:minmax(0,1fr); grid-template-areas:"banner" "nav" "main"}
+  body > aside {position:static}
+  .banner-home .banner {max-height: 150px}
+  .race-card,.race-detail {padding:12px}
+  .race-heading h1 {font-size:1.25rem}
+}
+.history-panel h1 {margin-top:0}
+.history-panel .race-open {width:auto;margin:0;align-self:end}
+.history-race + .history-race {margin-top:10px}
+.history-race summary {cursor:pointer;min-height:44px;padding:10px 0;overflow-wrap:anywhere}
+.history-status {display:inline-block;margin-left:12px;color:#accef4}
+.history-info {border-top:1px solid #415b7c}
+.history-info h4 {margin-bottom:8px}
+.stats-panel {margin-top:14px}
+.stats-panel h1 {margin-top:0}
+.stats-panel .race-open {width:auto;margin:0;align-self:end}
+.stats-panel td,.stats-panel th {border-color:#304765}
+.stats-chart {margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.stats-chart li {padding:12px;border:1px solid #304765;border-radius:8px}
+.stats-chart h3 {margin:0 0 8px;font-size:.9rem}
+.stats-bar-row {display:grid;grid-template-columns:minmax(76px,130px) minmax(0,1fr) 65px;align-items:center;gap:8px;margin:5px 0}
+.stats-bar-label {font-size:.8rem}
+.stats-bar-row strong {text-align:right}
+.stats-track {position:relative;min-width:0;height:12px;background:#1c3150;border-radius:4px;}
+.stats-track::after {content:"";position:absolute;left:var(--guide);top:-2px;height:16px;border-left:1px dashed #faf5e9}
+.stats-bar {height:100%;display:block;border-radius:4px}
+.stats-overall {background:#75b9fb}
+.stats-exacta {background:#f5ad74}
+.stats-exclusions {display:grid;gap:6px}
+.stats-exclusions div {display:flex;justify-content:space-between}
+.stats-exclusions dd {margin:0}
+@media(max-width:650px) {
+  .stats-panel th,.stats-panel td {padding:8px;font-size:.85rem}
+  .stats-bar-row {grid-template-columns:minmax(70px,94px) minmax(0,1fr) 55px}
+}
+@media(max-width:650px) {
+  .stats-panel table {table-layout:fixed;white-space:normal}
+  .stats-panel th,.stats-panel td {padding:7px 3px;font-size:.76rem;overflow-wrap:anywhere}
+  .stats-panel th:first-child {width:24%}
+}
+.admin-panel {margin-top:14px}
+.admin-panel th,.admin-panel td {border-color:#304765}
+.admin-register input {max-width:100%}
+.admin-register {align-items:end}
+.admin-detail {margin:9px 0;padding:10px;border:1px solid #304765;border-radius:6px}
+.admin-detail summary {cursor:pointer;min-height:32px}
+@media(max-width:650px) { .admin-register label {width:100%} }

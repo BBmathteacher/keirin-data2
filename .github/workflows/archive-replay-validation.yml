@@ -1,0 +1,159 @@
+name: Offline race archive validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful same-repository Connection test run ID"
+        required: true
+        type: string
+  push:
+    branches: [release/scoring-v1.0-research]
+    paths: ["scoring/**", ".github/workflows/archive-replay-validation.yml"]
+  pull_request:
+    branches:
+      - fix/kr-step2-collection
+      - fix/kr-step25-replay
+      - fix/kr-step3b-evidence
+      - fix/kr-step4a-backtest
+      - fix/kr-step4b-parallel
+      - release/scoring-v1.0-research
+      - main
+    paths:
+      - ".github/workflows/archive-replay-validation.yml"
+      - "collection/**"
+      - "scoring/**"
+      - "backtest/**"
+      - "test_backtest_engine.py"
+      - "test_backtest_parallel.py"
+      - "test_research_archive_reuse.py"
+      - "test_formal_scoring.py"
+      - "test_challenge_v22_official.py"
+      - "test_a12_official.py"
+      - "test_seven_official.py"
+      - "run_pipeline.py"
+      - "research_archive.py"
+      - "scripts/replay_archive_check.py"
+      - "test_collection_replay.py"
+      - "requirements.txt"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  test-and-replay:
+    # Never expose the archive to code from forks.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies and run regressions
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest discover
+      - name: Download saved collector outputs
+        id: archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_RUN: ${{ inputs.source_run_id }}
+          EVENT_KIND: ${{ github.event_name }}
+        shell: bash
+        run: |
+          if [[ "$EVENT_KIND" == workflow_dispatch ]]; then
+            ids=("$REQUESTED_RUN")
+          else
+            ids=(46786143688 47061317635)
+          fi
+          archive_root=$(mktemp -d "$RUNNER_TEMP/kr-replay.XXXXXX")
+          for id in "${ids[@]}"; do
+            [[ "$id" =~ ^[0-9]+$ ]] || { echo "Invalid run ID"; exit 1; }
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" \
+              --jq '.workflow_id == 435434611 and .conclusion == "success"')" = true
+            if ! gh run download "$id" -R "$GITHUB_REPOSITORY" --name connection-result \
+              --dir "$archive_root/$id" >/dev/null 2>&1; then
+              echo "Could not download connection-result from run $id"
+              exit 1
+            fi
+          done
+          echo "root=$archive_root" >> "$GITHUB_OUTPUT"
+          echo "ids=${ids[*]}" >> "$GITHUB_OUTPUT"
+      - name: Reparse and compare deterministic offline output
+        env:
+          ARCHIVE_ROOT: ${{ steps.archive.outputs.root }}
+          ARCHIVE_IDS: ${{ steps.archive.outputs.ids }}
+        shell: bash
+        run: |
+          read -r -a ids <<< "$ARCHIVE_IDS"
+          status=0
+          for id in "${ids[@]}"; do
+            python -m scripts.replay_archive_check --raw-dir "$ARCHIVE_ROOT/$id" \
+              --report "$RUNNER_TEMP/kr-validation-reports/$id" || status=1
+          done
+          exit "$status"
+      - name: Audit cross-capture pairing on archived originals
+        env:
+          ARCHIVE_ROOT: ${{ steps.archive.outputs.root }}
+          ARCHIVE_IDS: ${{ steps.archive.outputs.ids }}
+        shell: bash
+        run: |
+          read -r -a ids <<< "$ARCHIVE_IDS"
+          args=()
+          for id in "${ids[@]}"; do
+            args+=(--raw-dir "$ARCHIVE_ROOT/$id")
+          done
+          python -m backtest.parallel "${args[@]}" \
+            --out "$RUNNER_TEMP/kr-parallel-pairing"
+      - name: Upload race-level pairing diagnostics
+        uses: actions/upload-artifact@v7
+        with:
+          name: offline-race-pairing
+          path: |
+            ${{ runner.temp }}/kr-parallel-pairing/report.json
+            ${{ runner.temp }}/kr-parallel-pairing/races.csv
+          if-no-files-found: error
+      - name: Recheck formal A-class specifications and independent results
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          ARCHIVE_ROOT: ${{ steps.archive.outputs.root }}
+        shell: bash
+        run: |
+          work=$(mktemp -d "$RUNNER_TEMP/kr-formal.XXXXXX")
+          python -m collection.replay --raw-dir "$ARCHIVE_ROOT/46786143688" --out "$work/dec02"
+          python -m collection.replay --raw-dir "$ARCHIVE_ROOT/47061317635" --out "$work/dec03"
+          python -m scoring.v22.official.validate --archive "$work/dec02" --archive "$work/dec03" \
+            --annotations scoring/v22/official/evidence/annotations.json --out "$work"
+          for file in races.csv race_items.csv discrepancies.csv unscored_missing.csv; do
+            cmp "scoring/v22/official/evidence/$file" "$work/$file"
+          done
+          digest=$(python -m scoring.a12.replay freeze --archive "$work/dec02" --archive "$work/dec03" --out "$work/frozen.jsonl")
+          python -m scoring.a12.replay evaluate --frozen "$work/frozen.jsonl" --expected-sha256 "$digest" \
+            --outcomes "$work/dec02" --outcomes "$work/dec03" --out "$work"
+          for file in frozen.jsonl backtest.csv backtest.json; do
+            cmp "scoring/a12/evidence/$file" "$work/$file"
+          done
+          digest=$(python -m scoring.seven.replay freeze --archive "$work/dec02" --archive "$work/dec03" --out "$work/seven.jsonl")
+          python -m scoring.seven.replay evaluate --frozen "$work/seven.jsonl" --sha256 "$digest" \
+            --outcome "$work/dec02" --outcome "$work/dec03" --out "$work/seven"
+          for file in candidates.csv final_races.csv normalized.csv bands.csv tickets.csv audit.csv validation.json frozen.sha256; do
+            cmp "scoring/seven/evidence/$file" "$work/seven/$file"
+          done
+          sha256sum --check scoring/seven/evidence/2026-12/SHA256SUMS
+          python -m scoring.seven.bank_review --archive "$work/dec02" --archive "$work/dec03" \
+            --out "$work/december-bank-review"
+          for file in comparison.csv summary.json retrospective/bands.csv retrospective/tickets.csv retrospective/validation.json; do
+            cmp "scoring/seven/evidence/2026-12/review/$file" "$work/december-bank-review/$file"
+          done
+      - name: Upload aggregate validation reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: offline-race-validation
+          path: ${{ runner.temp }}/kr-validation-reports/
+          if-no-files-found: ignore

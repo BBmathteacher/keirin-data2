@@ -1,0 +1,77 @@
+{
+  "independent_race_matches": 86,
+  "records_by_grade": {
+    "challenge": 26,
+    "a12": 39,
+    "s": 21
+  },
+  "results": 327,
+  "payouts": 405,
+  "result_races": 44,
+  "payout_races": 45,
+  "by_group": {
+    "challenge": {
+      "scored": 13,
+      "excluded": 6,
+      "unscored": 7
+    },
+    "a12_escape": {
+      "excluded": 17,
+      "scored": 12,
+      "unscored": 10
+    },
+    "a12_makuri": {
+      "excluded": 20,
+      "scored": 9,
+      "unscored": 10
+    },
+    "a12_sashi": {
+      "scored": 11,
+      "excluded": 18,
+      "unscored": 10
+    },
+    "s_escape": {
+      "scored": 4,
+      "excluded": 13,
+      "unscored": 4
+    },
+    "s_makuri": {
+      "scored": 5,
+      "excluded": 12,
+      "unscored": 4
+    },
+    "s_sashi": {
+      "excluded": 12,
+      "unscored": 4,
+      "scored": 5
+    },
+    "a12_integrated": {
+      "scored": 20,
+      "excluded": 9,
+      "unscored": 10
+    },
+    "s_integrated": {
+      "scored": 10,
+      "excluded": 7,
+      "unscored": 4
+    },
+    "all_final": {
+      "scored": 43,
+      "excluded": 22,
+      "unscored": 21
+    }
+  },
+  "matched_by_group": {
+    "challenge": 0,
+    "a12_escape": 0,
+    "a12_makuri": 0,
+    "a12_sashi": 0,
+    "s_escape": 0,
+    "s_makuri": 0,
+    "s_sashi": 0,
+    "a12_integrated": 0,
+    "s_integrated": 0,
+    "all_final": 0
+  },
+  "valid_virtual_bets": 0
+}

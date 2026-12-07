@@ -1,0 +1,33 @@
+# 0.91
+Added seven provisional model configurations and pipeline model identifiers. Existing challenge settings retained; differences from PDF remain unresolved. A/S F1 eligibility is not confirmed when meeting metadata is absent. No final scores are computed. Existing descriptive analysis retained. GitHub and Firebase not deployed.
+
+## 0.92
+Added snapshot_pipeline.py: strict timestamp/source checks, feature allowlist, result exclusion, missing-field audit. Review eligibility is not proof of source authenticity or scoring readiness. Existing pipeline remains descriptive.
+
+## 0.93 research validation
+Added static rule consistency checks; no race scoring or betting recommendations. Unresolved rules retained.
+
+## A級1・2班 正式採点
+
+- FⅠ・FⅡのA1/A2に逃げ・捲り・差しを追加し、各候補の内訳と方式別・統合の採否を保存。
+- A級1・2班の決まり手別バンク順位を保持し、既存の月次集計を共用。
+- チャレンジVer.2.2の回帰検証と、発走前に固定した採点の独立比較、確定結果との分離照合を追加。
+
+### A級正式採点のリリース統合
+
+- Challenge Ver.2.2最終仕様とA級1・2班 Ver.1.0の仕様・版履歴を固定。
+- 今後の発走前資料と確定着順を分離して照合し、照合出典をCSVに記録。
+- 研究リリースのCIで回帰・独立計算・保存済み証跡の再生成を検証。
+
+### S級正式採点と全7モデル評価
+
+- FⅠ S級の逃げ・捲り・差しを追加。A級の確定採点・採否を維持。
+- 到達満点で厳密換算し、10集計の20区分と券種別の仮想購入指標を保存。
+- S級の決まり手別バンク順位を既存月次処理に追加。
+
+- 研究用の2026年12月バンク補正として9〜11月の実測集計を追加。12月開催86レースの厳密時系列と遡及研究の比較を別々に保存。
+
+### 研究リリースの12月用バンク版 2026-12
+
+- 全7モデルに2026年9〜11月の男子確定6,186レースを集計した正式版を採用。利用可能日時は2026年12月5日21:11:52 JST。
+- 3級班の配点表と原資料をSHA-256で固定。厳密時系列と遡及研究の成果物を別々に保持。

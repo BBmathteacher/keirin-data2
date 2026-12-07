@@ -1,0 +1,220 @@
+name: KR Analytics saved-original verification
+
+# STEP 5: run the daily operations chain on the two saved collector outputs (Dec 2 and Dec 3)
+# and reconcile the seven approved models against the pinned evidence in scoring/seven/evidence.
+# No live site access, no Firebase credentials. Only status files and the reconciliation
+# summary are uploaded; originals and rider details are not.
+on:
+  push:
+    branches: [integration/kr-daily-ops]
+    paths:
+      - "daily_ops/**"
+      - "collection/**"
+      - "scoring/**"
+      - "main.py"
+      - ".github/workflows/kr-step5-real-data.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: kr-step5-real-data-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+
+      - name: Download saved collector outputs
+        shell: bash
+        run: |
+          for id in 46786143688 47061317635; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '.conclusion')" = success
+            gh run download "$id" -R "$GITHUB_REPOSITORY" --name connection-result --dir "$RUNNER_TEMP/raw/$id"
+          done
+
+      - name: Daily pre-race chain on each saved capture
+        shell: bash
+        run: |
+          mkdir -p step5
+          for id in 46786143688 47061317635; do
+            python -m daily_ops.run prerace --raw-dir "$RUNNER_TEMP/raw/$id" --out "$RUNNER_TEMP/prerace-$id" || true
+            mkdir -p "step5/prerace-$id"
+            cp "$RUNNER_TEMP/prerace-$id/status.json" "step5/prerace-$id/"
+            cp "$RUNNER_TEMP/prerace-$id/normalized/summary.json" "step5/prerace-$id/normalize-summary.json" || true
+            python - "$RUNNER_TEMP/prerace-$id/status.json" <<'PY'
+          import json, sys
+          s = json.load(open(sys.argv[1]))
+          print(s["result"], [(x["stage"], x["state"]) for x in s["stages"]])
+          PY
+            # Error tails only (no rider data): explain failed stages.
+            for f in "$RUNNER_TEMP/prerace-$id"/logs/*.err; do
+              if [ -s "$f" ]; then echo "--- $(basename "$f")"; tail -n 5 "$f"; fi
+            done
+          done
+
+      - name: Reconcile seven models with the pinned evidence
+        shell: bash
+        run: |
+          w="$RUNNER_TEMP/reconcile"
+          mkdir -p "$w"
+          a="$RUNNER_TEMP/prerace-46786143688/normalized"
+          b="$RUNNER_TEMP/prerace-47061317635/normalized"
+          digest=$(python -m scoring.seven.replay freeze --archive "$a" --archive "$b" --out "$w/frozen.jsonl")
+          expected=$(cat scoring/seven/evidence/frozen.sha256)
+          python -m scoring.seven.replay evaluate --frozen "$w/frozen.jsonl" --sha256 "$digest" \
+            --outcome "$a" --outcome "$b" --out "$w/report" > /dev/null
+          status=0
+          out=step5/reconciliation.md
+          { echo "## Seven-model reconciliation"; echo "| check | result |"; echo "| --- | --- |"; } > "$out"
+          if [ "$digest" = "$expected" ]; then echo "| frozen.sha256 | match |" >> "$out"
+          else echo "| frozen.sha256 | DIFFERS ($digest) |" >> "$out"; status=1; fi
+          for f in final_races.csv normalized.csv candidates.csv bands.csv tickets.csv audit.csv validation.json; do
+            if cmp -s "$w/report/$f" "scoring/seven/evidence/$f"; then echo "| $f | match |" >> "$out"
+            else echo "| $f | DIFFERS |" >> "$out"; status=1; fi
+          done
+          cat "$out" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit $status
+
+      - name: Auto-annotation agreement with the confirmed annotations
+        shell: bash
+        run: |
+          # Counts only: no page text or rider data is printed.
+          w="$RUNNER_TEMP/auto"
+          mkdir -p "$w"
+          for id in 46786143688 47061317635; do
+            python -m daily_ops.annotate --raw-dir "$RUNNER_TEMP/raw/$id" \
+              --normalized "$RUNNER_TEMP/prerace-$id/normalized" --out "$w/$id" \
+              --compare scoring/seven/evidence/s-annotations.json scoring/a12/evidence/annotations.json \
+                        scoring/v22/official/evidence/annotations.json --diagnose > "$w/diag-$id.txt"
+            echo "--- structure diagnostics $id"; sed -n '/^##/,$p' "$w/diag-$id.txt"
+          done
+          python - "$w" > step5/auto-annotation.md <<'PY'
+          import json, sys
+          from collections import Counter
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          total = {}
+          for day in sorted(p for p in root.iterdir() if p.is_dir()):
+              for group, row in json.loads((day / "agreement.json").read_text()).items():
+                  item = total.setdefault(group, Counter())
+                  item.update({k: v for k, v in row.items() if k != "confirmed"})
+                  item["confirmed"] = row["confirmed"]
+          print("## Auto-annotation agreement (saved originals Dec 2-3)")
+          print("| group | auto | confirmed | shared | meeting | race_type | contest | contest opposite |")
+          print("| --- | --- | --- | --- | --- | --- | --- | --- |")
+          for g, c in total.items():
+              print(f"| {g} | {c['auto']} | {c['confirmed']} | {c['shared']} | {c['meeting_agree']} | "
+                    f"{c['race_type_agree']} | {c['contest_agree']} | {c['contest_opposite']} |")
+          # Merged auto annotations for a combined scoring run.
+          for group in ("s", "a12", "challenge"):
+              merged = {}
+              for day in sorted(p for p in root.iterdir() if p.is_dir()):
+                  merged.update(json.loads((day / f"{group}.json").read_text()))
+              (root / f"merged-{group}.json").write_text(json.dumps(merged, ensure_ascii=False))
+          PY
+          a="$RUNNER_TEMP/prerace-46786143688/normalized"
+          b="$RUNNER_TEMP/prerace-47061317635/normalized"
+          if python -m scoring.seven.replay freeze --archive "$a" --archive "$b" \
+              --s-annotations "$w/merged-s.json" --a12-annotations "$w/merged-a12.json" \
+              --challenge-annotations "$w/merged-challenge.json" --out "$w/frozen.jsonl" > "$w/sha" 2> "$w/err"; then
+            python -m scoring.seven.replay evaluate --frozen "$w/frozen.jsonl" --sha256 "$(tail -n 1 "$w/sha")" \
+              --outcome "$a" --outcome "$b" --out "$w/report" > /dev/null
+            python - "$w/report/final_races.csv" scoring/seven/evidence/final_races.csv >> step5/auto-annotation.md <<'PY'
+          import csv, sys
+          auto, confirmed = (list(csv.DictReader(open(p, encoding="utf-8-sig"))) for p in sys.argv[1:])
+          key = lambda r: (r["race_date"], r["venue_code"], r["race_number"], r["model_id"], r["score"])
+          print(f"\nScored races with auto annotations: {len(auto)} (confirmed annotations: {len(confirmed)}); "
+                f"identical rows: {len(set(map(key, auto)) & set(map(key, confirmed)))}")
+          PY
+          else
+            echo "freeze with auto annotations failed: $(tail -n 1 "$w/err")" >> step5/auto-annotation.md
+          fi
+          cat step5/auto-annotation.md | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Automatic approval on the saved captures (replay)
+        shell: bash
+        run: |
+          # Decision time is set to the start of each race day: the replay checks the approval rules,
+          # not the clock. The publish stage stays a dry run.
+          declare -A day=([46786143688]=2026-12-02 [47061317635]=2026-12-03)
+          { echo "## Automatic approval replay"; echo "| capture run | approved | internal only | rejected | unscored | signed | result |"
+            echo "| --- | --- | --- | --- | --- | --- | --- |"; } > step5/auto-approval.md
+          for id in 46786143688 47061317635; do
+            python -m daily_ops.run auto --prerace "$RUNNER_TEMP/prerace-$id" --raw-dir "$RUNNER_TEMP/raw/$id" \
+              --out "$RUNNER_TEMP/auto-$id" --now "${day[$id]}T00:00:00+09:00" || true
+            mkdir -p "step5/auto-$id"
+            cp "$RUNNER_TEMP/auto-$id/status.json" "$RUNNER_TEMP/auto-$id/approval/approval-history.json" "step5/auto-$id/" || true
+            python - "$RUNNER_TEMP/auto-$id" "$id" >> step5/auto-approval.md <<'PY'
+          import json, sys
+          from collections import Counter
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          status = json.loads((root / "status.json").read_text())
+          history = root / "approval" / "approval-history.json"
+          counts = json.loads(history.read_text())["counts"] if history.exists() else {}
+          failed = Counter(k for r in (json.loads(history.read_text())["races"] if history.exists() else [])
+                           if r["decision"] != "unscored" for k, v in r["checks"].items() if v is not True)
+          print(f"| {sys.argv[2]} | {counts.get('approved')} | {counts.get('internal_only')} | {counts.get('rejected')} | "
+                f"{counts.get('unscored')} | {(root / 'approval.json').exists()} | {status['result']} ranks {counts.get('ranks')} "
+                f"all checks passed {counts.get('all_checks_passed')} "
+                f"{[(x['stage'], x['state']) for x in status['stages']]} failed checks {dict(failed)} |")
+          import re
+          errors = Counter(re.sub(r":[0-9]+:", ":<car>:", r["checks"]["error"])[:120]
+                           for r in (json.loads(history.read_text())["races"] if history.exists() else [])
+                           if r["decision"] != "unscored" and "error" in r["checks"])
+          if errors:
+              print(f"\nCheck errors {sys.argv[2]}: {dict(errors)}\n")
+          PY
+            for f in "$RUNNER_TEMP/auto-$id"/logs/*.err; do
+              if [ -s "$f" ]; then echo "--- $(basename "$f")"; tail -n 5 "$f"; fi
+            done
+          done
+          cat step5/auto-approval.md | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Results and statistics chain
+        shell: bash
+        run: |
+          w="$RUNNER_TEMP/reconcile"
+          for id in 46786143688 47061317635; do
+            python -m daily_ops.run results --raw-dir "$RUNNER_TEMP/raw/$id" --frozen "$w/frozen.jsonl" \
+              --sha256 "$(sha256sum "$w/frozen.jsonl" | cut -d' ' -f1)" --out "$RUNNER_TEMP/results-$id" || true
+            mkdir -p "step5/results-$id"
+            cp "$RUNNER_TEMP/results-$id/status.json" "step5/results-$id/"
+            cp "$RUNNER_TEMP/results-$id/statistics/validation.json" "step5/results-$id/" || true
+          done
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for kind in ("prerace", "results"):
+              for path in sorted(Path("step5").glob(f"{kind}-*/status.json")):
+                  s = json.loads(path.read_text())
+                  extra = {x["stage"]: x.get("races") for x in s["stages"] if "races" in x}
+                  print(path.parent.name, s["result"], [(x["stage"], x["state"]) for x in s["stages"]], extra)
+          for path in sorted(Path("step5").glob("results-*/validation.json")):
+              v = json.loads(path.read_text())
+              print(path.parent.name, {k: v[k] for k in ("result_races", "payout_races", "valid_virtual_bets")},
+                    "matched:", v["matched_by_group"])
+          PY
+
+      - name: Save verification summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kr-step5-verification-${{ github.run_number }}
+          path: step5/
+          if-no-files-found: warn
