@@ -89,30 +89,24 @@ def main():
     account_shape = {"parses_as_json": isinstance(account, dict),
                      "type_is_service_account": isinstance(account, dict) and account.get("type") == "service_account",
                      "project_matches_site": isinstance(account, dict) and account.get("project_id") == site_project,
-                     "has_private_key": isinstance(account, dict) and bool(account.get("private_key"))}
-    if not re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", project):
-        report = {"result": "failed", "writes": "none", "requests": 0,
-                  "error": "FIREBASE_PROJECT_ID secret is not a project ID (expected lowercase letters, digits, "
-                           "hyphens; for example analytics-57b49). Value not shown.",
-                  # Shape only, never content.
-                  "shape": {"length": len(raw_project), "empty": not raw_project,
-                            "has_whitespace_or_newline": any(c.isspace() for c in raw_project),
-                            "starts_with_brace": project.startswith("{"),
-                            "has_uppercase": any(c.isupper() for c in raw_project),
-                            "has_quote": any(c in "\"'" for c in raw_project),
-                            "equals_site_project_id": project == site_project},
-                  "service_account_secret_shape": account_shape}
-        args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        print(json.dumps(report, ensure_ascii=False, indent=2))
-        return 1
+                     "has_key_material": isinstance(account, dict) and bool(account.get("private_key"))}
+    # The project ID is public (auth-config.json). The FIREBASE_PROJECT_ID secret is only checked for
+    # shape, so a key file pasted there by mistake can never reach a URL or a log.
+    project_secret = {"valid": project == site_project,
+                      "shape": {"length": len(raw_project), "empty": not raw_project,
+                                "has_whitespace_or_newline": any(c.isspace() for c in raw_project),
+                                "starts_with_brace": project.startswith("{")}}
+    project = site_project
     day = args.day or datetime.now(ZoneInfo("Asia/Tokyo")).date().isoformat()
     report = {"checked_at": datetime.now(timezone.utc).isoformat(), "project": project, "day": day,
-              "writes": "none", "checks": {}}
+              "writes": "none", "checks": {}, "secrets": {"FIREBASE_PROJECT_ID": project_secret,
+                                                          "FIREBASE_SERVICE_ACCOUNT_JSON": account_shape},
+              "warnings": [] if project_secret["valid"] else [
+                  "FIREBASE_PROJECT_ID secret is not analytics-57b49 (not used by this check)"]}
     checks = report["checks"]
 
-    raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON", "")
     try:
-        info = json.loads(raw)
+        info = account if isinstance(account, dict) else json.loads("")
         checks["service_account_parses"] = info.get("type") == "service_account"
         checks["service_account_project_matches"] = info.get("project_id") == project
         report["service_account_name"] = info.get("client_email", "").split("@")[0]  # account name only
