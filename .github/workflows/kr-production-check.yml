@@ -45,7 +45,7 @@ jobs:
             set -- --day "$DAY"
           fi
           python kp-analytics/firestore-review/production_check.py --expect-rules "$EXPECT" \
-            --report production-check.json "$@"
+            --report production-check.json --audit-since "2026-12-07T00:00:00Z" "$@"
       - name: Save report
         if: always()
         uses: actions/upload-artifact@v4

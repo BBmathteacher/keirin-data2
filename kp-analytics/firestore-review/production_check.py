@@ -83,11 +83,46 @@ def inventory(base, token, depth=0, path=""):
     return result
 
 
+def audit(info, project, since):
+    """Read-only security review after the key incident: Auth accounts (times and flags only, no
+    e-mail or names) and Cloud Audit Logs entries since `since` (method, service, time, caller kind).
+    A permission error is reported as not checkable, never worked around."""
+    from google.oauth2 import service_account
+    from google.auth.transport.requests import Request as AuthRequest
+    credentials = service_account.Credentials.from_service_account_info(
+        info, scopes=["https://www.googleapis.com/auth/cloud-platform"])
+    credentials.refresh(AuthRequest())
+    token, result = credentials.token, {}
+    code, data = fetch(f"https://identitytoolkit.googleapis.com/v1/projects/{project}/accounts:batchGet"
+                       "?maxResults=1000", token)
+    stamp = lambda ms: datetime.fromtimestamp(int(ms) / 1000, timezone.utc).isoformat() if ms else None
+    users = data.get("users", [])
+    result["auth_users"] = {"status": code, "count": len(users), "accounts": [{
+        "created": stamp(u.get("createdAt")), "last_login": stamp(u.get("lastLoginAt")),
+        "last_refresh": u.get("lastRefreshAt"), "disabled": bool(u.get("disabled")),
+        "kr_admin": json.loads(u.get("customAttributes") or "{}").get("kr_admin") is True,
+        "providers": sorted(p.get("providerId", "") for p in u.get("providerUserInfo", []))} for u in users]}
+    body = {"resourceNames": [f"projects/{project}"], "pageSize": 200, "orderBy": "timestamp desc",
+            "filter": f'logName:"cloudaudit.googleapis.com" AND timestamp>="{since}"'}
+    code, data = fetch("https://logging.googleapis.com/v2/entries:list", token, body)
+    entries = data.get("entries", [])
+    def caller(entry):
+        email = entry.get("protoPayload", {}).get("authenticationInfo", {}).get("principalEmail", "")
+        return email.split("@")[0] + "@service-account" if email.endswith("gserviceaccount.com") else \
+            ("user-account" if email else "unknown")
+    result["audit_logs"] = {"status": code, "since": since, "entries": len(entries), "items": [{
+        "time": e.get("timestamp"), "log": e.get("logName", "").rsplit("%2F", 1)[-1],
+        "service": e.get("protoPayload", {}).get("serviceName"), "method": e.get("protoPayload", {}).get("methodName"),
+        "caller": caller(e), "status": e.get("protoPayload", {}).get("status", {}).get("code", 0)} for e in entries]}
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--day", help="JST day to read (default: today)")
     parser.add_argument("--expect-rules", choices=("deny_all", "production"), required=True)
     parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--audit-since", help="Also review Auth accounts and audit logs since this UTC time")
     args = parser.parse_args()
     raw_project = os.environ.get("FIREBASE_PROJECT_ID", "")
     project = raw_project.strip()
@@ -144,6 +179,11 @@ def main():
         checks["inventory_read"] = report["inventory"]["list_status"] == 200
         checks["server_reads_allowed"] = report["server_public_day"] in (200, 404) and \
             report["server_internal_day"] in (200, 404)
+    if token and args.audit_since:
+        try:
+            report["security_review"] = audit(info, project, args.audit_since)
+        except Exception as error:  # noqa: BLE001  kind only
+            report["security_review"] = {"error": type(error).__name__}
     report["client_public_day"] = get(f"{public}?key={key}")
     report["client_listing"] = get(f"{base}/kr_analytics_daily_v1?key={key}")
     report["client_internal_day"] = get(f"{internal}?key={key}")
