@@ -33,14 +33,27 @@ def nfkc(text):
     return unicodedata.normalize("NFKC", text or "").strip()
 
 
-def line_cars(page):
+def line_groups(page):
+    """Line forecast of the racecard as ordered car lists (same reading as run_pipeline)."""
     line = page.select_one(".racecard_footer-contents .line_position")
-    cars = set()
+    groups, group = [], []
     for marker in line.select(":scope > .icon_p") if line else []:
+        if "space" in marker.get("class", []):
+            if group:
+                groups.append(group)
+                group = []
+            continue
         car = marker.find("span", class_=re.compile(r"^p00[1-9]$"))
         if car and re.fullmatch(r"[1-9]", car.get_text(strip=True)):
-            cars.add(int(car.get_text(strip=True)))
-    return cars, nfkc(line.get_text(" ")) if line else ""
+            group.append(int(car.get_text(strip=True)))
+    if group:
+        groups.append(group)
+    return groups
+
+
+def line_cars(page):
+    line = page.select_one(".racecard_footer-contents .line_position")
+    return {c for g in line_groups(page) for c in g}, nfkc(line.get_text(" ")) if line else ""
 
 
 def comments(tables):
@@ -171,6 +184,34 @@ def compare(notes, reference):
     return report
 
 
+def diagnose(raw, normalized, reference):
+    """Structure only (labels, header names, counts): no rider names, comments or figures."""
+    from collections import Counter
+    pages = originals(raw)
+    pairs, reasons, headers, titles = Counter(), Counter(), Counter(), Counter()
+    for rows in snapshots(normalized):
+        first, group = rows[0], group_of(rows)
+        page = pages.get(first["source_sha256"])
+        if group is None or page is None:
+            continue
+        tables_path = page.with_suffix(".json")
+        tables = json.loads(tables_path.read_text(encoding="utf-8")) if tables_path.exists() else []
+        for table in tables:
+            if table and any("コメント" in nfkc(c) for row in table[:2] for c in row):
+                headers[(tuple(nfkc(c) for c in table[0]), len(table))] += 1
+        soup = BeautifulSoup(page.read_bytes(), "html.parser", from_encoding="utf-8")
+        title = soup.select_one(".racecard_header h2.title")
+        titles[repr([(c.name or "text") for c in title.children]) if title else "none"] += 1
+        _, race_type, _, evidence = page_facts(page.read_bytes(), tables, {r["car_number"] for r in rows}, group)
+        pairs[(group, race_type, (reference.get(group, {}).get(first["capture_id"]) or {}).get("race_type"))] += 1
+        reasons[evidence.split("ジカ競り=")[-1][:12]] += 1
+    for name, counter in (("race_type auto/confirmed", pairs), ("contest reason", reasons),
+                          ("comment tables", headers), ("title children", titles)):
+        print("##", name)
+        for key, count in counter.most_common(25):
+            print(count, key)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--raw-dir", type=Path, required=True)
@@ -178,6 +219,7 @@ def main():
     parser.add_argument("--overrides", type=Path, help="Administrator confirmations keyed by capture_id")
     parser.add_argument("--compare", nargs=3, type=Path, metavar=("S", "A12", "CHALLENGE"),
                         help="Confirmed annotation files to report agreement against")
+    parser.add_argument("--diagnose", action="store_true", help="With --compare: print structure-only diagnostics")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     overrides = json.loads(args.overrides.read_text(encoding="utf-8")) if args.overrides else None
@@ -191,6 +233,8 @@ def main():
         reference = {g: json.loads(p.read_text(encoding="utf-8")) for g, p in zip(GROUPS, args.compare)}
         summary["agreement"] = compare(notes, reference)
         (args.out / "agreement.json").write_text(json.dumps(summary["agreement"], indent=2) + "\n", encoding="utf-8")
+        if args.diagnose:
+            diagnose(args.raw_dir, args.normalized, reference)
     print(json.dumps(summary, ensure_ascii=False))
 
 

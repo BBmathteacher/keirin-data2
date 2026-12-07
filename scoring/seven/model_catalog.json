@@ -1,0 +1,52 @@
+{
+  "schema_version": "1",
+  "conversion_version": "1.0",
+  "models": [
+    {
+      "name": "a12_escape",
+      "version": "1.0",
+      "maximum": 115
+    },
+    {
+      "name": "a12_makuri",
+      "version": "1.0",
+      "maximum": 115
+    },
+    {
+      "name": "a12_sashi",
+      "version": "1.0",
+      "maximum": 115
+    },
+    {
+      "name": "challenge",
+      "version": "2.2",
+      "maximum": 120
+    },
+    {
+      "name": "s_escape",
+      "version": "1.0",
+      "maximum": 115
+    },
+    {
+      "name": "s_makuri",
+      "version": "1.0",
+      "maximum": 115
+    },
+    {
+      "name": "s_sashi",
+      "version": "1.0",
+      "maximum": 115
+    }
+  ],
+  "files": {
+    "scoring/a12/rules.json": "6bc5c673c9c1a522fbf233da285a88d427ee10b092a2cb25938b07c889f7f4f1",
+    "scoring/a12/engine.py": "9248118b2b8be6cf63c314c37d4820677a267d46efc5775a4dd2bbef6b3016fb",
+    "scoring/s_official/rules.json": "72dca023cbd76ef1d47bc94320f01b8ee8f6374b2a9b92056819434899e53ff1",
+    "scoring/s_official/engine.py": "af8a455d8d02cc9e1c3dcf72a03f8d703c5f50a18505fc13606981e93038381f",
+    "scoring/v22/official/rules.json": "7e94f20110755e4a13fde3ea7ec9ba3f7ef07cb4c484afc45e98dec1c52270db",
+    "scoring/v22/official/engine.py": "e59a9396dc145ed7e52d14035470d420f5e602644b53c0d89a0edeba72ccf8c7",
+    "scoring/seven/replay.py": "bbdd8b5799128425bf853c660d611d043a187d61282c4a2d9cd2d3dbb3af3b40",
+    "scoring/seven/rank_policy.json": "a707f8e5f47937e4277ebaf047bcd3d48183a661b794bbfa9c28bf8adc9f816a",
+    "scoring/seven/ranks.py": "62830e793be6bebac1a2951eaf397dabeabcbb15b24df3aa61e7b64a2e7f39c9"
+  }
+}

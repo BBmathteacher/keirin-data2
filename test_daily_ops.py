@@ -157,5 +157,76 @@ class CollectorPartialFailureTest(unittest.TestCase):
             self.assertEqual([m["status"] for m in manifest], ["raw_only_unverified", "error"])
 
 
+SLOT_REQUESTS = '''
+class RequestException(Exception):
+    pass
+class R:
+    def __init__(self, url, content):
+        self.url, self.content, self.status_code = url, content.encode(), 200
+    def raise_for_status(self):
+        pass
+def page(start):
+    return ('<div class="racecard_header"><dl class="time"><dt class="start">発走予定</dt><dd>' + start
+            + '</dd></dl></div><table><tr><td>1</td></tr></table>')
+def get(url, timeout=None):
+    if url.endswith("/kaisai/"):
+        return R(url, '<a href="/a/racecard/01202612070100/">A</a><a href="/b/racecard/02202612070100/">B</a>')
+    if "racecard/" in url:
+        code = url.split("racecard/")[1][:2]
+        return R(url, "".join(f'<a href="/x/racedetail/{code}20261207010000{n:02d}/">{n}</a>' for n in (1, 2)))
+    return R(url, page("08:45" if "racedetail/01" in url else "15:10"))
+'''
+
+
+class CollectorSlotTest(unittest.TestCase):
+    def collect(self, slot):
+        import os
+        import subprocess
+        import sys
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        fake = root / "fake"
+        fake.mkdir()
+        (fake / "requests.py").write_text(SLOT_REQUESTS)
+        (fake / "time.py").write_text("def sleep(_):\n    pass\n")
+        work = root / "work"
+        work.mkdir()
+        env = dict(os.environ, PYTHONPATH=str(fake), TARGET_DATE="2026-12-07", PYTHONDONTWRITEBYTECODE="1",
+                   KR_SLOT=slot)
+        done = subprocess.run([sys.executable, str(Path(__file__).with_name("main.py"))], cwd=work, env=env,
+                              capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        manifest = json.loads((work / "detail_raw" / "manifest.json").read_text())
+        return json.loads((work / "collection_status.json").read_text()), manifest, sorted(
+            p.name for p in (work / "detail_raw").glob("*.html"))
+
+    def test_each_slot_collects_only_its_venues(self):
+        status, manifest, pages = self.collect("night")
+        self.assertEqual(status["venue_periods"], {"01202612070100": "day", "02202612070100": "night"})
+        self.assertEqual((status["slot"], status["venues_outside_slot"], status["result"]), ("night", 1, "ok"))
+        self.assertEqual([m["race_id"][:2] for m in manifest], ["02", "02"])
+        self.assertEqual(pages, ["022026120701000001.html", "022026120701000002.html"])
+        status, manifest, _ = self.collect("day")
+        self.assertEqual([(m["race_id"][:2], m["period"]) for m in manifest], [("01", "day")] * 2)
+        _, manifest, _ = self.collect("")
+        self.assertEqual(len(manifest), 4)
+
+    def test_period_rule(self):
+        from daily_ops.periods import classify, in_slot
+        self.assertEqual([classify(t) for t in ("08:30", "12:59", "13:00", "19:59", "20:00", "x")],
+                         ["day", "day", "night", "night", "midnight", None])
+        self.assertTrue(in_slot("midnight", "night") and in_slot(None, "day") and not in_slot("day", "night"))
+
+
+class ModelCatalogTest(unittest.TestCase):
+    def test_pinned_catalog_matches_rules_and_names_seven_models(self):
+        from daily_ops.catalog import load
+        digest, models = load()
+        self.assertRegex(digest, r"^[a-f0-9]{64}$")
+        self.assertEqual(len(models), 7)
+        self.assertEqual({m["catalog_sha256"] for m in models}, {digest})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -99,7 +99,8 @@ jobs:
             python -m daily_ops.annotate --raw-dir "$RUNNER_TEMP/raw/$id" \
               --normalized "$RUNNER_TEMP/prerace-$id/normalized" --out "$w/$id" \
               --compare scoring/seven/evidence/s-annotations.json scoring/a12/evidence/annotations.json \
-                        scoring/v22/official/evidence/annotations.json > /dev/null
+                        scoring/v22/official/evidence/annotations.json --diagnose > "$w/diag-$id.txt"
+            echo "--- structure diagnostics $id"; sed -n '/^##/,$p' "$w/diag-$id.txt"
           done
           python - "$w" > step5/auto-annotation.md <<'PY'
           import json, sys
@@ -143,6 +144,39 @@ jobs:
             echo "freeze with auto annotations failed: $(tail -n 1 "$w/err")" >> step5/auto-annotation.md
           fi
           cat step5/auto-annotation.md | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Automatic approval on the saved captures (replay)
+        shell: bash
+        run: |
+          # Decision time is set to the start of each race day: the replay checks the approval rules,
+          # not the clock. The publish stage stays a dry run.
+          declare -A day=([46786143688]=2026-12-02 [47061317635]=2026-12-03)
+          { echo "## Automatic approval replay"; echo "| capture run | approved | internal only | rejected | unscored | signed | result |"
+            echo "| --- | --- | --- | --- | --- | --- | --- |"; } > step5/auto-approval.md
+          for id in 46786143688 47061317635; do
+            python -m daily_ops.run auto --prerace "$RUNNER_TEMP/prerace-$id" --raw-dir "$RUNNER_TEMP/raw/$id" \
+              --out "$RUNNER_TEMP/auto-$id" --now "${day[$id]}T00:00:00+09:00" || true
+            mkdir -p "step5/auto-$id"
+            cp "$RUNNER_TEMP/auto-$id/status.json" "$RUNNER_TEMP/auto-$id/approval/approval-history.json" "step5/auto-$id/" || true
+            python - "$RUNNER_TEMP/auto-$id" "$id" >> step5/auto-approval.md <<'PY'
+          import json, sys
+          from collections import Counter
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          status = json.loads((root / "status.json").read_text())
+          history = root / "approval" / "approval-history.json"
+          counts = json.loads(history.read_text())["counts"] if history.exists() else {}
+          failed = Counter(k for r in (json.loads(history.read_text())["races"] if history.exists() else [])
+                           if r["decision"] == "rejected" for k, v in r["checks"].items() if v is not True)
+          print(f"| {sys.argv[2]} | {counts.get('approved')} | {counts.get('internal_only')} | {counts.get('rejected')} | "
+                f"{counts.get('unscored')} | {(root / 'approval.json').exists()} | {status['result']} "
+                f"{[(x['stage'], x['state']) for x in status['stages']]} failed checks {dict(failed)} |")
+          PY
+            for f in "$RUNNER_TEMP/auto-$id"/logs/*.err; do
+              if [ -s "$f" ]; then echo "--- $(basename "$f")"; tail -n 5 "$f"; fi
+            done
+          done
+          cat step5/auto-approval.md | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Results and statistics chain
         shell: bash

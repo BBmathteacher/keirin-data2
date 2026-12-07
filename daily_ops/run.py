@@ -5,6 +5,8 @@ after every stage, so a failed stage never hides the evidence of earlier stages.
 
   prerace  normalize collector output -> freeze seven official scores -> scoring report
            -> unapproved review draft (rank/display stay empty: they come from approval only)
+  auto     automatic approval of races passing every quality check -> projection -> signed ledger
+           -> dry run (or demo Emulator)
   publish  approved review + approval ledger -> public projection -> dry run (or demo Emulator)
   results  normalize result capture -> evaluate frozen pre-race scores (hit/return statistics)
 
@@ -217,6 +219,52 @@ def publish(args, runner=subprocess.run):
     return run.finish()
 
 
+def auto(args, runner=subprocess.run):
+    """Automatic approval (approved 2026-12-07): races passing every quality check are approved, the
+    public projection is built, and the ledger signs it only when it holds exactly those races."""
+    run = Run(args.out, "auto", runner)
+    decided = args.out / "approval"
+    command = ["-m", "daily_ops.approve", "--prerace", str(args.prerace), "--raw-dir", str(args.raw_dir),
+               "--out", str(decided)]
+    if args.now:
+        command += ["--now", args.now]
+    run.stage("auto_approve", command, needs=[args.prerace / "review" / "review-draft.json"])
+    reviewed, report = decided / "approved-review.json", args.prerace / "scores" / "report"
+    export = args.out / "public-export.json"
+    run.stage("adapt", [str(REVIEW / "seven_public_adapter.py"), "--final", str(report / "final_races.csv"),
+                        "--normalized", str(report / "normalized.csv"), "--reviewed", str(reviewed),
+                        "--snapshots", str(args.prerace / "normalized"), "--out", str(export)],
+              cwd=REVIEW, needs=[reviewed, report / "final_races.csv"])
+    entry = {"stage": "sign", "started_at": now()}
+    if export.exists():
+        approval = json.loads(reviewed.read_text(encoding="utf-8"))
+        ident = lambda r: (r["race_date"], r["venue_code"], int(r["race_number"]), r["capture_id"], r["model_id"])
+        wanted = {ident(r) for r in approval["races"]}
+        built = {ident(r) for r in json.loads(export.read_text(encoding="utf-8"))["records"]}
+        if built == wanted:
+            ledger = {"artifact_sha256": digest(export), "approved_models": approval["approved_models"],
+                      "approved_by": approval["approved_by"], "approved_at": approval["approved_at"],
+                      "races": len(built)}
+            (args.out / "approval.json").write_text(json.dumps(ledger, ensure_ascii=False, indent=2) + "\n",
+                                                    encoding="utf-8")
+            entry.update(state="ok", races=len(built))
+        else:
+            entry.update(state="failed", reason="projection differs from the automatic approval",
+                         missing=len(wanted - built), unexpected=len(built - wanted))
+    else:
+        entry.update(state="skipped", reason="no projection")
+    entry["finished_at"] = now()
+    run.status["stages"].append(entry)
+    run.save()
+    command = [str(REVIEW / "publish_official.py"), "--artifact", str(export), "--approval",
+               str(args.out / "approval.json"), "--report", str(args.out / "publish-report.json")]
+    if args.emulator:
+        command.append("--write-emulator")
+    run.stage("publish_emulator" if args.emulator else "publish_dry_run", command, cwd=REVIEW,
+              needs=[export, args.out / "approval.json"])
+    return run.finish()
+
+
 def results(args, runner=subprocess.run):
     run = Run(args.out, "results", runner)
     norm = args.out / "normalized"
@@ -247,13 +295,20 @@ def main(argv=None):
     p.add_argument("--draft", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--emulator", action="store_true", help="Write to the demo Emulator only")
+    p = sub.add_parser("auto")
+    p.add_argument("--prerace", type=Path, required=True, help="Output folder of a prerace run")
+    p.add_argument("--raw-dir", type=Path, required=True)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--now", help="Decision time for replays of saved originals (ISO 8601)")
+    p.add_argument("--emulator", action="store_true", help="Write to the demo Emulator only")
     p = sub.add_parser("results")
     p.add_argument("--raw-dir", type=Path, required=True)
     p.add_argument("--frozen", type=Path, required=True)
     p.add_argument("--sha256", required=True)
     p.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
-    return {"prerace": prerace, "internal": internal, "publish": publish, "results": results}[args.action](args)
+    return {"prerace": prerace, "internal": internal, "publish": publish, "auto": auto,
+            "results": results}[args.action](args)
 
 
 if __name__ == "__main__":

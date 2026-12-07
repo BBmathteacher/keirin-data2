@@ -26,6 +26,11 @@ on:
       raw_run_id:
         description: "Reuse collector output (connection-result artifact) from this run instead of collecting live"
         type: string
+      slot:
+        description: "prerace time slot: day (モーニング・デイ), night (ナイター・ミッドナイト) or all"
+        type: choice
+        options: [all, day, night]
+        default: all
       frozen_run_id:
         description: "results mode: KR daily operations run whose frozen pre-race scores are evaluated"
         type: string
@@ -61,17 +66,23 @@ jobs:
           SCHEDULE: ${{ github.event.schedule }}
           MODE: ${{ inputs.mode }}
           TARGET: ${{ inputs.target_date }}
+          SLOT: ${{ inputs.slot }}
         shell: bash
         run: |
           mode="${MODE:-prerace}"
+          slot="${SLOT:-all}"
           if [ "$SCHEDULE" = "0 16 * * *" ]; then mode=results; fi
+          if [ "$SCHEDULE" = "30 22 * * *" ]; then slot=day; fi
+          if [ "$SCHEDULE" = "0 3 * * *" ]; then slot=night; fi
+          if [ "$mode" = results ]; then slot=all; fi
           if [ -z "$TARGET" ]; then
             if [ "$mode" = results ]; then TARGET=$(date -d yesterday +%F); else TARGET=$(date +%F); fi
           fi
           [[ "$TARGET" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "invalid target_date"; exit 1; }
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "date=$TARGET" >> "$GITHUB_OUTPUT"
-          echo "Mode $mode for $TARGET (JST)"
+          echo "slot=$slot" >> "$GITHUB_OUTPUT"
+          echo "Mode $mode for $TARGET (JST), slot $slot"
 
       - name: Obtain collector output
         env:
@@ -79,6 +90,7 @@ jobs:
           SOURCE_APPROVED: ${{ vars.KR_LIVE_SOURCE_APPROVED }}
           TARGET_DATE: ${{ steps.plan.outputs.date }}
           MODE: ${{ steps.plan.outputs.mode }}
+          SLOT: ${{ steps.plan.outputs.slot }}
         shell: bash
         run: |
           mkdir -p raw
@@ -87,7 +99,8 @@ jobs:
             gh run download "$RAW_RUN" -R "$GITHUB_REPOSITORY" --name connection-result --dir raw
           elif [ "$SOURCE_APPROVED" = "true" ]; then
             if [ "$MODE" = results ]; then export HISTORICAL_LIST=1; fi
-            (cd raw && python ../main.py)
+            if [ "$SLOT" = all ]; then KR_SLOT=""; else KR_SLOT="$SLOT"; fi
+            (cd raw && KR_SLOT="$KR_SLOT" python ../main.py)
           else
             echo "::error::Live collection is disabled until the data source terms are approved (KR_LIVE_SOURCE_APPROVED)."
             exit 1
@@ -114,7 +127,10 @@ jobs:
               --json databaseId,createdAt --jq ".[] | select((.createdAt | fromdate | . + 32400 | strftime(\"%Y-%m-%d\")) == \"$TARGET_DATE\") | .databaseId")
           fi
           for id in $runs; do
-            gh run download "$id" -R "$GITHUB_REPOSITORY" --name "kr-daily-prerace-$TARGET_DATE" --dir "frozen/$id" || true
+            for slot in day night all; do
+              gh run download "$id" -R "$GITHUB_REPOSITORY" --name "kr-daily-prerace-$TARGET_DATE-$slot" \
+                --dir "frozen/$id" 2>/dev/null && break
+            done
           done
           ls frozen
 
@@ -140,7 +156,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: kr-daily-${{ steps.plan.outputs.mode }}-${{ steps.plan.outputs.date }}
+          name: kr-daily-${{ steps.plan.outputs.mode }}-${{ steps.plan.outputs.date }}-${{ steps.plan.outputs.slot }}
           if-no-files-found: warn
           retention-days: 90
           path: |
