@@ -80,6 +80,16 @@ def main():
     project = raw_project.strip()
     # A secret value must never reach a URL, a log line or an error message. Stop before any request
     # when the project ID secret does not look like a project ID (for example a pasted key file).
+    site_project = json.loads(CONFIG.read_text(encoding="utf-8"))["firebase"]["projectId"]
+    try:
+        account = json.loads(os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON", ""))
+    except ValueError:
+        account = None
+    # Booleans only: whether the key secret is a service account key file of the site's project.
+    account_shape = {"parses_as_json": isinstance(account, dict),
+                     "type_is_service_account": isinstance(account, dict) and account.get("type") == "service_account",
+                     "project_matches_site": isinstance(account, dict) and account.get("project_id") == site_project,
+                     "has_private_key": isinstance(account, dict) and bool(account.get("private_key"))}
     if not re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", project):
         report = {"result": "failed", "writes": "none", "requests": 0,
                   "error": "FIREBASE_PROJECT_ID secret is not a project ID (expected lowercase letters, digits, "
@@ -90,8 +100,8 @@ def main():
                             "starts_with_brace": project.startswith("{"),
                             "has_uppercase": any(c.isupper() for c in raw_project),
                             "has_quote": any(c in "\"'" for c in raw_project),
-                            "equals_site_project_id": project == json.loads(CONFIG.read_text(
-                                encoding="utf-8"))["firebase"]["projectId"]}}
+                            "equals_site_project_id": project == site_project},
+                  "service_account_secret_shape": account_shape}
         args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 1
