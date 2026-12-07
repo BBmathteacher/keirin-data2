@@ -1,4 +1,4 @@
-import {escape, labels, officialScore, sortedRaces, text, time} from "./daily.mjs";
+import {escape, isPublicRace, labels, officialScore, sortedRaces, text, time} from "./daily.mjs";
 
 const empty = message => '<p class="empty" role="status">' + message + '</p>';
 const value = number => Number.isFinite(number) ? escape(number) : "欠損";
@@ -58,9 +58,10 @@ function publicationMeta(data) {
   return '<p class="muted publication-meta" role="status">データ状態：公開済み ／ 最終更新日時：' + updated + '</p>';
 }
 
-export function raceCards(data, period, enabled) {
+export function raceCards(data, period, enabled, showAll = false) {
   if (data.state !== "ready") return empty(labels[data.state]);
-  const races = sortedRaces(data.races, period);
+  // Viewers see SS/S/A/B only; administrators also see rank-outside and unscored races.
+  const races = sortedRaces(data.races, period).filter(race => showAll || isPublicRace(race));
   if (!races.length) return empty("該当する時間帯の登録データなし");
   return publicationMeta(data) + '<div class="race-cards">' + races.map(race => {
     const score = officialScore(race);
@@ -88,9 +89,9 @@ function riders(analysis) {
     facts(riderFields.map(([key, label]) => [label, value(rider?.stats?.[key])])));
 }
 
-export function raceDetail(data, key, enabled) {
+export function raceDetail(data, key, enabled, showAll = false) {
   if (data.state !== "ready") return empty(labels[data.state]);
-  const race = data.races.find(item => raceKey(item) === key);
+  const race = data.races.find(item => raceKey(item) === key && (showAll || isPublicRace(item)));
   if (!race) return empty("対象レースの登録データなし");
   const score = officialScore(race);
   const analysis = approvedAnalysis(race, score, enabled);

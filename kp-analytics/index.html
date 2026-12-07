@@ -30,7 +30,7 @@ case 8:return renderStatistics();
 case 7:a=panel('管理者設定',empty('管理者認証済み・実行API権限は未接続'));b=panel('採点設定',empty('採点エンジン接続後に設定可能'));c=panel('連携設定',stages(['収集エンジン','採点エンジン','データ保存','公開更新']));break;
 }return '<div class="page"><h1>'+(!admin&&i===1?'過去データ':pages[i])+'</h1><div class="notice">履歴・実行機能は未接続です。'+(admin?' 管理者認証済み。実行APIは未接続です。':'')+'</div><div class="grid">'+a+b+'<div class="wide">'+c+'</div></div></div>'}
 render();</script><script type="module">
-import {readDaily, today} from './daily.mjs';
+import {readDaily, readInternal, today} from './daily.mjs';
 import {raceCards, raceDetail} from './race-cards.mjs';
 import {readResults, joinHistory, historyView} from './history.mjs';
 import {collectStatistics, dateRange, periodKey} from './statistics.mjs';
@@ -208,8 +208,8 @@ async function refreshHistory(day) {
   render();
 }
 let daily = {state:'loading'}, request = 0, analysisEnabled = false;
-renderDaily = period => raceCards(daily, period, analysisEnabled);
-renderRaceDetail = key => raceDetail(daily, key, analysisEnabled);
+renderDaily = period => raceCards(daily, period, analysisEnabled, admin);
+renderRaceDetail = key => raceDetail(daily, key, analysisEnabled, admin);
 const content = document.getElementById('content');
 content.addEventListener('input', event => {
   if (event.target.matches('#history-search input[name=race_date]')) historyDraftDay = event.target.value;
@@ -291,7 +291,12 @@ async function refreshDaily(app) {
   render();
   try {
     const firestore = await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js');
-    const result = await readDaily(app, today(), firestore);
+    let result = await readDaily(app, today(), firestore);
+    // Administrators read the internal document with every race, when the admin database is connected.
+    if (admin && adminDb) {
+      const internal = await readInternal(adminDb, today(), adminSdk);
+      if (internal.state === 'ready') result = internal;
+    }
     if (id !== request) return;
     daily = result;
   } catch {

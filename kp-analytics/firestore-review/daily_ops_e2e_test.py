@@ -16,6 +16,7 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 
+from internal_store import InternalEmulator
 from publish_official import Emulator, stamp, unwire, utc_now
 from validate_publication import STATS, TOKYO
 
@@ -38,21 +39,23 @@ def csv_bytes(rows):
 
 
 def build(root):
-    """Two challenge races: race 1 is complete (raw score 0), race 2 lacks one pre-race feature."""
+    """Challenge races: 1 complete SS (96/120 = 80), 2 lacks a pre-race feature, 3 complete rank-outside (0)."""
     now = utc_now()
     start = now + timedelta(days=40)
     day = start.astimezone(TOKYO).date().isoformat()
     captured, cutoff, scored = (stamp(now - timedelta(minutes=m)) for m in (5, 4.5, 4))
     finals, normalized, races, snapshots = [], [], [], []
-    for number, complete in ((1, True), (2, False)):
+    for number, complete, raw, exact, shown, rank in ((1, True, 96, "80", "80.00", "SS"),
+                                                      (2, False, 96, "80", "80.00", "SS"),
+                                                      (3, True, 0, "0", "0.00", "ランク外")):
         capture, source = f"{number}" * 64, f"{number + 4}" * 64
         ids = dict(race_date=day, venue_code="28", race_number=number, capture_id=capture,
                    model_id="challenge", model_version="2.2")
         final = ids | dict(group="all_final", status="scored", adopted_models='["challenge"]', lead=1, partner=2,
-                           cutoff=cutoff, scheduled_start_at=stamp(start), score=0)
+                           cutoff=cutoff, scheduled_start_at=stamp(start), score=raw)
         finals.append(final)
         normalized.append(final | dict(group="challenge", model_maximum=120, conversion_version="1.0",
-                                       normalized_exact="0", normalized_display="0.00"))
+                                       normalized_exact=exact, normalized_display=shown))
         riders = [dict(car_number=car, grade="A3", name=f"検証選手{car}", stats={f: 0 for f in STATS})
                   for car in (1, 2)]
         for rider in riders:
@@ -65,10 +68,10 @@ def build(root):
                                   car_number=rider["car_number"], record_type="pre_race_snapshot",
                                   eligibility="verified_pre_race", features=features))
         races.append(ids | dict(source_sha256=source, catalog_sha256=CATALOG, venue_name="検証場", grade="A3",
-                                period="day", rank="ランク外", scored_at=scored,
+                                period="day", rank=rank, scored_at=scored,
                                 display=dict(riders=riders, lines=[{"cars": [1, 2]}],
                                              tickets=[{"kind": "ワイド", "cars": [1, 2]}],
-                                             breakdown=[{"label": "検証用", "points": 0}], bank_adjustment=0,
+                                             breakdown=[{"label": "検証用", "points": raw}], bank_adjustment=0,
                                              selection_reason="検証用の承認済み理由")))
     report = root / "scores"
     report.mkdir()
@@ -104,7 +107,7 @@ class DailyOperationsEmulator(unittest.TestCase):
             self.assertEqual((code, status["result"]), (0, "awaiting_approval"))
             adapt = next(s for s in status["stages"] if s["stage"] == "adapt")
             audit = json.loads(adapt["stdout"])
-            self.assertEqual((audit["converted"], audit["excluded"]), (1, {"missing pre-race feature:H": 1}))
+            self.assertEqual((audit["converted"], audit["excluded"]), (2, {"missing pre-race feature:H": 1}))
             self.assertEqual(store.get(day, anonymous=True)[0], 404)
 
             # 2. The approver signs the exact projection; the Emulator receives it.
@@ -115,12 +118,13 @@ class DailyOperationsEmulator(unittest.TestCase):
             self.assertEqual((code, status["result"]), (0, "ok"), status)
             report = json.loads((root / "publish" / "publish-report.json").read_text(encoding="utf-8"))
             self.assertEqual(report["published"], 1)
+            self.assertEqual(report["counts_by_reason"].get("internal_only_rank"), 1)  # rank-outside stays internal
 
             http, body = store.get(day, anonymous=True)
             self.assertEqual(http, 200)
             document = unwire({"mapValue": {"fields": body["fields"]}})
             race, = document["races"]
-            self.assertEqual((race["race_number"], race["scoring"]["score"]), (1, 0))
+            self.assertEqual((race["race_number"], race["scoring"]["score"], race["scoring"]["rank"]), (1, 96, "SS"))
 
             # 3. Re-running the same approved batch does not add or overwrite rows.
             code, status = publish(root, "again", approval)
@@ -137,8 +141,9 @@ class DailyOperationsEmulator(unittest.TestCase):
                     for name, width in WIDTHS.items():
                         with self.subTest(screen=name):
                             page = case.open_app(analysis=True, day=day, width=width, emulator_reader=lambda d: document)
-                            ui_test.expect(page.locator(".original-score")).to_have_text("0")
-                            ui_test.expect(page.get_by_text("0 / 100")).to_be_visible()
+                            ui_test.expect(page.locator(".race-card")).to_have_count(1)
+                            ui_test.expect(page.locator(".original-score")).to_have_text("96")
+                            ui_test.expect(page.get_by_text("80 / 100")).to_be_visible()
                             overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
                             self.assertLessEqual(overflow, 0)
                             page.locator(".race-open").click()
@@ -147,6 +152,35 @@ class DailyOperationsEmulator(unittest.TestCase):
                     case.doCleanups()
             finally:
                 ui_test.UI.tearDownClass()
+
+    def test_internal_document_keeps_every_race_for_admins_only(self):
+        start = utc_now() + timedelta(days=41)
+        day = start.astimezone(TOKYO).date().isoformat()
+        common = dict(race_date=day, venue_code="27", scheduled_start_at=stamp(start),
+                      cutoff=stamp(utc_now() - timedelta(minutes=4)), model_id="challenge")
+        draft = {"races": [common | dict(race_number=1, capture_id="a" * 64, score="96", rank_proposed="SS",
+                                         score_100_display="80.00", rank_policy="provisional-2026-12-07"),
+                           common | dict(race_number=2, capture_id="b" * 64, score="0", rank_proposed="ランク外",
+                                         score_100_display="0.00", rank_policy="provisional-2026-12-07")],
+                 "unscored": [common | dict(race_number=3, capture_id="c" * 64, status="unscored",
+                                            reason="race phase not confirmed")]}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "draft.json").write_text(json.dumps(draft, ensure_ascii=False), encoding="utf-8")
+            for name, expected in (("first", "stored"), ("again", "already_stored")):
+                args = SimpleNamespace(draft=root / "draft.json", out=root / name, emulator=True)
+                self.assertEqual(ops.internal(args), 0)
+                report = json.loads((root / name / "internal-report.json").read_text(encoding="utf-8"))
+                self.assertEqual({row["reason"] for row in report["rows"]}, {expected})
+        store = InternalEmulator()
+        self.assertEqual(store.get(day, anonymous=True)[0], 403)  # viewers cannot read internal data
+        code, body = store.get(day)
+        self.assertEqual(code, 200)
+        races = unwire({"mapValue": {"fields": body["fields"]}})["races"]
+        self.assertEqual([(r["race_number"], r["scoring"]["status"], r["scoring"].get("rank"), r["scoring"].get("score"))
+                          for r in races],
+                         [(1, "internal_scored", "SS", 96), (2, "internal_scored", "ランク外", 0), (3, "unscored", None, None)])
+        self.assertEqual(Emulator().get(day, anonymous=True)[0], 404)  # nothing leaked into the public document
 
     def test_unapproved_draft_cannot_publish(self):
         with tempfile.TemporaryDirectory() as tmp:

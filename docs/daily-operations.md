@@ -73,3 +73,15 @@ python -m daily_ops.run publish --scores out/scores/report --snapshots out/norma
 ## ランク基準（暫定）
 
 ランクは `scoring/seven/rank_policy.json` の暫定基準（SS 80以上、S 75以上、A 70以上、B 60以上、60未満はランク外）で100点換算の厳密値から決める。承認用ドラフトには `rank_proposed` として記入し、承認担当が `rank` を確定する。公開変換は承認ランクが基準と一致しない行を拒否する。統計は5点刻み（`bands.csv`）とランク別（`ranks.csv`）の両方を出力する。
+
+## 閲覧者・管理者の表示範囲（2026-12-07承認）
+
+| 対象 | 範囲 |
+| --- | --- |
+| 公開データ `kr_analytics_daily_v1` と閲覧者画面 | SS・S・A・Bのみ。公開処理はランク外を `internal_only_rank` として公開せず、Emulator用Rules案でも拒否する。画面側でも二重に絞り込む |
+| 管理者画面 | 内部データ `kr_admin_v1/internal_daily/days/{日付}` を読み、ランク外・未採点も表示（未承認の内部採点は「内部採点（未承認）」） |
+| 内部データ | 承認用ドラフトの全レース（採点済み＋未採点・除外と理由）。`python -m daily_ops.run internal --draft review/review-draft.json --out internal-run [--emulator]`。追記のみで、後の取得で上書きしない |
+| 公開の的中率・回収率 | SS・S・A・Bのみ（既存の `statistics.mjs`） |
+| 研究用統計 | `bands.csv`（5点刻み）と `ranks.csv`（ランク外を含む）を全件で保存 |
+
+採点エンジンは変更していない。本番の管理者読取（Rules・認証）はSTEP 6で設計する。

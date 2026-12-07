@@ -220,11 +220,10 @@ class UI(unittest.TestCase):
         missing = FORMAL | {"race_number": 7, "grade": None, "captured_at": None,
                             "scoring": FORMAL["scoring"] | {"score": None}}
         page = self.open_app([research, missing])
-        rows = page.locator(".race-card")
-        expect(rows.nth(0)).to_contain_text("未採点")
-        expect(rows.nth(1)).to_contain_text("欠損")
-        expect(rows.get_by_role("img")).to_have_count(0)
-        expect(rows.get_by_text("98", exact=True)).to_have_count(0)
+        # Viewers list SS/S/A/B only (approved 2026-12-07); unscored and missing races stay for admins.
+        expect(page.get_by_text("該当する時間帯の登録データなし")).to_be_visible()
+        expect(page.locator(".race-card")).to_have_count(0)
+        expect(page.get_by_text("98", exact=True)).to_have_count(0)
 
     def test_approved_data_gate_and_missing_conversion(self):
         page = self.open_app([CARD])

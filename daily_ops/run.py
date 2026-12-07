@@ -108,7 +108,19 @@ def review_draft(report, normalized_dir, out):
                       "rank_policy": RANK_POLICY["version"],
                       "source_sha256": sources.get(row["capture_id"]),
                       **{name: None for name in APPROVAL_ONLY}})
-    draft = {"approval_state": "unapproved_draft", "source_mode": "strict",
+    # Unscored and excluded races are listed too: they go to the admin-only internal document.
+    unscored = []
+    if (report / "audit.csv").exists():
+        seen = set()
+        for row in read_csv(report / "audit.csv"):
+            key = (row.get("race_date"), row.get("venue_code"), row.get("race_number"))
+            if row.get("group") != "all_final" or row.get("status") == "scored" or key in seen:
+                continue
+            seen.add(key)
+            unscored.append({**{k: row.get(k) for k in ("race_date", "venue_code", "capture_id", "model_id",
+                                                        "scheduled_start_at", "cutoff", "status", "reason")},
+                             "race_number": int(row["race_number"])})
+    draft = {"approval_state": "unapproved_draft", "source_mode": "strict", "unscored": unscored,
              "final_sha256": digest(report / "final_races.csv"),
              "normalized_sha256": digest(report / "normalized.csv"),
              "approved_models": None, "races": races,
@@ -157,6 +169,17 @@ def prerace(args, runner=subprocess.run):
         entry.update(state="skipped" if isinstance(error, FileNotFoundError) else "failed", reason=str(error))
     entry["finished_at"] = now()
     run.status["stages"].append(entry)
+    return run.finish()
+
+
+def internal(args, runner=subprocess.run):
+    """Store every race of the draft in the admin-only internal document (Emulator or dry run)."""
+    run = Run(args.out, "internal", runner)
+    command = [str(REVIEW / "internal_store.py"), "--draft", str(args.draft),
+               "--report", str(args.out / "internal-report.json")]
+    if args.emulator:
+        command.append("--write-emulator")
+    run.stage("internal_emulator" if args.emulator else "internal_dry_run", command, cwd=REVIEW, needs=[args.draft])
     return run.finish()
 
 
@@ -210,13 +233,17 @@ def main(argv=None):
         p.add_argument("--" + name, type=Path, required=True)
     p.add_argument("--approval", type=Path, help="Approval ledger; without it the run stops after the projection")
     p.add_argument("--emulator", action="store_true", help="Write to the demo Emulator only")
+    p = sub.add_parser("internal")
+    p.add_argument("--draft", type=Path, required=True)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--emulator", action="store_true", help="Write to the demo Emulator only")
     p = sub.add_parser("results")
     p.add_argument("--raw-dir", type=Path, required=True)
     p.add_argument("--frozen", type=Path, required=True)
     p.add_argument("--sha256", required=True)
     p.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
-    return {"prerace": prerace, "publish": publish, "results": results}[args.action](args)
+    return {"prerace": prerace, "internal": internal, "publish": publish, "results": results}[args.action](args)
 
 
 if __name__ == "__main__":

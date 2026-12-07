@@ -18,6 +18,9 @@ PROJECT = "demo-kr-analytics"
 SERVER = "127.0.0.1:8793"
 DB = f"projects/{PROJECT}/databases/(default)"
 ARTIFACT_FORMAT = "kr_approved_scoring_export_v1"
+# Approved 2026-12-07: the public projection carries SS/S/A/B only. Rank-outside races are kept
+# in the admin-only internal document (internal_store.py).
+PUBLIC_RANKS = ("SS", "S", "A", "B")
 
 
 def utc_now():
@@ -190,6 +193,8 @@ def run(artifact, approval, store=None, clock=utc_now):
     for position, race, row in rows:
         if duplicates[race] > 1:
             reason = "duplicate_input_race"
+        elif row["scoring"]["rank"] not in PUBLIC_RANKS:
+            reason = "internal_only_rank"
         elif store is None and clock() >= instant(row["scheduled_start_at"]):
             reason = "race_already_started"
         elif store is None:
