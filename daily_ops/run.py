@@ -339,6 +339,9 @@ def main(argv=None):
     p.add_argument("--sha256", required=True)
     p.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
+    for name, value in vars(args).items():  # stages run with other working directories
+        if isinstance(value, Path):
+            setattr(args, name, value.resolve())
     return {"prerace": prerace, "internal": internal, "publish": publish, "auto": auto,
             "settle": settle, "results": results}[args.action](args)
 
