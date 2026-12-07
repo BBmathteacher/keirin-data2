@@ -61,6 +61,10 @@ jobs:
           s = json.load(open(sys.argv[1]))
           print(s["result"], [(x["stage"], x["state"]) for x in s["stages"]])
           PY
+            # Error tails only (no rider data): explain failed stages.
+            for f in "$RUNNER_TEMP/prerace-$id"/logs/*.err; do
+              [ -s "$f" ] && { echo "--- $(basename "$f")"; tail -n 5 "$f"; }
+            done
           done
 
       - name: Reconcile seven models with the pinned evidence
@@ -75,16 +79,15 @@ jobs:
           python -m scoring.seven.replay evaluate --frozen "$w/frozen.jsonl" --sha256 "$digest" \
             --outcome "$a" --outcome "$b" --out "$w/report" > /dev/null
           status=0
-          {
-            echo "## Seven-model reconciliation"
-            echo "| check | result |"
-            echo "| --- | --- |"
-            if [ "$digest" = "$expected" ]; then echo "| frozen.sha256 | match |"; else echo "| frozen.sha256 | DIFFERS ($digest) |"; status=1; fi
-            for f in final_races.csv normalized.csv candidates.csv bands.csv tickets.csv audit.csv validation.json; do
-              if cmp -s "$w/report/$f" "scoring/seven/evidence/$f"; then echo "| $f | match |"
-              else echo "| $f | DIFFERS |"; status=1; fi
-            done
-          } | tee step5/reconciliation.md >> "$GITHUB_STEP_SUMMARY"
+          out=step5/reconciliation.md
+          { echo "## Seven-model reconciliation"; echo "| check | result |"; echo "| --- | --- |"; } > "$out"
+          if [ "$digest" = "$expected" ]; then echo "| frozen.sha256 | match |" >> "$out"
+          else echo "| frozen.sha256 | DIFFERS ($digest) |" >> "$out"; status=1; fi
+          for f in final_races.csv normalized.csv candidates.csv bands.csv tickets.csv audit.csv validation.json; do
+            if cmp -s "$w/report/$f" "scoring/seven/evidence/$f"; then echo "| $f | match |" >> "$out"
+            else echo "| $f | DIFFERS |" >> "$out"; status=1; fi
+          done
+          cat "$out" | tee -a "$GITHUB_STEP_SUMMARY"
           exit $status
 
       - name: Results and statistics chain
