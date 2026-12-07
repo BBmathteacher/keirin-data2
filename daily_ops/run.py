@@ -65,6 +65,7 @@ class Run:
     def finish(self):
         states = [s["state"] for s in self.status["stages"]]
         self.status["result"] = ("failed" if "failed" in states or "skipped" in states else
+                                 "awaiting_approval" if "awaiting_approval" in states else
                                  "partial" if "partial" in states else "ok")
         self.status["finished_at"] = now()
         self.save()
@@ -148,6 +149,15 @@ def publish(args, runner=subprocess.run):
                         "--normalized", str(report / "normalized.csv"), "--reviewed", str(args.reviewed),
                         "--snapshots", str(args.snapshots), "--out", str(export)],
               cwd=REVIEW, needs=[args.reviewed, report / "final_races.csv"])
+    if export.exists():
+        # The approver signs this exact file: approval.json carries its SHA-256.
+        run.status["public_export_sha256"] = digest(export)
+        run.save()
+    if args.approval is None:
+        run.status["stages"].append({"stage": "publish", "state": "awaiting_approval", "finished_at": now(),
+                                     "reason": "approval ledger for public-export.json not supplied"})
+        run.save()
+        return run.finish()
     command = [str(REVIEW / "publish_official.py"), "--artifact", str(export), "--approval", str(args.approval),
                "--report", str(args.out / "publish-report.json")]
     if args.emulator:
@@ -175,8 +185,9 @@ def main(argv=None):
     p.add_argument("--raw-dir", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     p = sub.add_parser("publish")
-    for name in ("scores", "snapshots", "reviewed", "approval", "out"):
+    for name in ("scores", "snapshots", "reviewed", "out"):
         p.add_argument("--" + name, type=Path, required=True)
+    p.add_argument("--approval", type=Path, help="Approval ledger; without it the run stops after the projection")
     p.add_argument("--emulator", action="store_true", help="Write to the demo Emulator only")
     p = sub.add_parser("results")
     p.add_argument("--raw-dir", type=Path, required=True)

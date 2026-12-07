@@ -83,6 +83,33 @@ class DailyOpsTest(unittest.TestCase):
             self.assertEqual(race["source_sha256"], "d" * 64)
 
 
+class ScheduleSafetyTest(unittest.TestCase):
+    """Scheduled jobs stay inert until their repository variable is approved."""
+
+    def workflow(self, name):
+        return (Path(__file__).parent / ".github" / "workflows" / name).read_text(encoding="utf-8")
+
+    def test_bank_monthly_is_gated_verify_only_and_append_only(self):
+        text = self.workflow("kr-v22-bank-monthly.yml")
+        self.assertIn("if: ${{ github.event_name == 'workflow_dispatch' || vars.KR_BANK_MONTHLY_ENABLED == 'true' }}",
+                      text)
+        self.assertIn("default: false", text)
+        self.assertIn('if [ "$PUSH_DATA" = "true" ]; then', text)
+        self.assertEqual(text.count("git -C \"$archive\" push"), 1)
+        # Existing versions are never overwritten: each file is written only when absent.
+        self.assertEqual(text.count('if [ ! -e "$archive/'), 3)
+        self.assertIn("bank-data/verify.py", text)
+        self.assertNotIn("--force", text)
+
+    def test_daily_schedule_and_live_source_are_gated(self):
+        text = self.workflow("kr-daily-ops.yml")
+        self.assertIn("vars.KR_DAILY_SCHEDULE_ENABLED == 'true'", text)
+        self.assertIn('elif [ "$SOURCE_APPROVED" = "true" ]; then', text)
+        for cron in ('"30 22 * * *"', '"0 3 * * *"', '"0 16 * * *"'):  # 07:30, 12:00, 01:00 JST
+            self.assertIn(cron, text)
+        self.assertNotIn("FIREBASE_SERVICE_ACCOUNT_JSON", text)
+
+
 FAKE_REQUESTS = '''
 class RequestException(Exception):
     pass

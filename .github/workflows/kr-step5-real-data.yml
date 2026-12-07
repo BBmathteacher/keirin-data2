@@ -1,0 +1,108 @@
+name: KR Analytics saved-original verification
+
+# STEP 5: run the daily operations chain on the two saved collector outputs (Dec 2 and Dec 3)
+# and reconcile the seven approved models against the pinned evidence in scoring/seven/evidence.
+# No live site access, no Firebase credentials. Only status files and the reconciliation
+# summary are uploaded; originals and rider details are not.
+on:
+  push:
+    branches: [integration/kr-daily-ops]
+    paths:
+      - "daily_ops/**"
+      - "collection/**"
+      - "scoring/**"
+      - "main.py"
+      - ".github/workflows/kr-step5-real-data.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: kr-step5-real-data-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+
+      - name: Download saved collector outputs
+        shell: bash
+        run: |
+          for id in 46786143688 47061317635; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '.conclusion')" = success
+            gh run download "$id" -R "$GITHUB_REPOSITORY" --name connection-result --dir "$RUNNER_TEMP/raw/$id"
+          done
+
+      - name: Daily pre-race chain on each saved capture
+        shell: bash
+        run: |
+          mkdir -p step5
+          for id in 46786143688 47061317635; do
+            python -m daily_ops.run prerace --raw-dir "$RUNNER_TEMP/raw/$id" --out "$RUNNER_TEMP/prerace-$id" || true
+            mkdir -p "step5/prerace-$id"
+            cp "$RUNNER_TEMP/prerace-$id/status.json" "step5/prerace-$id/"
+            cp "$RUNNER_TEMP/prerace-$id/normalized/summary.json" "step5/prerace-$id/normalize-summary.json" || true
+            python - "$RUNNER_TEMP/prerace-$id/status.json" <<'PY'
+          import json, sys
+          s = json.load(open(sys.argv[1]))
+          print(s["result"], [(x["stage"], x["state"]) for x in s["stages"]])
+          PY
+          done
+
+      - name: Reconcile seven models with the pinned evidence
+        shell: bash
+        run: |
+          w="$RUNNER_TEMP/reconcile"
+          mkdir -p "$w"
+          a="$RUNNER_TEMP/prerace-46786143688/normalized"
+          b="$RUNNER_TEMP/prerace-47061317635/normalized"
+          digest=$(python -m scoring.seven.replay freeze --archive "$a" --archive "$b" --out "$w/frozen.jsonl")
+          expected=$(cat scoring/seven/evidence/frozen.sha256)
+          python -m scoring.seven.replay evaluate --frozen "$w/frozen.jsonl" --sha256 "$digest" \
+            --outcome "$a" --outcome "$b" --out "$w/report" > /dev/null
+          status=0
+          {
+            echo "## Seven-model reconciliation"
+            echo "| check | result |"
+            echo "| --- | --- |"
+            if [ "$digest" = "$expected" ]; then echo "| frozen.sha256 | match |"; else echo "| frozen.sha256 | DIFFERS ($digest) |"; status=1; fi
+            for f in final_races.csv normalized.csv candidates.csv bands.csv tickets.csv audit.csv validation.json; do
+              if cmp -s "$w/report/$f" "scoring/seven/evidence/$f"; then echo "| $f | match |"
+              else echo "| $f | DIFFERS |"; status=1; fi
+            done
+          } | tee step5/reconciliation.md >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+
+      - name: Results and statistics chain
+        shell: bash
+        run: |
+          w="$RUNNER_TEMP/reconcile"
+          for id in 46786143688 47061317635; do
+            python -m daily_ops.run results --raw-dir "$RUNNER_TEMP/raw/$id" --frozen "$w/frozen.jsonl" \
+              --sha256 "$(sha256sum "$w/frozen.jsonl" | cut -d' ' -f1)" --out "$RUNNER_TEMP/results-$id" || true
+            mkdir -p "step5/results-$id"
+            cp "$RUNNER_TEMP/results-$id/status.json" "step5/results-$id/"
+            cp "$RUNNER_TEMP/results-$id/statistics/validation.json" "step5/results-$id/" || true
+          done
+
+      - name: Save verification summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kr-step5-verification-${{ github.run_number }}
+          path: step5/
+          if-no-files-found: warn
