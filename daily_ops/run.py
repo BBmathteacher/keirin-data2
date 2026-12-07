@@ -121,8 +121,22 @@ def prerace(args, runner=subprocess.run):
               partial_codes=(1,), needs=[args.raw_dir])
     scores.mkdir(exist_ok=True)
     frozen = scores / "frozen.jsonl"
+    # Annotations (meeting, race type, ジカ競り) are confirmed by people for each capture. The bundled
+    # corpus only covers the archived Dec 2-3 captures, so a day without supplied annotations uses an
+    # empty set: races that need a confirmation stay unscored instead of being guessed.
+    notes = args.out / "annotations"
+    notes.mkdir()
+    options, supplied = [], {}
+    for group in ("s", "a12", "challenge"):
+        given = getattr(args, f"{group}_annotations", None)
+        path = given or notes / f"{group}.json"
+        if not given:
+            path.write_text("{}\n", encoding="utf-8")
+        supplied[group] = bool(given)
+        options += [f"--{group}-annotations", str(path)]
+    run.status["annotations_supplied"] = supplied
     entry = run.stage("freeze", ["-m", "scoring.seven.replay", "freeze", "--archive", str(norm),
-                                 "--out", str(frozen)], needs=[norm])
+                                 *options, "--out", str(frozen)], needs=[norm])
     if entry["state"] == "ok":
         (scores / "frozen.sha256").write_text(entry["stdout"].splitlines()[-1] + "\n")
     empty = scores / "no-outcome"
@@ -184,6 +198,8 @@ def main(argv=None):
     p = sub.add_parser("prerace")
     p.add_argument("--raw-dir", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
+    for group in ("s", "a12", "challenge"):
+        p.add_argument(f"--{group}-annotations", type=Path, help="Confirmed annotations for this day's captures")
     p = sub.add_parser("publish")
     for name in ("scores", "snapshots", "reviewed", "out"):
         p.add_argument("--" + name, type=Path, required=True)

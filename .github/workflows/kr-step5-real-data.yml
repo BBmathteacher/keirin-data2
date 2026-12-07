@@ -63,7 +63,7 @@ jobs:
           PY
             # Error tails only (no rider data): explain failed stages.
             for f in "$RUNNER_TEMP/prerace-$id"/logs/*.err; do
-              [ -s "$f" ] && { echo "--- $(basename "$f")"; tail -n 5 "$f"; }
+              if [ -s "$f" ]; then echo "--- $(basename "$f")"; tail -n 5 "$f"; fi
             done
           done
 
