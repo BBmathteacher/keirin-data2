@@ -103,3 +103,14 @@ test("version and effective date are required for the whole return cohort", () =
     assert.equal(result.hits,2);
   }
 });
+
+test("rank stakes: SS・S 2,000, A 1,000, B 500 yen per ticket; outside the ranks nothing is bought", () => {
+  const byRank = {...policy, stakes: undefined, rank_stakes: {SS:2000, S:2000, A:1000, B:500}};
+  const s = summarize([...facts, fact(dates[0],"28/9",null,40,"ワイド","hit",500)],dates,"week",{},byRank);
+  assert.equal(s.overall.eligible,3);
+  assert.equal(s.overall.returnRate,100*4500/3500);
+  assert.equal(s.research.returnRate,1200);
+  assert.deepEqual(s.ranks.map(r=>r.returnRate),[0,null,300,300]);
+  assert.equal(s.tickets.find(t=>t.label==="2車単").returnRate,1200);
+  assert.equal(s.exclusions.rank_outside,1);
+});
