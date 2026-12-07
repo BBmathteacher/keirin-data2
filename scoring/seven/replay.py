@@ -12,6 +12,7 @@ from scoring.formal import feature
 from scoring.s_official.engine import HERE as S_HOME, score_race
 from scoring.v22.official.banks import load_registry
 from scoring.seven.metrics import MODELS, GROUPS, normalize_score, display, summarize
+from scoring.seven import ranks as rank_policy
 
 HERE = Path(__file__).parent
 EVIDENCE = HERE / "evidence"
@@ -120,6 +121,10 @@ def evaluate(records, official, payouts, directory):
     table(directory, "normalized", normalized)
     table(directory, "bands", bands)
     table(directory, "tickets", tickets)
+    # Rank totals (provisional policy) are added beside the unchanged 5-point bands.
+    by_rank, rank_tickets = rank_policy.aggregate(bands, tickets)
+    table(directory, "ranks", by_rank)
+    table(directory, "rank_tickets", rank_tickets)
     audit_fields = [*audit]
     for row in all_rows:
         if row["status"] != "scored":

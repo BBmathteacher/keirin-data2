@@ -70,7 +70,7 @@ class DailyOpsTest(unittest.TestCase):
                            scheduled_start_at="2026-12-07T11:00:00+09:00", cutoff="2026-12-07T08:00:00+09:00"),
                 key | dict(race_number="2", group="all_final", status="pending", adopted_models="[]", score="",
                            scheduled_start_at="", cutoff="")])
-            write_csv(report / "normalized.csv", [key | dict(normalized_display="0.00")])
+            write_csv(report / "normalized.csv", [key | dict(normalized_exact="0", normalized_display="0.00")])
             (norm / "pre_race_snapshot.json").write_text(json.dumps([{"capture_id": "c" * 64,
                                                                        "source_sha256": "d" * 64}]))
             self.assertEqual(ops.review_draft(report, root / "norm", root / "review"), 1)
@@ -81,6 +81,7 @@ class DailyOpsTest(unittest.TestCase):
             self.assertTrue(all(race[name] is None for name in ops.APPROVAL_ONLY))
             self.assertEqual(race["score"], "0")  # measured zero is kept, not treated as missing
             self.assertEqual(race["source_sha256"], "d" * 64)
+            self.assertEqual((race["rank_proposed"], race["rank"]), ("ランク外", None))  # approver confirms
 
 
 class ScheduleSafetyTest(unittest.TestCase):

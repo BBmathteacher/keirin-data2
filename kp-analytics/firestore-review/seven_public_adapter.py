@@ -9,9 +9,13 @@ import io
 import json
 from pathlib import Path
 import re
+import sys
 
 from publish_official import ARTIFACT_FORMAT, convert, stamp, utc_now
 from validate_publication import STATS, instant
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scoring.seven.ranks import rank_of  # noqa: E402  provisional rank policy shared with scoring
 
 MODELS = {"challenge": ("2.2", 120)}
 MODELS.update({f"{division}_{style}": ("1.0", 115) for division in ("a12", "s")
@@ -147,6 +151,8 @@ def adapt(final_csv, normalized_csv, reviewed, snapshots, now):
                 raise ValueError("missing publication approval")
             evidence = approved[key]
             score, converted = score_fields(final, normalized[key])
+            if evidence["rank"] != rank_of(normalized[key]["normalized_exact"]):
+                raise ValueError("approved rank differs from rank policy")
             rows = by_capture.get(key[:4], [])
             captured = snapshot_evidence(rows, final, evidence["source_sha256"])
             check_riders(rows, evidence["display"])

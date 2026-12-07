@@ -19,6 +19,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+from scoring.seven.ranks import POLICY as RANK_POLICY, rank_of
+
 ROOT = Path(__file__).resolve().parent.parent
 REVIEW = ROOT / "kp-analytics" / "firestore-review"
 # Fields the approved contract (DATA-1.6.1) takes from the approval side, never from the engine.
@@ -101,6 +103,9 @@ def review_draft(report, normalized_dir, out):
                       "race_number": int(row["race_number"]),
                       "adopted_models": json.loads(row["adopted_models"] or "[]"),
                       "score_100_display": norm.get("normalized_display"),
+                      # Proposed by the provisional rank policy; the approver confirms it.
+                      "rank_proposed": rank_of(norm.get("normalized_exact")),
+                      "rank_policy": RANK_POLICY["version"],
                       "source_sha256": sources.get(row["capture_id"]),
                       **{name: None for name in APPROVAL_ONLY}})
     draft = {"approval_state": "unapproved_draft", "source_mode": "strict",

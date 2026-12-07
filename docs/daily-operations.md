@@ -69,3 +69,7 @@ python -m daily_ops.run publish --scores out/scores/report --snapshots out/norma
 
 - 公開は2段階。`--approval` なしで実行すると公開投影 `public-export.json` を作って停止し、そのSHA-256を `status.json` の `public_export_sha256` に記録する。承認担当がこの値を承認台帳に記載してから、`--approval` 付きで再実行する。
 - prerace は日ごとに確認済みの注記を `--s-annotations`、`--a12-annotations`、`--challenge-annotations` で受け取る。指定がなければ注記なしとして扱い、確認が必要なレースは未採点のままにする。
+
+## ランク基準（暫定）
+
+ランクは `scoring/seven/rank_policy.json` の暫定基準（SS 80以上、S 75以上、A 70以上、B 60以上、60未満はランク外）で100点換算の厳密値から決める。承認用ドラフトには `rank_proposed` として記入し、承認担当が `rank` を確定する。公開変換は承認ランクが基準と一致しない行を拒否する。統計は5点刻み（`bands.csv`）とランク別（`ranks.csv`）の両方を出力する。

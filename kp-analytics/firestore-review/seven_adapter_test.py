@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 from archived_pair_audit import audit
-from seven_public_adapter import adapt
+from seven_public_adapter import adapt, rank_of
 from validate_publication import STATS, instant
 
 
@@ -45,7 +45,7 @@ def fixture(raw=44, exact="110/3", rounded="36.67"):
     display = dict(riders=riders, lines=[{"cars":[1,2]}], tickets=[{"kind":"ワイド","cars":[1,2]}],
                    breakdown=[{"label":"試験","points":raw}], bank_adjustment=0, selection_reason="試験用固定値")
     evidence = IDS | dict(source_sha256=SOURCE, catalog_sha256=CATALOG, venue_name="試験場", grade="A3",
-                          period="day", rank="A", scored_at=DAY + "T01:20:00Z", display=display)
+                          period="day", rank=rank_of(exact), scored_at=DAY + "T01:20:00Z", display=display)
     final, normalized = csv_bytes([final]), csv_bytes([normalized])
     reviewed = dict(final_sha256=sha256(final).hexdigest(), normalized_sha256=sha256(normalized).hexdigest(),
                     source_mode="strict",
@@ -71,6 +71,17 @@ class Adapter(unittest.TestCase):
         artifact, audit = self.run_case(fixture(44, "110/3", "36.66"))
         self.assertFalse(artifact["records"])
         self.assertEqual(audit["excluded"], {"normalized score verification failed":1})
+
+    def test_approved_rank_must_follow_rank_policy(self):
+        for raw, exact, rounded, rank in ((96, "80", "80.00", "SS"), (90, "75", "75.00", "S"),
+                                          (84, "70", "70.00", "A"), (72, "60", "60.00", "B"),
+                                          (71, "355/6", "59.17", "ランク外")):
+            with self.subTest(raw=raw):
+                record, = self.run_case(fixture(raw, exact, rounded))[0]["records"]
+                self.assertEqual(record["rank"], rank)
+        data = fixture(96, "80", "80.00")
+        data[2]["races"][0]["rank"] = "S"
+        self.assertEqual(self.run_case(data)[1]["excluded"], {"approved rank differs from rank policy": 1})
 
     def test_refuses_missing_feature_and_forged_display(self):
         data = fixture()

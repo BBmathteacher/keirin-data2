@@ -65,7 +65,7 @@ def build(root):
                                   car_number=rider["car_number"], record_type="pre_race_snapshot",
                                   eligibility="verified_pre_race", features=features))
         races.append(ids | dict(source_sha256=source, catalog_sha256=CATALOG, venue_name="検証場", grade="A3",
-                                period="day", rank="A", scored_at=scored,
+                                period="day", rank="ランク外", scored_at=scored,
                                 display=dict(riders=riders, lines=[{"cars": [1, 2]}],
                                              tickets=[{"kind": "ワイド", "cars": [1, 2]}],
                                              breakdown=[{"label": "検証用", "points": 0}], bank_adjustment=0,

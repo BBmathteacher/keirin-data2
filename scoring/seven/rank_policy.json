@@ -1,0 +1,14 @@
+{
+  "version": "provisional-2026-12-07",
+  "status": "provisional",
+  "note": "暫定基準。11月バックテストの結果を踏まえて再調整する。採点方法と100点換算Ver.1.0は変更しない。",
+  "basis": "100点換算Ver.1.0の厳密値（正式点×100÷到達満点）。表示用の小数第2位丸めは使わない。",
+  "applies_to": ["challenge", "a12_escape", "a12_makuri", "a12_sashi", "s_escape", "s_makuri", "s_sashi"],
+  "ranks": [
+    {"rank": "SS", "minimum": 80},
+    {"rank": "S", "minimum": 75},
+    {"rank": "A", "minimum": 70},
+    {"rank": "B", "minimum": 60}
+  ],
+  "outside": "ランク外"
+}
