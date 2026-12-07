@@ -30,3 +30,9 @@
 - `publish-analytics.yml` は研究用の `keirin_analytics_runs` 向け。公開表示用の `kr_analytics_daily_v1` 反映経路はまだワークフロー化されていない（STEP 3〜4）。
 - `kp-analytics/admin.js`・`analytics.js`・`research.html` と `deploy/` は Docker 研究用。Pages の本番画面（`kp-analytics/index.html`）からは参照しない。
 - 表示名は KR Analytics に統一。公開URLを変えないよう、ディレクトリ名 `kp-analytics/` は維持している。
+
+## 決定事項（2026-12-07）
+- 公開URLは `kp-analytics/` のまま維持する。表示名のみ KR Analytics。
+- 月次バンク更新（`kr-v22-bank-monthly.yml`）は残す。更新データの品質検証、適用開始日、旧版の保存、ロールバックを確認してから自動実行を有効化する。
+- 既存のChatGPT定期タスク（JST 07:30 モーニング・デイ発走前、12:00 ナイター・ミッドナイト発走前、翌01:00 前日の全国確定結果。保存先 ChatGPTライブラリ `/Keirin Data/YYYY/MM/`）は、新システムの正常稼働を確認するまで停止しない。GitHub Actions側の定時実行は重複を前提に設計する。
+- mainへの統合、本番デプロイ、Firestore Rules変更は承認制。
