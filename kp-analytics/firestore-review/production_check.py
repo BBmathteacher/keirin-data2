@@ -48,25 +48,37 @@ def fetch(url, token, body=None):
         return 0, {}
 
 
-def inventory(base, token):
-    """Collections and document timestamps only (no field values): evidence of any data change."""
-    code, data = fetch(f"{base}:listCollectionIds", token, {"pageSize": 100})
+def documents(url, token):
+    """(id, createTime, updateTime, is_missing) of every document in a collection, including parents
+    that exist only through subcollections. Field values are never requested."""
+    found, page = [], ""
+    for _ in range(50):
+        code, data = fetch(f"{url}?pageSize=300&showMissing=true&mask.fieldPaths=__none__"
+                           + (f"&pageToken={page}" if page else ""), token)
+        for doc in data.get("documents", []):
+            found.append((doc["name"].rsplit("/", 1)[-1], doc.get("createTime"), doc.get("updateTime"),
+                          "createTime" not in doc))
+        page = data.get("nextPageToken", "")
+        if not page:
+            break
+    return found
+
+
+def inventory(base, token, depth=0, path=""):
+    """Collections, document counts and timestamps (no field values), three levels deep."""
+    code, data = fetch(f"{base}{path}:listCollectionIds", token, {"pageSize": 100})
     result = {"list_status": code, "collections": {}}
     for collection in data.get("collectionIds", []):
-        names, times, page = [], [], ""
-        for _ in range(20):
-            code, docs = fetch(f"{base}/{collection}?pageSize=300&mask.fieldPaths=__none__"
-                               + (f"&pageToken={page}" if page else ""), token)
-            for doc in docs.get("documents", []):
-                names.append(doc["name"].rsplit("/", 1)[-1])
-                times += [doc.get("createTime", ""), doc.get("updateTime", "")]
-            page = docs.get("nextPageToken", "")
-            if not page:
-                break
-        times = sorted(t for t in times if t)
-        result["collections"][collection] = {"documents": len(names), "ids_sample": names[:20],
-                                             "earliest": times[0] if times else None,
-                                             "latest": times[-1] if times else None}
+        docs = documents(f"{base}{path}/{collection}", token)
+        times = sorted(t for _, created, updated, _ in docs for t in (created, updated) if t)
+        entry = {"documents": sum(not m for *_, m in docs), "missing_parents": sum(m for *_, m in docs),
+                 "ids_sample": [d[0] for d in docs[:10]],
+                 "earliest": times[0] if times else None, "latest": times[-1] if times else None}
+        if depth < 2:
+            entry["sub"] = {d[0]: inventory(base, token, depth + 1, f"{path}/{collection}/{d[0]}")
+                            for d in docs[:50]}
+            entry["sub"] = {k: v for k, v in entry["sub"].items() if v["collections"]}
+        result["collections"][collection] = entry
     return result
 
 
