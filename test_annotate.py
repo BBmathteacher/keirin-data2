@@ -7,7 +7,8 @@ import unittest
 
 from daily_ops.annotate import annotate, compare
 
-HEADER = ["予 想", "枠 番", "車 番", "選手名 府県/年齢/期別", "級 班", "選手コメント"]
+HEADER = ["予 想", "好 気 合", "総 評", "枠 番", "車 番", "選手名 府県/年齢/期別", "級 班", "脚 質", "ギヤ 倍数",
+          "競走得点", "選手コメント", "前回出走レースの成績"]
 
 
 def page(grade="Ｆ２", title="A級特予選", line=((1, 2), (3,))):
@@ -16,7 +17,7 @@ def page(grade="Ｆ２", title="A級特予選", line=((1, 2), (3,))):
         for group in line)
     return ("<meta charset='utf-8'><p class='raceinfo_contents-title'>"
             f"<span class='icon_grade'>{grade}</span></p><div class='racecard_header'>"
-            f"<h2 class='title'>{title}<span>1R</span></h2></div><div class='racecard_footer-contents'>"
+            f"<h2 class='title'>見出し<span class='status'>{title}</span></h2></div><div class='racecard_footer-contents'>"
             f"<div class='line_position'>{markers}</div></div>").encode()
 
 
@@ -29,7 +30,11 @@ class Fixture:
 
     def race(self, number, html, said, grade="A1", cars=(1, 2, 3)):
         (self.raw / f"{number}.html").write_bytes(html)
-        table = [HEADER, *[["", str(c), str(c), "選手", grade, said.get(c, "")] for c in cars]]
+        # Like the saved pages: a sub-header row, and rows shifted where the bracket cell spans rows.
+        rows = [["", "", str(c), "選手 東京/30/100", grade, "逃", "3.92", "85.33", said.get(c, ""), "", "", "", ""]
+                if c % 2 else ["", "", "1", str(c), "選手 東京/30/100", grade, "逃", "3.92", "85.33",
+                               said.get(c, ""), "", "", "", ""] for c in cars]
+        table = [HEADER, ["1", "2", "3", "4"], *rows, ["【誘導員】"]]
         (self.raw / f"{number}.json").write_text(json.dumps([table], ensure_ascii=False), encoding="utf-8")
         folder = self.norm / "2026-12-20" / "28" / str(number)
         folder.mkdir(parents=True)

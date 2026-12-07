@@ -218,6 +218,15 @@ class CollectorSlotTest(unittest.TestCase):
                          ["day", "day", "night", "night", "midnight", None])
         self.assertTrue(in_slot("midnight", "night") and in_slot(None, "day") and not in_slot("day", "night"))
 
+    def test_explicit_label_wins_and_navigation_is_ignored(self):
+        from bs4 import BeautifulSoup
+        from daily_ops.periods import explicit
+        page = lambda body: BeautifulSoup(body, "html.parser")
+        self.assertEqual(explicit(page('<div class="raceinfo_contents-title">ミッドナイト</div>')), "midnight")
+        self.assertEqual(explicit(page('<div class="raceinfo_contents">ナイター開催</div>')), "night")
+        self.assertIsNone(explicit(page('<nav><a>ミッドナイト競輪</a></nav><div class="raceinfo">F1</div>')))
+        self.assertIsNone(explicit(page('<div class="raceinfo">ナイター</div><div class="raceinfo">モーニング</div>')))
+
 
 class ModelCatalogTest(unittest.TestCase):
     def test_pinned_catalog_matches_rules_and_names_seven_models(self):

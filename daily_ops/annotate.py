@@ -56,17 +56,25 @@ def line_cars(page):
     return {c for g in line_groups(page) for c in g}, nfkc(line.get_text(" ")) if line else ""
 
 
+SCORE = re.compile(r"\d{2,3}\.\d{1,2}")
+
+
 def comments(tables):
-    """Rider comments by car number, from the comment table saved next to the original page."""
+    """Rider comments by car number from the saved comment table.
+
+    Rows do not line up with the header (bracket cells span rows), so the comment is located by
+    content: it is the cell right after the competition score (two or three digit decimal), and the
+    car number is five cells before the score (車番, 選手名, 級班, 脚質, ギヤ倍数, 競走得点)."""
     found = {}
     for table in tables or []:
-        header = [nfkc(cell).replace(" ", "") for cell in (table[0] if table else [])]
-        if "選手コメント" not in header or "車番" not in header:
+        if not table or not any("選手コメント" in nfkc(cell) for cell in table[0]):
             continue
-        car, text = header.index("車番"), header.index("選手コメント")
         for row in table[1:]:
-            if len(row) == len(header) and nfkc(row[car]).isdecimal():
-                found[int(nfkc(row[car]))] = nfkc(row[text])
+            cells = [nfkc(cell) for cell in row]
+            score = next((i for i, c in enumerate(cells) if SCORE.fullmatch(c)), None)
+            if score is None or score < 5 or score + 1 >= len(cells) or not re.fullmatch(r"[1-9]", cells[score - 5]):
+                continue
+            found[int(cells[score - 5])] = cells[score + 1]
     return found
 
 
@@ -76,9 +84,9 @@ def page_facts(html, tables, cars, group):
     badge = page.select_one(".raceinfo_contents-title .icon_grade")
     meeting = nfkc(badge.get_text(strip=True)) if badge else ""
     meeting = MEETINGS.get(meeting, meeting) or None
-    title = page.select_one(".racecard_header h2.title")
-    race_type = nfkc(" ".join(t.strip() for t in title.find_all(string=True, recursive=False) if t.strip())) \
-        if title else ""
+    # The race class label of the racecard header (for example A級特予選, S級準決勝, チャレンジ予選).
+    status = page.select_one(".racecard_header span.status")
+    race_type = nfkc(status.get_text(strip=True)) if status else ""
     if group == "challenge":
         # The challenge engine reads the bare round (予選, 一般, 選抜, 準決勝, 決勝).
         race_type = race_type.removeprefix("A級").removeprefix("チャレンジ").strip()
@@ -189,7 +197,7 @@ def diagnose(raw, normalized, reference):
     from collections import Counter
     pages = originals(raw)
     pairs, reasons, headers, titles = Counter(), Counter(), Counter(), Counter()
-    spans, rowshape, fills = Counter(), Counter(), Counter()
+    spans, rowshape, fills, slot = Counter(), Counter(), Counter(), Counter()
     for rows in snapshots(normalized):
         first, group = rows[0], group_of(rows)
         page = pages.get(first["source_sha256"])
@@ -203,6 +211,10 @@ def diagnose(raw, normalized, reference):
         soup = BeautifulSoup(page.read_bytes(), "html.parser", from_encoding="utf-8")
         title = soup.select_one(".racecard_header h2.title")
         titles[repr([(c.name or "text") for c in title.children]) if title else "none"] += 1
+        from daily_ops.periods import classify, explicit
+        start = soup.select_one(".racecard_header .time dt.start + dd")
+        slot[(explicit(soup), "first race" if first["race_number"] == 1 else "later race",
+              classify(start.get_text(strip=True)) if start else None)] += 1
         # Labels around the title that look like a race class (級, 予選, 決勝, 選抜, 特選, 一般).
         header = soup.select_one(".racecard_header")
         for node in header.find_all(True) if header else []:
@@ -223,7 +235,8 @@ def diagnose(raw, normalized, reference):
     for name, counter in (("race_type auto/confirmed", pairs), ("contest reason", reasons),
                           ("comment tables", headers), ("title children", titles),
                           ("header class labels", spans), ("comment rows: lengths and first single-digit cell", rowshape),
-                          ("comment rows: non-empty cells", fills)):
+                          ("comment rows: non-empty cells", fills),
+                          ("period: explicit label / race / start-time rule", slot)):
         print("##", name)
         for key, count in counter.most_common(25):
             print(count, key)

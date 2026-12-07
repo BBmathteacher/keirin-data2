@@ -21,7 +21,7 @@ from bs4 import BeautifulSoup
 
 from daily_ops.annotate import GROUPS, group_of, line_groups
 from daily_ops.catalog import load as load_catalog
-from daily_ops.periods import classify
+from daily_ops.periods import classify, explicit
 
 VERSION = "auto-approval-1"
 PUBLIC_RANKS = ("SS", "S", "A", "B")
@@ -69,17 +69,26 @@ def venue_names():
     return {row["bank_code"].zfill(2): row["bank_name"] for row in read_csv(VENUES)}
 
 
-def periods(normalized):
-    """Period per (race_date, venue_code), from the earliest scheduled start seen for that venue."""
-    first = {}
+def periods(normalized, pages):
+    """Period per (race_date, venue_code): an explicit label on the venue's racecards first, else the
+    earliest scheduled start seen for that venue."""
+    first, labels = {}, {}
     for name in ("pre_race_snapshot.json", "observed_racecard.json"):
         for path in Path(normalized).rglob(name):
-            for row in json.loads(path.read_text(encoding="utf-8")):
+            rows = json.loads(path.read_text(encoding="utf-8"))
+            for row in rows:
                 if row.get("scheduled_start_at"):
                     key = (row["race_date"], row["venue_code"])
                     start = instant(row["scheduled_start_at"])
                     first[key] = min(first.get(key, start), start)
-    return {key: classify(start) for key, start in first.items()}
+            if rows and rows[0].get("source_sha256") in pages:
+                page = BeautifulSoup(pages[rows[0]["source_sha256"]].read_bytes(), "html.parser", from_encoding="utf-8")
+                label = explicit(page)
+                if label:
+                    labels.setdefault((rows[0]["race_date"], rows[0]["venue_code"]), set()).add(label)
+    result = {key: classify(start) for key, start in first.items()}
+    result.update({key: found.pop() for key, found in labels.items() if len(found) == 1})
+    return result
 
 
 def snapshots(normalized):
@@ -209,9 +218,9 @@ def approve(prerace, raw, now):
         key = (race["race_date"], race["venue_code"], int(race["race_number"]))
         counts[key] = counts.get(key, 0) + 1
     context = dict(now=now, catalog=catalog, notes=notes, race_counts=counts, venues=venue_names(),
-                   snapshots=snapshots(prerace / "normalized"), periods=periods(prerace / "normalized"),
-                   pages=originals(raw),
+                   snapshots=snapshots(prerace / "normalized"), pages=originals(raw),
                    finals={ident(r): r for r in read_csv(report / "final_races.csv") if r["group"] == "all_final"})
+    context["periods"] = periods(prerace / "normalized", context["pages"])
     # Candidates: the scored row whose pair matches the final row of the same model.
     context["candidates"] = {}
     for row in read_csv(report / "candidates.csv"):

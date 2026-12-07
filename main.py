@@ -12,7 +12,7 @@ import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from daily_ops.periods import SLOTS, classify, in_slot  # noqa: E402
+from daily_ops.periods import SLOTS, classify, explicit, in_slot  # noqa: E402
 
 BASE = "https://keirin.kdreams.jp"
 target = datetime.strptime(os.environ.get('TARGET_DATE', datetime.now(ZoneInfo('Asia/Tokyo')).strftime('%Y-%m-%d')), '%Y-%m-%d').date()
@@ -128,7 +128,7 @@ for row in sorted(rows.values(), key=lambda r: (r["card_url"], int(r["race_id"][
         if venue is None:
             # The first race of each venue decides its time slot.
             start = page.select_one(".racecard_header .time dt.start + dd")
-            period = classify(start.get_text(strip=True)) if start else None
+            period = explicit(page) or (classify(start.get_text(strip=True)) if start else None)
             venue = venues[row["card_url"]] = {"period": period, "collected": in_slot(period, SLOT)}
             if not venue["collected"]:
                 print(row["card_url"], "outside slot", SLOT, "period", period)
