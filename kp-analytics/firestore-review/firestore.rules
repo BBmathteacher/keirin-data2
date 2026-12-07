@@ -1,15 +1,24 @@
 rules_version = '2';
-// KR Analytics production rules (project analytics-57b49).
-// Clients only read. Every write comes from the kr-publisher service account through server
-// credentials, which these rules do not apply to; append-only and pre-start checks are enforced by
-// the publisher code. Anything not matched below stays denied.
+// KR Analytics production rules (project analytics-57b49). Invitation-only research app.
+// - No anonymous access. Readers sign in with e-mail/password and hold a claim set by the administrator:
+//   kr_viewer (invited friend) or kr_admin (administrator).
+// - Invited readers see KR Analytics' own scores, analysis and statistics.
+// - Source detail data (rider figures, line forecasts) and internal records are administrator only.
+// - Clients never write. The publisher writes with server credentials (not subject to these rules).
 service cloud.firestore {
   match /databases/{database}/documents {
     function validDay(day) {
       return day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
     }
+    // Password sign-in only: anonymous and custom-token identities never qualify.
+    function signedIn() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'password';
+    }
     function admin() {
-      return request.auth != null && request.auth.token.kr_admin == true;
+      return signedIn() && request.auth.token.kr_admin == true;
+    }
+    function invited() {
+      return signedIn() && (request.auth.token.kr_viewer == true || request.auth.token.kr_admin == true);
     }
     function published(data, day, status) {
       return data.keys().hasAll(['schema_version', 'race_date', 'publication_status', 'races'])
@@ -19,22 +28,27 @@ service cloud.firestore {
         && data.races is list && data.races.size() > 0;
     }
 
-    // Public approved races of a JST day (SS/S/A/B only). Anyone may read one day; no listing.
+    // Approved races of a JST day (SS/S/A/B, own analysis only). Invited readers; no listing.
     match /kr_analytics_daily_v1/{day} {
-      allow get: if validDay(day)
+      allow get: if invited() && validDay(day)
         && (!exists(/databases/$(database)/documents/kr_analytics_daily_v1/$(day))
           || published(resource.data, day, 'approved_official_v1'));
       allow list, write: if false;
     }
 
-    // Public official results of a JST day.
+    // Official results and the statistics built from them. Invited readers.
     match /kr_analytics_results_v1/{day} {
-      allow get: if validDay(day)
+      allow get: if invited() && validDay(day)
         && (!exists(/databases/$(database)/documents/kr_analytics_results_v1/$(day))
           || published(resource.data, day, 'approved_official_results_v1'));
       allow list, write: if false;
     }
 
+    // Administrator only: source detail data of a day (rider figures, line forecasts).
+    match /kr_admin_v1/source_detail/days/{day} {
+      allow get: if admin() && validDay(day);
+      allow list, write: if false;
+    }
     // Administrator only: every race of a day, including rank-outside and unscored races.
     match /kr_admin_v1/internal_daily/days/{day} {
       allow get: if admin() && validDay(day);
@@ -44,7 +58,7 @@ service cloud.firestore {
       allow get: if admin();
       allow list, write: if false;
     }
-    // Correction and policy records: administrators read them; changes are not made from clients.
+    // Correction and policy records: administrators read them; no client changes.
     match /kr_admin_v1/{kind}/{part}/{id} {
       allow get, list: if admin() && kind in ['corrections', 'policies']
         && part in ['active', 'audit', 'proposals', 'approvals', 'solo_approvals'];

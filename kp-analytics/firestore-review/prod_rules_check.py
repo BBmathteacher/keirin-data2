@@ -22,17 +22,20 @@ BASE = f"http://{SERVER}/v1/projects/{PROJECT}/databases/(default)/documents"
 DAY, OTHER = "2026-12-20", "2026-12-21"
 
 
-def token(**claims):
+def token(provider="password", **claims):
     now = int(datetime.now(timezone.utc).timestamp())
     payload = {"iss": f"https://securetoken.google.com/{PROJECT}", "aud": PROJECT, "sub": "user-1",
                "user_id": "user-1", "iat": now, "exp": now + 3600, "auth_time": now,
-               "firebase": {"sign_in_provider": "password"}, **claims}
+               "firebase": {"sign_in_provider": provider}, **claims}
     parts = ({"alg": "none", "typ": "JWT"}, payload)
     return ".".join(base64.urlsafe_b64encode(json.dumps(p).encode()).decode().rstrip("=") for p in parts) + "."
 
 
 ANON, OWNER = None, "owner"
-USER, ADMIN = token(), token(kr_admin=True)
+USER, VIEWER, ADMIN = token(), token(kr_viewer=True), token(kr_admin=True)
+# Identities that must never qualify: anonymous sign-in and custom tokens, even with the claims.
+ANON_SIGNIN = token("anonymous", kr_viewer=True)
+CUSTOM_ADMIN = token("custom", kr_admin=True)
 # Emulator-only identities used elsewhere must have no effect in production.
 EMULATOR_WRITER = token(kr_emulator_publisher=True, kr_emulator_results=True, kr_emulator_reflector=True)
 SOLO_ADMIN = token(kr_admin=True, kr_solo_rehearsal=True)
@@ -85,32 +88,40 @@ class ProductionRulesTest(unittest.TestCase):
             "schema_version": "1", "race_date": DAY, "publication_status": INTERNAL_STATUS,
             "races": [race(1, "ランク外")], "race_keys": [{"venue_code": "28", "race_number": 1}]})
         seed("/kr_admin_v1/operations", {"state": "ok"})
+        seed(f"/kr_admin_v1/source_detail/days/{DAY}", {"races": [{"venue_code": "28", "race_number": 1}]})
         seed("/kr_admin_v1/corrections/proposals/2026-12-20_28_01--2", {"series": "2026-12-20_28_01"})
         seed("/other_collection/doc", {"secret": "x"})
 
-    def test_public_day_is_readable_by_anyone(self):
-        for auth in (ANON, USER, ADMIN):
+    def test_invited_readers_see_own_analysis_and_results(self):
+        for auth in (VIEWER, ADMIN):
             self.assertEqual(call("GET", f"/kr_analytics_daily_v1/{DAY}", auth=auth), 200)
             self.assertEqual(call("GET", f"/kr_analytics_results_v1/{DAY}", auth=auth), 200)
 
-    def test_missing_day_reads_as_not_found(self):
-        self.assertEqual(call("GET", "/kr_analytics_daily_v1/2026-12-25"), 404)
-        self.assertEqual(call("GET", "/kr_analytics_results_v1/2026-12-25"), 404)
+    def test_no_anonymous_or_uninvited_access(self):
+        for auth in (ANON, USER, ANON_SIGNIN, CUSTOM_ADMIN, EMULATOR_WRITER):
+            for path in (f"/kr_analytics_daily_v1/{DAY}", f"/kr_analytics_results_v1/{DAY}",
+                         "/kr_analytics_daily_v1/2026-12-25"):
+                self.assertEqual(call("GET", path, auth=auth), 403, path)
+
+    def test_missing_day_reads_as_not_found_for_invited(self):
+        self.assertEqual(call("GET", "/kr_analytics_daily_v1/2026-12-25", auth=VIEWER), 404)
+        self.assertEqual(call("GET", "/kr_analytics_results_v1/2026-12-25", auth=VIEWER), 404)
 
     def test_malformed_public_document_and_bad_ids_are_hidden(self):
-        self.assertEqual(call("GET", f"/kr_analytics_daily_v1/{OTHER}"), 403)
-        self.assertEqual(call("GET", "/kr_analytics_daily_v1/latest"), 403)
+        self.assertEqual(call("GET", f"/kr_analytics_daily_v1/{OTHER}", auth=VIEWER), 403)
+        self.assertEqual(call("GET", "/kr_analytics_daily_v1/latest", auth=VIEWER), 403)
 
     def test_no_listing(self):
-        for auth in (ANON, ADMIN):
+        for auth in (ANON, VIEWER, ADMIN):
             self.assertEqual(call("GET", "/kr_analytics_daily_v1", auth=auth), 403)
             self.assertEqual(call("GET", "/kr_analytics_results_v1", auth=auth), 403)
             self.assertEqual(call("GET", "/kr_admin_v1/internal_daily/days", auth=auth), 403)
+            self.assertEqual(call("GET", "/kr_admin_v1/source_detail/days", auth=auth), 403)
 
-    def test_internal_documents_are_admin_only(self):
-        for path in (f"/kr_admin_v1/internal_daily/days/{DAY}", "/kr_admin_v1/operations",
-                     "/kr_admin_v1/corrections/proposals/2026-12-20_28_01--2"):
-            for auth in (ANON, USER, EMULATOR_WRITER):
+    def test_source_detail_and_internal_documents_are_admin_only(self):
+        for path in (f"/kr_admin_v1/source_detail/days/{DAY}", f"/kr_admin_v1/internal_daily/days/{DAY}",
+                     "/kr_admin_v1/operations", "/kr_admin_v1/corrections/proposals/2026-12-20_28_01--2"):
+            for auth in (ANON, USER, VIEWER, ANON_SIGNIN, CUSTOM_ADMIN, EMULATOR_WRITER):
                 self.assertEqual(call("GET", path, auth=auth), 403, path)
             self.assertEqual(call("GET", path, auth=ADMIN), 200, path)
 
@@ -119,15 +130,16 @@ class ProductionRulesTest(unittest.TestCase):
         paths = ("/kr_analytics_daily_v1/2026-12-22", f"/kr_analytics_daily_v1/{DAY}",
                  "/kr_analytics_results_v1/2026-12-22", "/kr_admin_v1/internal_daily/days/2026-12-22",
                  "/kr_admin_v1/operations", "/kr_admin_v1/corrections/proposals/x--2",
+                 "/kr_admin_v1/source_detail/days/2026-12-22",
                  "/kr_admin_v1/corrections/approvals/x--2", "/kr_admin_v1/policies/solo_approvals/x--1",
                  "/other_collection/doc")
         for path in paths:
-            for auth in (ANON, USER, ADMIN, SOLO_ADMIN, EMULATOR_WRITER):
+            for auth in (ANON, USER, VIEWER, ADMIN, SOLO_ADMIN, EMULATOR_WRITER, CUSTOM_ADMIN):
                 self.assertEqual(call("PATCH", path, body, auth), 403, (path, auth and "token"))
                 self.assertEqual(call("DELETE", path, auth=auth), 403, (path, auth and "token"))
 
     def test_unlisted_collections_stay_closed(self):
-        for auth in (ANON, USER, ADMIN):
+        for auth in (ANON, USER, VIEWER, ADMIN):
             self.assertEqual(call("GET", "/other_collection/doc", auth=auth), 403)
 
     def test_writes_left_documents_unchanged(self):
