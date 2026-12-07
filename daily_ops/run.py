@@ -1,0 +1,191 @@
+"""KR Analytics daily operations: connect existing collection, scoring and publication tools.
+
+Each stage calls the existing approved CLI unchanged and records its outcome in status.json
+after every stage, so a failed stage never hides the evidence of earlier stages.
+
+  prerace  normalize collector output -> freeze seven official scores -> scoring report
+           -> unapproved review draft (rank/display stay empty: they come from approval only)
+  publish  approved review + approval ledger -> public projection -> dry run (or demo Emulator)
+  results  normalize result capture -> evaluate frozen pre-race scores (hit/return statistics)
+
+Production Firestore writes are not implemented here (approval gate, STEP 6).
+"""
+import argparse
+import csv
+from datetime import datetime, timezone
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+REVIEW = ROOT / "kp-analytics" / "firestore-review"
+# Fields the approved contract (DATA-1.6.1) takes from the approval side, never from the engine.
+APPROVAL_ONLY = ("catalog_sha256", "venue_name", "grade", "period", "rank", "scored_at", "display")
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+class Run:
+    def __init__(self, out, kind, runner=subprocess.run):
+        self.out, self.runner = out, runner
+        out.mkdir(parents=True, exist_ok=False)
+        self.status = {"kind": kind, "started_at": now(), "stages": []}
+        self.save()
+
+    def save(self):
+        tmp = self.out / "status.json.tmp"
+        tmp.write_text(json.dumps(self.status, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(self.out / "status.json")
+
+    def stage(self, name, command, *, cwd=ROOT, partial_codes=(), needs=()):
+        """Run one CLI. Exit codes in partial_codes mean usable output with recorded issues."""
+        log = self.out / "logs"
+        log.mkdir(exist_ok=True)
+        entry = {"stage": name, "started_at": now()}
+        missing = [str(p) for p in needs if not Path(p).exists()]
+        if missing:
+            entry.update(state="skipped", reason="missing input: " + ", ".join(missing))
+        else:
+            done = self.runner([sys.executable, *command], cwd=cwd, capture_output=True, text=True)
+            (log / f"{name}.out").write_text(done.stdout or "", encoding="utf-8")
+            (log / f"{name}.err").write_text(done.stderr or "", encoding="utf-8")
+            entry["exit_code"] = done.returncode
+            entry["state"] = ("ok" if done.returncode == 0 else
+                              "partial" if done.returncode in partial_codes else "failed")
+            entry["stdout"] = (done.stdout or "").strip()[-2000:]
+        entry["finished_at"] = now()
+        self.status["stages"].append(entry)
+        self.save()
+        return entry
+
+    def finish(self):
+        states = [s["state"] for s in self.status["stages"]]
+        self.status["result"] = ("failed" if "failed" in states or "skipped" in states else
+                                 "partial" if "partial" in states else "ok")
+        self.status["finished_at"] = now()
+        self.save()
+        return 0 if self.status["result"] != "failed" else 1
+
+
+def digest(path):
+    return sha256(Path(path).read_bytes()).hexdigest()
+
+
+def read_csv(path):
+    with open(path, encoding="utf-8-sig", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def review_draft(report, normalized_dir, out):
+    """List scored races awaiting approval. Approval-only fields stay null; nothing is inferred."""
+    finals = read_csv(report / "final_races.csv")
+    normalized = {(r["race_date"], r["venue_code"], r["race_number"], r["capture_id"], r["model_id"]): r
+                  for r in read_csv(report / "normalized.csv")}
+    sources = {}
+    for path in sorted(Path(normalized_dir).rglob("pre_race_snapshot.json")):
+        for row in json.loads(path.read_bytes()):
+            sources.setdefault(row["capture_id"], row["source_sha256"])
+    races = []
+    for row in finals:
+        if row["group"] != "all_final" or row["status"] != "scored":
+            continue
+        norm = normalized.get((row["race_date"], row["venue_code"], row["race_number"],
+                               row["capture_id"], row["model_id"]), {})
+        races.append({**{k: row[k] for k in ("race_date", "venue_code", "capture_id", "model_id",
+                                             "model_version", "scheduled_start_at", "cutoff", "score")},
+                      "race_number": int(row["race_number"]),
+                      "adopted_models": json.loads(row["adopted_models"] or "[]"),
+                      "score_100_display": norm.get("normalized_display"),
+                      "source_sha256": sources.get(row["capture_id"]),
+                      **{name: None for name in APPROVAL_ONLY}})
+    draft = {"approval_state": "unapproved_draft", "source_mode": "strict",
+             "final_sha256": digest(report / "final_races.csv"),
+             "normalized_sha256": digest(report / "normalized.csv"),
+             "approved_models": None, "races": races,
+             "note": "Approval-only fields must be filled by the approver. This draft is not an approval."}
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "review-draft.json").write_text(json.dumps(draft, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return len(races)
+
+
+def prerace(args, runner=subprocess.run):
+    run = Run(args.out, "prerace", runner)
+    norm, scores = args.out / "normalized", args.out / "scores"
+    # collection.replay exits 1 when some races failed or had issues; the rest stays usable.
+    run.stage("normalize", ["-m", "collection.replay", "--raw-dir", str(args.raw_dir), "--out", str(norm)],
+              partial_codes=(1,), needs=[args.raw_dir])
+    scores.mkdir(exist_ok=True)
+    frozen = scores / "frozen.jsonl"
+    entry = run.stage("freeze", ["-m", "scoring.seven.replay", "freeze", "--archive", str(norm),
+                                 "--out", str(frozen)], needs=[norm])
+    if entry["state"] == "ok":
+        (scores / "frozen.sha256").write_text(entry["stdout"].splitlines()[-1] + "\n")
+    empty = scores / "no-outcome"
+    empty.mkdir(exist_ok=True)
+    sha = (scores / "frozen.sha256").read_text().strip() if (scores / "frozen.sha256").exists() else ""
+    run.stage("score", ["-m", "scoring.seven.replay", "evaluate", "--frozen", str(frozen), "--sha256", sha,
+                        "--outcome", str(empty), "--out", str(scores / "report")],
+              needs=[scores / "frozen.sha256"])
+    entry = {"stage": "review_draft", "started_at": now()}
+    try:
+        entry.update(state="ok", races=review_draft(scores / "report", norm, args.out / "review"))
+    except (OSError, KeyError, ValueError) as error:
+        entry.update(state="skipped" if isinstance(error, FileNotFoundError) else "failed", reason=str(error))
+    entry["finished_at"] = now()
+    run.status["stages"].append(entry)
+    return run.finish()
+
+
+def publish(args, runner=subprocess.run):
+    run = Run(args.out, "publish", runner)
+    export = args.out / "public-export.json"
+    report = args.scores
+    run.stage("adapt", [str(REVIEW / "seven_public_adapter.py"), "--final", str(report / "final_races.csv"),
+                        "--normalized", str(report / "normalized.csv"), "--reviewed", str(args.reviewed),
+                        "--snapshots", str(args.snapshots), "--out", str(export)],
+              cwd=REVIEW, needs=[args.reviewed, report / "final_races.csv"])
+    command = [str(REVIEW / "publish_official.py"), "--artifact", str(export), "--approval", str(args.approval),
+               "--report", str(args.out / "publish-report.json")]
+    if args.emulator:
+        command.append("--write-emulator")
+    run.stage("publish_dry_run" if not args.emulator else "publish_emulator", command, cwd=REVIEW,
+              needs=[export, args.approval])
+    return run.finish()
+
+
+def results(args, runner=subprocess.run):
+    run = Run(args.out, "results", runner)
+    norm = args.out / "normalized"
+    run.stage("normalize", ["-m", "collection.replay", "--raw-dir", str(args.raw_dir), "--out", str(norm)],
+              partial_codes=(1,), needs=[args.raw_dir])
+    run.stage("evaluate", ["-m", "scoring.seven.replay", "evaluate", "--frozen", str(args.frozen),
+                           "--sha256", args.sha256, "--outcome", str(norm), "--out", str(args.out / "statistics")],
+              needs=[args.frozen, norm])
+    return run.finish()
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="action", required=True)
+    p = sub.add_parser("prerace")
+    p.add_argument("--raw-dir", type=Path, required=True)
+    p.add_argument("--out", type=Path, required=True)
+    p = sub.add_parser("publish")
+    for name in ("scores", "snapshots", "reviewed", "approval", "out"):
+        p.add_argument("--" + name, type=Path, required=True)
+    p.add_argument("--emulator", action="store_true", help="Write to the demo Emulator only")
+    p = sub.add_parser("results")
+    p.add_argument("--raw-dir", type=Path, required=True)
+    p.add_argument("--frozen", type=Path, required=True)
+    p.add_argument("--sha256", required=True)
+    p.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args(argv)
+    return {"prerace": prerace, "publish": publish, "results": results}[args.action](args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

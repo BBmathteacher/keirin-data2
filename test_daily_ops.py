@@ -1,0 +1,133 @@
+import csv
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+
+from daily_ops import run as ops
+
+
+def fake_runner(codes):
+    calls = []
+
+    def runner(command, cwd, capture_output, text):
+        calls.append(command)
+        name = next(c for c in command if c in codes) if any(c in codes for c in command) else None
+        code, stdout = codes.get(name, (0, ""))
+        if "--out" in command and name == "freeze" and code == 0:
+            Path(command[command.index("--out") + 1]).write_text("{}\n")
+        if "--out" in command and name == "collection.replay":
+            Path(command[command.index("--out") + 1]).mkdir(parents=True)
+        return SimpleNamespace(returncode=code, stdout=stdout, stderr="")
+    runner.calls = calls
+    return runner
+
+
+def write_csv(path, rows):
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+class DailyOpsTest(unittest.TestCase):
+    def test_partial_normalization_continues_and_status_is_saved(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = root / "raw"
+            raw.mkdir()
+            args = SimpleNamespace(raw_dir=raw, out=root / "run")
+            runner = fake_runner({"collection.replay": (1, ""), "freeze": (0, "a" * 64)})
+            code = ops.prerace(args, runner)
+            status = json.loads((args.out / "status.json").read_text())
+            stages = {s["stage"]: s["state"] for s in status["stages"]}
+            self.assertEqual(stages["normalize"], "partial")
+            self.assertEqual(stages["freeze"], "ok")
+            self.assertEqual(stages["score"], "ok")
+            self.assertEqual(status["result"], "failed")  # review draft has no report in this stub
+            self.assertEqual(code, 1)
+
+    def test_missing_input_skips_instead_of_running(self):
+        with TemporaryDirectory() as tmp:
+            args = SimpleNamespace(raw_dir=Path(tmp) / "absent", out=Path(tmp) / "run")
+            runner = fake_runner({})
+            self.assertEqual(ops.prerace(args, runner), 1)
+            status = json.loads((args.out / "status.json").read_text())
+            self.assertTrue(all(s["state"] == "skipped" for s in status["stages"]))
+            self.assertEqual(runner.calls, [])
+
+    def test_review_draft_never_fills_approval_fields(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            report, norm = root / "report", root / "norm" / "2026-12-07" / "01" / "01"
+            report.mkdir()
+            norm.mkdir(parents=True)
+            key = dict(race_date="2026-12-07", venue_code="01", race_number="1", capture_id="c" * 64,
+                       model_id="s_escape", model_version="1.0")
+            write_csv(report / "final_races.csv", [
+                key | dict(group="all_final", status="scored", adopted_models='["s_escape"]', score="0",
+                           scheduled_start_at="2026-12-07T11:00:00+09:00", cutoff="2026-12-07T08:00:00+09:00"),
+                key | dict(race_number="2", group="all_final", status="pending", adopted_models="[]", score="",
+                           scheduled_start_at="", cutoff="")])
+            write_csv(report / "normalized.csv", [key | dict(normalized_display="0.00")])
+            (norm / "pre_race_snapshot.json").write_text(json.dumps([{"capture_id": "c" * 64,
+                                                                       "source_sha256": "d" * 64}]))
+            self.assertEqual(ops.review_draft(report, root / "norm", root / "review"), 1)
+            draft = json.loads((root / "review" / "review-draft.json").read_text())
+            race = draft["races"][0]
+            self.assertEqual(draft["approval_state"], "unapproved_draft")
+            self.assertIsNone(draft["approved_models"])
+            self.assertTrue(all(race[name] is None for name in ops.APPROVAL_ONLY))
+            self.assertEqual(race["score"], "0")  # measured zero is kept, not treated as missing
+            self.assertEqual(race["source_sha256"], "d" * 64)
+
+
+FAKE_REQUESTS = '''
+class RequestException(Exception):
+    pass
+class R:
+    def __init__(self, url, content):
+        self.url, self.content, self.status_code = url, content.encode(), 200
+    def raise_for_status(self):
+        pass
+def get(url, timeout=None):
+    if url.endswith("/kaisai/"):
+        return R(url, '<a href="/a/racecard/01202612070100/">A</a><a href="/b/racecard/02202612070100/">B</a>')
+    if "racecard/0220" in url:
+        raise RequestException("card fail")
+    if "racecard" in url:
+        return R(url, '<a href="/a/racedetail/012026120701000001/">1</a>'
+                      '<a href="/a/racedetail/012026120701000002/">2</a>')
+    if url.endswith("0002/"):
+        raise RequestException("detail fail")
+    return R(url, "<table><tr><td>1</td></tr></table>")
+'''
+
+
+class CollectorPartialFailureTest(unittest.TestCase):
+    def test_partial_failures_are_recorded_without_stopping(self):
+        import os
+        import subprocess
+        import sys
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake = root / "fake"
+            fake.mkdir()
+            (fake / "requests.py").write_text(FAKE_REQUESTS)
+            (fake / "time.py").write_text("def sleep(_):\n    pass\n")
+            work = root / "work"
+            work.mkdir()
+            env = dict(os.environ, PYTHONPATH=str(fake), TARGET_DATE="2026-12-07", PYTHONDONTWRITEBYTECODE="1")
+            done = subprocess.run([sys.executable, str(Path(__file__).with_name("main.py"))], cwd=work, env=env,
+                                  capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            status = json.loads((work / "collection_status.json").read_text())
+            self.assertEqual((status["result"], status["card_errors"], status["detail_saved"],
+                              status["detail_failed"]), ("partial", 1, 1, 1))
+            manifest = json.loads((work / "detail_raw" / "manifest.json").read_text())
+            self.assertEqual([m["status"] for m in manifest], ["raw_only_unverified", "error"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,164 @@
+name: KR Analytics daily operations
+
+# JST schedule (cron is UTC):
+#   07:30 JST  pre-race collection, verification and scoring (morning/day)
+#   12:00 JST  pre-race collection, verification and scoring (night/midnight)
+#   01:00 JST  previous day's official results and statistics
+# The schedule stays inert until the repository variable KR_DAILY_SCHEDULE_ENABLED is "true".
+# Live collection additionally requires KR_LIVE_SOURCE_APPROVED == "true" (terms of use review).
+# Publication to the site needs an approved review and approval ledger; this workflow only
+# produces the unapproved review draft and never writes to production Firestore.
+on:
+  schedule:
+    - cron: "30 22 * * *"
+    - cron: "0 3 * * *"
+    - cron: "0 16 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "prerace or results"
+        type: choice
+        options: [prerace, results]
+        default: prerace
+      target_date:
+        description: "JST race date (YYYY-MM-DD). Default: today for prerace, yesterday for results"
+        type: string
+      raw_run_id:
+        description: "Reuse collector output (connection-result artifact) from this run instead of collecting live"
+        type: string
+      frozen_run_id:
+        description: "results mode: KR daily operations run whose frozen pre-race scores are evaluated"
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: kr-daily-ops
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.KR_DAILY_SCHEDULE_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      TZ: Asia/Tokyo
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+
+      - name: Resolve mode and date
+        id: plan
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          MODE: ${{ inputs.mode }}
+          TARGET: ${{ inputs.target_date }}
+        shell: bash
+        run: |
+          mode="${MODE:-prerace}"
+          if [ "$SCHEDULE" = "0 16 * * *" ]; then mode=results; fi
+          if [ -z "$TARGET" ]; then
+            if [ "$mode" = results ]; then TARGET=$(date -d yesterday +%F); else TARGET=$(date +%F); fi
+          fi
+          [[ "$TARGET" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "invalid target_date"; exit 1; }
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "date=$TARGET" >> "$GITHUB_OUTPUT"
+          echo "Mode $mode for $TARGET (JST)"
+
+      - name: Obtain collector output
+        env:
+          RAW_RUN: ${{ inputs.raw_run_id }}
+          SOURCE_APPROVED: ${{ vars.KR_LIVE_SOURCE_APPROVED }}
+          TARGET_DATE: ${{ steps.plan.outputs.date }}
+          MODE: ${{ steps.plan.outputs.mode }}
+        shell: bash
+        run: |
+          mkdir -p raw
+          if [ -n "$RAW_RUN" ]; then
+            [[ "$RAW_RUN" =~ ^[0-9]+$ ]] || { echo "invalid raw_run_id"; exit 1; }
+            gh run download "$RAW_RUN" -R "$GITHUB_REPOSITORY" --name connection-result --dir raw
+          elif [ "$SOURCE_APPROVED" = "true" ]; then
+            if [ "$MODE" = results ]; then export HISTORICAL_LIST=1; fi
+            (cd raw && python ../main.py)
+          else
+            echo "::error::Live collection is disabled until the data source terms are approved (KR_LIVE_SOURCE_APPROVED)."
+            exit 1
+          fi
+
+      - name: Verify and score pre-race data
+        if: ${{ steps.plan.outputs.mode == 'prerace' }}
+        run: python -m daily_ops.run prerace --raw-dir raw --out out
+
+      - name: Locate frozen pre-race scores
+        if: ${{ steps.plan.outputs.mode == 'results' }}
+        env:
+          FROZEN_RUN: ${{ inputs.frozen_run_id }}
+          TARGET_DATE: ${{ steps.plan.outputs.date }}
+        shell: bash
+        run: |
+          mkdir -p frozen
+          if [ -n "$FROZEN_RUN" ]; then
+            [[ "$FROZEN_RUN" =~ ^[0-9]+$ ]] || { echo "invalid frozen_run_id"; exit 1; }
+            runs="$FROZEN_RUN"
+          else
+            # Pre-race runs of this workflow on the target JST date (07:30 and 12:00).
+            runs=$(gh run list -R "$GITHUB_REPOSITORY" --workflow kr-daily-ops.yml -L 50 \
+              --json databaseId,createdAt --jq ".[] | select((.createdAt | fromdate | . + 32400 | strftime(\"%Y-%m-%d\")) == \"$TARGET_DATE\") | .databaseId")
+          fi
+          for id in $runs; do
+            gh run download "$id" -R "$GITHUB_REPOSITORY" --name "kr-daily-prerace-$TARGET_DATE" --dir "frozen/$id" || true
+          done
+          ls frozen
+
+      - name: Evaluate results against each frozen pre-race run
+        if: ${{ steps.plan.outputs.mode == 'results' }}
+        shell: bash
+        run: |
+          status=0
+          mkdir -p out
+          found=0
+          for dir in frozen/*/; do
+            id=$(basename "$dir")
+            scores="$dir/out/scores"
+            [ -f "$scores/frozen.sha256" ] || continue
+            found=1
+            python -m daily_ops.run results --raw-dir raw --frozen "$scores/frozen.jsonl" \
+              --sha256 "$(cat "$scores/frozen.sha256")" --out "out/$id" || status=1
+          done
+          [ "$found" = 1 ] || { echo "::error::No frozen pre-race scores found for this date"; exit 1; }
+          exit $status
+
+      - name: Save run outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kr-daily-${{ steps.plan.outputs.mode }}-${{ steps.plan.outputs.date }}
+          if-no-files-found: warn
+          retention-days: 90
+          path: |
+            out/
+            raw/collection_status.json
+            raw/collection_errors.csv
+            raw/race_urls.csv
+
+      - name: Save collector output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: connection-result-${{ github.run_id }}
+          if-no-files-found: ignore
+          retention-days: 90
+          path: |
+            raw/response.html
+            raw/race_urls.csv
+            raw/collection_errors.csv
+            raw/detail_raw/
+            raw/card_raw/

@@ -88,7 +88,7 @@ for card_url in sorted(cards):
         print(card_url, "race links:", len(found))
         if not found:
             errors.append({"card_url": card_url, "error": "No race detail links"})
-    except requests.RequestException as e:
+    except (requests.RequestException, OSError, ValueError, AttributeError) as e:
         errors.append({"card_url": card_url, "error": str(e)})
 for filename, fields, records in [
     ("race_urls.csv", ["race_url","race_id","card_url","collected_at"], rows.values()),
@@ -99,8 +99,9 @@ for filename, fields, records in [
         writer.writeheader()
         writer.writerows(records)
 print("Unique race URLs:", len(rows), "Errors:", len(errors))
-if not cards or not rows or errors:
-    raise RuntimeError("Incomplete discovery; inspect collection_errors.csv")
+# Partial discovery errors are recorded in collection_errors.csv; collection continues for the rest.
+if not cards or not rows:
+    raise RuntimeError("No races discovered; inspect collection_errors.csv")
 
 out = Path("detail_raw")
 out.mkdir(exist_ok=True)
@@ -117,8 +118,18 @@ for row in rows.values():
         (out / (rid + ".json")).write_text(json.dumps(tables, ensure_ascii=False), encoding="utf-8")
         manifest.append({"race_id":rid,"source":res.url,"fetched_at":datetime.now(timezone.utc).isoformat(),"tables":len(tables),"status":"raw_only_unverified"})
         print(rid, "tables:", len(tables))
-    except requests.RequestException as e:
+    except (requests.RequestException, OSError, ValueError, AttributeError) as e:
         manifest.append({"race_id":row["race_id"],"source":row["race_url"],"status":"error","error":str(e)})
+    # Save after every race so an interrupted run keeps everything collected so far.
+    tmp = out / "manifest.json.tmp"
+    tmp.write_text(json.dumps(manifest, ensure_ascii=False,indent=2),encoding="utf-8")
+    tmp.replace(out / "manifest.json")
 (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False,indent=2),encoding="utf-8")
-if any(x["status"]=="error" or not x.get("tables") for x in manifest):
-    raise RuntimeError("Detail collection incomplete")
+failed = [x for x in manifest if x["status"]=="error" or not x.get("tables")]
+status = {"target_date": str(target), "cards": len(cards), "races": len(rows), "card_errors": len(errors),
+          "detail_saved": len(manifest) - len(failed), "detail_failed": len(failed),
+          "result": "ok" if not errors and not failed else ("failed" if len(failed) == len(manifest) else "partial")}
+Path("collection_status.json").write_text(json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")
+print("Collection status:", status)
+if status["result"] == "failed":
+    raise RuntimeError("Detail collection failed for every race")
