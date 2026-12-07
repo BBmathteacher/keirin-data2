@@ -101,6 +101,19 @@ jobs:
             cp "$RUNNER_TEMP/results-$id/status.json" "step5/results-$id/"
             cp "$RUNNER_TEMP/results-$id/statistics/validation.json" "step5/results-$id/" || true
           done
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for kind in ("prerace", "results"):
+              for path in sorted(Path("step5").glob(f"{kind}-*/status.json")):
+                  s = json.loads(path.read_text())
+                  extra = {x["stage"]: x.get("races") for x in s["stages"] if "races" in x}
+                  print(path.parent.name, s["result"], [(x["stage"], x["state"]) for x in s["stages"]], extra)
+          for path in sorted(Path("step5").glob("results-*/validation.json")):
+              v = json.loads(path.read_text())
+              print(path.parent.name, {k: v[k] for k in ("result_races", "payout_races", "valid_virtual_bets")},
+                    "matched:", v["matched_by_group"])
+          PY
 
       - name: Save verification summary
         if: always()
