@@ -189,6 +189,7 @@ def diagnose(raw, normalized, reference):
     from collections import Counter
     pages = originals(raw)
     pairs, reasons, headers, titles = Counter(), Counter(), Counter(), Counter()
+    spans, rowshape, fills = Counter(), Counter(), Counter()
     for rows in snapshots(normalized):
         first, group = rows[0], group_of(rows)
         page = pages.get(first["source_sha256"])
@@ -202,11 +203,27 @@ def diagnose(raw, normalized, reference):
         soup = BeautifulSoup(page.read_bytes(), "html.parser", from_encoding="utf-8")
         title = soup.select_one(".racecard_header h2.title")
         titles[repr([(c.name or "text") for c in title.children]) if title else "none"] += 1
+        # Labels around the title that look like a race class (級, 予選, 決勝, 選抜, 特選, 一般).
+        header = soup.select_one(".racecard_header")
+        for node in header.find_all(True) if header else []:
+            own = nfkc(" ".join(t for t in node.find_all(string=True, recursive=False)))
+            if own and re.search(r"級|予選|決勝|選抜|特選|一般|チャレンジ", own) and len(own) <= 20:
+                spans[(node.name, " ".join(node.get("class", [])), own)] += 1
+        for table in tables:
+            if table and any("選手コメント" in nfkc(c) for c in table[0]):
+                shape = tuple(len(row) for row in table[1:])
+                cars = tuple(next((i for i, c in enumerate(row) if re.fullmatch(r"[1-9]", nfkc(c))), None)
+                             for row in table[1:])
+                filled = tuple(sum(1 for c in row if nfkc(c)) for row in table[1:])
+                rowshape[(shape, cars)] += 1
+                fills[filled] += 1
         _, race_type, _, evidence = page_facts(page.read_bytes(), tables, {r["car_number"] for r in rows}, group)
         pairs[(group, race_type, (reference.get(group, {}).get(first["capture_id"]) or {}).get("race_type"))] += 1
         reasons[evidence.split("ジカ競り=")[-1][:12]] += 1
     for name, counter in (("race_type auto/confirmed", pairs), ("contest reason", reasons),
-                          ("comment tables", headers), ("title children", titles)):
+                          ("comment tables", headers), ("title children", titles),
+                          ("header class labels", spans), ("comment rows: lengths and first single-digit cell", rowshape),
+                          ("comment rows: non-empty cells", fills)):
         print("##", name)
         for key, count in counter.most_common(25):
             print(count, key)
