@@ -173,6 +173,12 @@ jobs:
                 f"{counts.get('unscored')} | {(root / 'approval.json').exists()} | {status['result']} ranks {counts.get('ranks')} "
                 f"all checks passed {counts.get('all_checks_passed')} "
                 f"{[(x['stage'], x['state']) for x in status['stages']]} failed checks {dict(failed)} |")
+          import re
+          errors = Counter(re.sub(r":[0-9]+:", ":<car>:", r["checks"]["error"])[:120]
+                           for r in (json.loads(history.read_text())["races"] if history.exists() else [])
+                           if r["decision"] != "unscored" and "error" in r["checks"])
+          if errors:
+              print(f"\nCheck errors {sys.argv[2]}: {dict(errors)}\n")
           PY
             for f in "$RUNNER_TEMP/auto-$id"/logs/*.err; do
               if [ -s "$f" ]; then echo "--- $(basename "$f")"; tail -n 5 "$f"; fi
