@@ -64,3 +64,8 @@ python -m daily_ops.run publish --scores out/scores/report --snapshots out/norma
 - ランクの決定方法。公開契約ではランクは承認資料で与える。点数からランクを決める基準は仕様にない。
 - 07:30と12:00の両方で発走前に取得したレースについて、どちらの取得を正とするか。現在は実行ごとに別々に評価する。
 - 二車単の方向、FⅡへの適用（保留のまま）。
+
+## STEP 5での追加（詳細は [STEP 5 検証結果](step5-emulator-verification.md)）
+
+- 公開は2段階。`--approval` なしで実行すると公開投影 `public-export.json` を作って停止し、そのSHA-256を `status.json` の `public_export_sha256` に記録する。承認担当がこの値を承認台帳に記載してから、`--approval` 付きで再実行する。
+- prerace は日ごとに確認済みの注記を `--s-annotations`、`--a12-annotations`、`--challenge-annotations` で受け取る。指定がなければ注記なしとして扱い、確認が必要なレースは未採点のままにする。
