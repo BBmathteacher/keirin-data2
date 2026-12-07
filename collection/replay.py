@@ -13,7 +13,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from bs4 import BeautifulSoup
 
-from collection.kdreams import FIELDS, identity, normalize, parse
+from collection import netkeirin
+from collection.kdreams import FIELDS, identity, normalize, parse as kdreams_parse
 from provenance import inspect
 from research_archive import result_tables
 from run_pipeline import extract_race, has_results
@@ -33,6 +34,10 @@ SCHEMAS["payout"] = (*META, "ticket_type", "detail_id", "combination", "combinat
 COMPARE_FIELDS = ("race_id", "record_type", "car_number", "field", "legacy", "structured", "reason")
 NUMBER_FIELDS = frozenset(FIELDS) - {"name", "prefecture", "grade", "line"}
 DECIMAL_FIELDS = {"score", "win", "top2", "top3"}
+
+
+class NoLegacy(Exception):
+    """The legacy comparison exists for K Dreams archives only."""
 
 
 def encoded(value):
@@ -59,6 +64,12 @@ def timestamp(value):
 
 def verify_source(url, key):
     parsed = urlsplit(url)
+    if parsed.scheme == "https" and parsed.netloc == netkeirin.HOST:
+        ids = parse_qs(parsed.query).get("race_id", [])
+        kind = re.fullmatch(r"/race/(entry|result)/", parsed.path)
+        if not kind or len(ids) != 1 or netkeirin.race_key(ids[0]) != key:
+            raise ValueError("source URL and manifest race keys differ")
+        return kind[1] == "result"
     match = re.fullmatch(r"/[^/]+/racedetail/([0-9]+)/", parsed.path)
     if parsed.scheme != "https" or parsed.netloc != "keirin.kdreams.jp" or not match:
         raise ValueError("unrecognized source URL")
@@ -79,6 +90,8 @@ def structured(entry, key, html, page, tables):
     source = entry["source"]
     result_url = verify_source(source, key)
     captured = timestamp(entry.get("fetched_at"))
+    netkeirin_source = urlsplit(source).netloc == netkeirin.HOST
+    parse = netkeirin.parse if netkeirin_source else kdreams_parse
     metadata, cards, finishes, payouts, verified, issues = parse(page, key, source, captured)
     declared_start = entry.get("start_at")
     if declared_start and (timestamp(declared_start) is None or
@@ -89,7 +102,7 @@ def structured(entry, key, html, page, tables):
     starts = timestamp(metadata["start_at"])
     if not captured:
         eligibility = "capture_time_unverified"
-    elif result_evidence or page.select_one(".result_table, .refund_table"):
+    elif result_evidence or page.select_one(".result_table, .refund_table, #All_Result_Table, .Payout_Detail_Table"):
         eligibility = "result_page"
     elif starts and captured >= starts:
         eligibility = "observed_after_start"
@@ -105,7 +118,7 @@ def structured(entry, key, html, page, tables):
                                  if capture_time is None else None, digest]).encode()).hexdigest()
     common = dict(schema_version="1", race_date=key[0], venue_code=key[1], race_number=int(key[2]),
                   source_url=source, captured_at=capture_time, capture_id=capture_id,
-                  source_sha256=digest, parser_version=PARSER_VERSION)
+                  source_sha256=digest, parser_version=netkeirin.PARSER_VERSION if netkeirin_source else PARSER_VERSION)
     records = {kind: [] for kind in TYPES}
     kind = TYPES[0] if eligibility == "verified_pre_race" else TYPES[1]
     for row in cards:
@@ -113,12 +126,12 @@ def structured(entry, key, html, page, tables):
                     for field in FIELDS}
         if features["score_rank"]["status"] == "derived":
             features["score_rank"].update(method="competition_rank_descending",
-                                          input_capture_id=capture_id, parser_version=PARSER_VERSION)
+                                          input_capture_id=capture_id, parser_version=common["parser_version"])
         records[kind].append(dict(common, record_type=kind, car_number=int(row["car"]),
                                   scheduled_start_at=metadata["start_at"] or None,
                                   eligibility=eligibility, withdrawn=row["withdrawn"], features=features))
     # A numeric placement in the site's results table is evidence of a published result.
-    if any(row["place"].isdecimal() for row in finishes) or result_evidence or page.select_one(".refund_table"):
+    if any(row["place"].isdecimal() for row in finishes) or result_evidence or page.select_one(".refund_table, .Payout_Detail_Table"):
         statuses = {"失": "disqualified", "失格": "disqualified", "欠": "withdrawn",
                     "欠車": "withdrawn", "落": "did_not_finish", "落車": "did_not_finish",
                     "棄": "did_not_finish", "棄権": "did_not_finish", "中止": "cancelled"}
@@ -293,12 +306,16 @@ def process(detail, entry, key, output):
     comparison = Counter()
     archived_tables = detail / (race_id + ".json")
     try:
+        if urlsplit(entry["source"]).netloc == netkeirin.HOST:
+            raise NoLegacy
         legacy_tables = json.loads(archived_tables.read_text(encoding="utf-8")) if archived_tables.is_file() else tables
         previous = extract_race(detail, entry, legacy_tables)
         if len({row["car"] for row in previous}) != len(previous):
             raise ValueError("duplicate legacy racecard car")
         old_results = result_tables(legacy_tables)
         differences = compare(race_id, previous, old_results, records, comparison)
+    except NoLegacy:
+        differences = []  # the legacy comparison exists for K Dreams archives only
     except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
         issues["legacy"] = str(exc)
         differences = []

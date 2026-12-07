@@ -10,6 +10,7 @@ import re
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
+from collection import netkeirin
 from collection.kdreams import FIELDS, identity
 from provenance import timestamp
 
@@ -119,13 +120,22 @@ def snapshot_context(rows, cutoff):
                 date.fromisoformat(race[0]) != start.astimezone(ZoneInfo("Asia/Tokyo")).date()):
             raise ValueError("invalid race key or scheduled date")
         url = urlsplit(row["source_url"])
-        match = re.fullmatch(r"/[^/]+/racedetail/([0-9]+)/", url.path)
-        if (url.scheme != "https" or url.netloc != "keirin.kdreams.jp" or match is None or
-                any(value.lower() == "result" for value in parse_qs(url.query).get("pageType", []))):
-            raise ValueError("source must be a pre-race racecard URL")
-        key = identity(match[1])
-        if race != (key["date"], key["venue_code"], int(key["race_number"])):
-            raise ValueError("race key does not match source URL")
+        if url.scheme == "https" and url.netloc == netkeirin.HOST:
+            # netkeirin race card (2026-12-07 source change): /race/entry/?race_id=YYYYMMDDVVRR
+            ids = parse_qs(url.query).get("race_id", [])
+            if url.path != "/race/entry/" or len(ids) != 1:
+                raise ValueError("source must be a pre-race racecard URL")
+            day, venue, number = netkeirin.race_key(ids[0])
+            if race != (day, venue, int(number)):
+                raise ValueError("race key does not match source URL")
+        else:
+            match = re.fullmatch(r"/[^/]+/racedetail/([0-9]+)/", url.path)
+            if (url.scheme != "https" or url.netloc != "keirin.kdreams.jp" or match is None or
+                    any(value.lower() == "result" for value in parse_qs(url.query).get("pageType", []))):
+                raise ValueError("source must be a pre-race racecard URL")
+            key = identity(match[1])
+            if race != (key["date"], key["venue_code"], int(key["race_number"])):
+                raise ValueError("race key does not match source URL")
         if any(not re.fullmatch("[a-f0-9]{64}", row[name]) for name in ("capture_id", "source_sha256")):
             raise ValueError("invalid capture identity or original digest")
         candidate_context = (*race, row["capture_id"], row["source_sha256"], row["source_url"],

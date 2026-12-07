@@ -163,6 +163,11 @@ if __name__ == "__main__":
     parser.add_argument("--artifact", type=Path, required=True)
     parser.add_argument("--approved-sha256", required=True)
     parser.add_argument("--write-emulator", action="store_true")
+    parser.add_argument("--write-production", action="store_true", help="kr-publisher, administrator-only data")
     args = parser.parse_args()
-    print(json.dumps(publish(args.artifact.read_bytes(), args.approved_sha256,
-                             ResultStore() if args.write_emulator else None), ensure_ascii=False, indent=2))
+    if args.write_production:
+        from production_store import production
+        target = production(ResultStore)()
+    else:
+        target = ResultStore() if args.write_emulator else None
+    print(json.dumps(publish(args.artifact.read_bytes(), args.approved_sha256, target), ensure_ascii=False, indent=2))

@@ -97,8 +97,16 @@ def main():
     parser.add_argument("--draft", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--write-emulator", action="store_true")
+    parser.add_argument("--write-production", action="store_true", help="kr-publisher, administrator-only data")
     args = parser.parse_args()
-    result = store(json.loads(args.draft.read_bytes()), InternalEmulator() if args.write_emulator else None)
+    if args.write_production:
+        from production_store import production
+        target = production(InternalEmulator)()
+    else:
+        target = InternalEmulator() if args.write_emulator else None
+    result = store(json.loads(args.draft.read_bytes()), target)
+    if args.write_production:
+        result["mode"] = "production"
     with args.report.open("x", encoding="utf-8") as out:
         json.dump(result, out, ensure_ascii=False, indent=2)
 

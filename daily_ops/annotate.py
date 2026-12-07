@@ -16,7 +16,11 @@ from pathlib import Path
 import re
 import unicodedata
 
+from urllib.parse import urlsplit
+
 from bs4 import BeautifulSoup
+
+from collection import netkeirin
 
 VERSION = "auto-annotation-1"
 FIELDS = ("capture_id", "source_sha256", "meeting", "race_type", "contest", "evidence")
@@ -78,20 +82,27 @@ def comments(tables):
     return found
 
 
-def page_facts(html, tables, cars, group):
+def page_facts(html, tables, cars, group, source="kdreams"):
     """meeting, race_type, contest (True / False / None) and the evidence wording."""
     page = BeautifulSoup(html, "html.parser", from_encoding="utf-8")
-    badge = page.select_one(".raceinfo_contents-title .icon_grade")
-    meeting = nfkc(badge.get_text(strip=True)) if badge else ""
-    meeting = MEETINGS.get(meeting, meeting) or None
-    # The race class label of the racecard header (for example A級特予選, S級準決勝, チャレンジ予選).
-    status = page.select_one(".racecard_header span.status")
-    race_type = nfkc(status.get_text(strip=True)) if status else ""
+    if source == "netkeirin":
+        meeting, race_type, line_text = netkeirin.facts(page)
+        race_type = race_type or ""
+        lined = {c for g in netkeirin.line_groups(page) for c in g}
+        said = netkeirin.comments(page)
+    else:
+        badge = page.select_one(".raceinfo_contents-title .icon_grade")
+        meeting = nfkc(badge.get_text(strip=True)) if badge else ""
+        meeting = MEETINGS.get(meeting, meeting) or None
+        # The race class label of the racecard header (for example A級特予選, S級準決勝, チャレンジ予選).
+        status = page.select_one(".racecard_header span.status")
+        race_type = nfkc(status.get_text(strip=True)) if status else ""
+        lined, line_text = line_cars(page)
+        said = comments(tables)
     if group == "challenge":
         # The challenge engine reads the bare round (予選, 一般, 選抜, 準決勝, 決勝).
-        race_type = race_type.removeprefix("A級").removeprefix("チャレンジ").strip()
-    lined, line_text = line_cars(page)
-    said = comments(tables)
+        # netkeirin writes A級チャレンジ rounds as "A級チ一般" and the like.
+        race_type = race_type.removeprefix("A級").removeprefix("チャレンジ").removeprefix("チ").strip()
     texts = [line_text, *said.values()]
     explicit = sorted({m.group(0) for t in texts for m in CONTEST.finditer(t)})
     vague = sorted({m.group(0) for t in texts for m in AMBIGUOUS.finditer(t)})
@@ -151,7 +162,8 @@ def annotate(raw, normalized, overrides=None):
         tables_path = page.with_suffix(".json")
         tables = json.loads(tables_path.read_text(encoding="utf-8")) if tables_path.exists() else []
         cars = {row["car_number"] for row in rows}
-        meeting, race_type, contest, evidence = page_facts(page.read_bytes(), tables, cars, group)
+        source = "netkeirin" if urlsplit(first.get("source_url") or "").netloc == netkeirin.HOST else "kdreams"
+        meeting, race_type, contest, evidence = page_facts(page.read_bytes(), tables, cars, group, source)
         note = dict(capture_id=first["capture_id"], source_sha256=first["source_sha256"], meeting=meeting,
                     race_type=race_type, contest=contest, evidence=evidence)
         override = overrides.pop(first["capture_id"], None)

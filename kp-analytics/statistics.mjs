@@ -97,8 +97,9 @@ export function policyReady(policy) {
     typeof policy.effective_from === "string" && validDate(policy.effective_from);
 }
 
-function stake(policy, kind, day) {
-  const amount = policy?.stakes?.[kind];
+// Per ticket (one combination), as before. A policy with rank_stakes buys by rank instead of by ticket type.
+function stake(policy, kind, day, rank) {
+  const amount = policy?.rank_stakes ? policy.rank_stakes[rank] : policy?.stakes?.[kind];
   return policyReady(policy) && day >= policy.effective_from &&
     yen(amount) && amount > 0 && amount % 100 === 0 ? amount : null;
 }
@@ -116,7 +117,7 @@ function measures(rows, policy) {
     eligible++;
     if (row.outcome === "hit") hits++;
     scores.set(row.race_date + "/" + row.race_key, row.score);
-    const amount = stake(policy, row.ticket_type, row.race_date);
+    const amount = stake(policy, row.ticket_type, row.race_date, row.rank);
     if (amount === null || !yen(row.payout)) {
       incomplete = true;
       continue;

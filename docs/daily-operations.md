@@ -1,5 +1,12 @@
 # KR Analytics 日次運用（STEP 3・4）
 
+> 2026-12-07 更新: 取得元を netkeirin に移行（`collection/netkeirin.py`、`collection/netkeirin_collect.py`）。
+> ワークフローは 収集 → 検証・採点 → 自動承認 → 管理者専用Firestore（朝・昼）、確定結果・払戻金 → 管理者専用Firestore（翌1:00）を1ジョブで処理する。
+> 成果物（Artifacts）は保存せず、ログは工程の状態と件数のみ。実行後に runner 上の原本を削除する。
+> 手動実行の既定はドライラン（`production=false`）。定時実行は `KR_DAILY_SCHEDULE_ENABLED=true` のときだけ動き、本番に書き込む。
+> `KR_LIVE_SOURCE_APPROVED` と `raw_run_id`・`frozen_run_id` は廃止。的中率・回収率は画面側で分析・結果の両ドキュメントから集計する。
+> 以下の旧記述（main.py、Kドリームス）は経緯として残す。
+
 対象ブランチ: `integration/kr-daily-ops`。mainへの統合、本番デプロイ、Firestore Rules変更は未実施（承認制）。
 
 ## 処理の流れ
