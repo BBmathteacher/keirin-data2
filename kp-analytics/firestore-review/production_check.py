@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import re
 import sys
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -40,7 +41,16 @@ def main():
     parser.add_argument("--expect-rules", choices=("deny_all", "production"), required=True)
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
-    project = os.environ["FIREBASE_PROJECT_ID"]
+    project = os.environ.get("FIREBASE_PROJECT_ID", "").strip()
+    # A secret value must never reach a URL, a log line or an error message. Stop before any request
+    # when the project ID secret does not look like a project ID (for example a pasted key file).
+    if not re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", project):
+        report = {"result": "failed", "writes": "none", "requests": 0,
+                  "error": "FIREBASE_PROJECT_ID secret is not a project ID (expected lowercase letters, digits, "
+                           "hyphens; for example analytics-57b49). Value not shown."}
+        args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 1
     day = args.day or datetime.now(ZoneInfo("Asia/Tokyo")).date().isoformat()
     report = {"checked_at": datetime.now(timezone.utc).isoformat(), "project": project, "day": day,
               "writes": "none", "checks": {}}
@@ -85,5 +95,16 @@ def main():
     return 0 if report["result"] == "ok" else 1
 
 
+def guarded():
+    """Only the exception type is ever printed, so no secret can appear in the log."""
+    try:
+        return main()
+    except SystemExit:
+        raise
+    except BaseException as error:  # noqa: BLE001
+        print(f"production check stopped: {type(error).__name__} (details withheld)")
+        return 1
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(guarded())
