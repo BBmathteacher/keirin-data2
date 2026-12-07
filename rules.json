@@ -1,0 +1,72 @@
+{
+  "version": "0.5-draft",
+  "confirmed_complete": false,
+  "metrics": {
+    "lead_top3": {
+      "threshold": 75,
+      "base": 10,
+      "step": 3,
+      "min_adjust": 0,
+      "max_adjust": 5
+    },
+    "lead_win": {
+      "threshold": 40,
+      "base": 10,
+      "step": 5,
+      "min_adjust": 0,
+      "max_adjust": 5
+    },
+    "second_top3": {
+      "threshold": 50,
+      "base": 10,
+      "step": 5,
+      "min_adjust": -10,
+      "max_adjust": 10
+    }
+  },
+  "minimum_escape": 5,
+  "second_rank_points": {
+    "1": 20,
+    "2": 15,
+    "3": 10,
+    "4": 5,
+    "other": 0
+  },
+  "provisional": true,
+  "line": {
+    "three": 5,
+    "four_plus": 10,
+    "escape_max": -5,
+    "rank_first": -5,
+    "win_base": -5,
+    "win_threshold": 40,
+    "win_step": 5,
+    "win_extra_cap": 5,
+    "young_each": -5,
+    "solo": -5,
+    "contest": -20
+  },
+  "context": {
+    "bank_tier_points": {
+      "positive": 20,
+      "negative": -10,
+      "mild_negative": -5,
+      "neutral": 0
+    },
+    "bank_tiers": {
+      "防府": "positive",
+      "四日市": "negative",
+      "松阪": "mild_negative"
+    },
+    "race_points": {
+      "予選": 10,
+      "準決勝": 5,
+      "一般": 5,
+      "選抜": 5
+    }
+  },
+  "aggregation": {
+    "mode": "research_only",
+    "allow_final": false
+  }
+}

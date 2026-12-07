@@ -1,0 +1,170 @@
+{
+  "07cf8649a6b77d61a77bdd44e023cd1d4a4e5d63432d269893e02e60012dcb1a": {
+    "capture_id": "07cf8649a6b77d61a77bdd44e023cd1d4a4e5d63432d269893e02e60012dcb1a",
+    "contest": null,
+    "evidence": "保存済み発走前原本の開催区分・レース区分。",
+    "meeting": "F1",
+    "race_type": "S級選抜",
+    "source_sha256": "f8883d64759a454ec1bdafac5e8168b929bf502f05f9fa78c9dfb84c22dcf4cd"
+  },
+  "09026793a19fceab402e9eee912d03362e3e9ee5cab2977fe7249bbc73a9c74b": {
+    "capture_id": "09026793a19fceab402e9eee912d03362e3e9ee5cab2977fe7249bbc73a9c74b",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級準決勝",
+    "source_sha256": "edbeeaf6658ab1213c49fe6f85b71ef0d0cba0ca36402f20cd9393ad49b2c279"
+  },
+  "1703c467a9427e4a28abd952615f6bd8383b9553a4565632a9554e879482c9ed": {
+    "capture_id": "1703c467a9427e4a28abd952615f6bd8383b9553a4565632a9554e879482c9ed",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級一般",
+    "source_sha256": "ebd852389a8ff86d63f30dd1ab8fe860a68cc65a6a1c50df9d7dc1efeb0ff7f3"
+  },
+  "30650a968215f6c5397caca25cd27e1c828c360e916cfc5a6616af21a83d460b": {
+    "capture_id": "30650a968215f6c5397caca25cd27e1c828c360e916cfc5a6616af21a83d460b",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級特選",
+    "source_sha256": "65b11a925b068b519a2554bd132af0026ef414617e9001603312dcb7bc8c5346"
+  },
+  "34a0ef05572e06f0c4dd24120963fd048168749ea985b363fa5442a158e0759d": {
+    "capture_id": "34a0ef05572e06f0c4dd24120963fd048168749ea985b363fa5442a158e0759d",
+    "contest": null,
+    "evidence": "保存済み発走前原本の開催区分・レース区分。",
+    "meeting": "F1",
+    "race_type": "S級準決勝",
+    "source_sha256": "c4bea1bd839b30227a994980cbcbd8ff15fd1965ba09d094c6282e111dea4a36"
+  },
+  "36f66ed759f1839162bfb9a1b0c831fb83d9c63e5c362cac974f93d8a1759d5c": {
+    "capture_id": "36f66ed759f1839162bfb9a1b0c831fb83d9c63e5c362cac974f93d8a1759d5c",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級一般",
+    "source_sha256": "5a996042b5f7f7c30ce881ded5ada6fe39da4d14f4fe48a6d536930fefcd57ef"
+  },
+  "397f41d6b8ad9b44744b2d42e25b78efefed0697a19a447b2c225549dd2e3306": {
+    "capture_id": "397f41d6b8ad9b44744b2d42e25b78efefed0697a19a447b2c225549dd2e3306",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級一般",
+    "source_sha256": "054bf7635c0f87761fe9077966e5c2ca732c8288b9a0e4a403a27a31f9c9876c"
+  },
+  "45a3f29319bf036ae40df95352bc04245132f49f4ddff1227fbe66a6876349db": {
+    "capture_id": "45a3f29319bf036ae40df95352bc04245132f49f4ddff1227fbe66a6876349db",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級特選",
+    "source_sha256": "f800e44ed3d1e5b9d738c9bb19a5297af29257cf79e30cc5244493cc20e21de1"
+  },
+  "466efe08804c142398e6cf56ca3bcca9dda8ff02af29b4ee10d4c6994cad3c44": {
+    "capture_id": "466efe08804c142398e6cf56ca3bcca9dda8ff02af29b4ee10d4c6994cad3c44",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級一般",
+    "source_sha256": "eaa3291fac3b7d40a9dcbf770c68dc3b97bfc27e558486a9e5400afb8d2a0d1a"
+  },
+  "494608e6b03f98423a94c446fbb816bcca455794c6f91402b349643b408adf6e": {
+    "capture_id": "494608e6b03f98423a94c446fbb816bcca455794c6f91402b349643b408adf6e",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級準決勝",
+    "source_sha256": "d4ad0a5e6d7a73d2f84513a3a767f11c81634f0a65c08f2f60b198337218a2cf"
+  },
+  "5df836708d2f1c856172a822b63ff37a4c376d60f334258d6902a043bfe0e4e5": {
+    "capture_id": "5df836708d2f1c856172a822b63ff37a4c376d60f334258d6902a043bfe0e4e5",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級準決勝",
+    "source_sha256": "45bdcce0c9606f9412501f3b6b0fa5ce20e84a678e2dcb6057579b1f00460781"
+  },
+  "7df1f6812336360fb5707feab3025e90685cd70d45c9f0d303d4874d54fa6bf2": {
+    "capture_id": "7df1f6812336360fb5707feab3025e90685cd70d45c9f0d303d4874d54fa6bf2",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級選抜",
+    "source_sha256": "58c5f2983a59f9ccb3aadbd1cc531d1064c85759b087546c18cf7c598ff21035"
+  },
+  "9254dcebef651c6cb7bf094b96e2064b3c06f20e1a27532804ba753f7ef2f52d": {
+    "capture_id": "9254dcebef651c6cb7bf094b96e2064b3c06f20e1a27532804ba753f7ef2f52d",
+    "contest": null,
+    "evidence": "保存済み発走前原本の開催区分・レース区分。",
+    "meeting": "F1",
+    "race_type": "S級特選",
+    "source_sha256": "cee8cde4a4b1e7073fc4d1a3f3c048ec489252786a8cabb69cf6d1db957c88b6"
+  },
+  "96559ad9d96022e94366920c1cb526464994ca71dbc0b4aa487d589194d7164b": {
+    "capture_id": "96559ad9d96022e94366920c1cb526464994ca71dbc0b4aa487d589194d7164b",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級選抜",
+    "source_sha256": "bef67182d76fd965ea19d2487b2030b8224ccb172f5147cb2792c3df0098fe72"
+  },
+  "a49f3d85b686e9b7f16bdf37cd5891396df8e6a4f1d5da75ccc7cf249b08d4bc": {
+    "capture_id": "a49f3d85b686e9b7f16bdf37cd5891396df8e6a4f1d5da75ccc7cf249b08d4bc",
+    "contest": null,
+    "evidence": "保存済み発走前原本の開催区分・レース区分。",
+    "meeting": "F1",
+    "race_type": "S級一般",
+    "source_sha256": "0a8400b3d5788cd2386fc19d72118f567f247afc1a02752a0dd697c356b1d097"
+  },
+  "ab832f06b32f9d60dec541ecc5089d1699637eeb11e5734d80394e6df3588ab2": {
+    "capture_id": "ab832f06b32f9d60dec541ecc5089d1699637eeb11e5734d80394e6df3588ab2",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級準決勝",
+    "source_sha256": "ebd54dfee5f9d8b247b5bcee8a68154a4812c696070158791c9b34186f1b986f"
+  },
+  "b486993019eb9952dd6edc63b26e5eaaa579c7c2dfc641215ca1d2d85fc3b70c": {
+    "capture_id": "b486993019eb9952dd6edc63b26e5eaaa579c7c2dfc641215ca1d2d85fc3b70c",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級選抜",
+    "source_sha256": "5bdafc9c184fb4d4fd1f465c4718d9a82bebefb9fde520ec04e35e1af55a2c8a"
+  },
+  "b5c5782e8290209adcc90ec6cafeaed2e8e314db85a6429c46b0689df43f789f": {
+    "capture_id": "b5c5782e8290209adcc90ec6cafeaed2e8e314db85a6429c46b0689df43f789f",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級準決勝",
+    "source_sha256": "c27ecf92b997286a7e1eca8c303ba9530783203152735f5e8d3c1d39df6755d7"
+  },
+  "c1bcca18aaa823cfa75c2281a564eeb86fe5724c1255a4dfcbd0fefa7280a099": {
+    "capture_id": "c1bcca18aaa823cfa75c2281a564eeb86fe5724c1255a4dfcbd0fefa7280a099",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級決勝",
+    "source_sha256": "856462d0d7f8595d2d51a52e8fa4759213439e54393c9c9da84c970ca70a88f5"
+  },
+  "d91dcce2f4ac2e3c5a79648e4f5b3b41d5edc38b3393ff3e6080853c73cad290": {
+    "capture_id": "d91dcce2f4ac2e3c5a79648e4f5b3b41d5edc38b3393ff3e6080853c73cad290",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級一般",
+    "source_sha256": "05a830a7614774431be3be4c3b74aa7099e54184fae3325981fe8cc631a3f990"
+  },
+  "e1f9a00b4f6c81ee2bc953de5311637e9a04ee6057fa30e03a59319b954d5ac7": {
+    "capture_id": "e1f9a00b4f6c81ee2bc953de5311637e9a04ee6057fa30e03a59319b954d5ac7",
+    "contest": false,
+    "evidence": "発走前原本の全ラインの並び予想と選手コメントを照合。ジカ競り予定の記載なし。",
+    "meeting": "F1",
+    "race_type": "S級一般",
+    "source_sha256": "fe6c23d2e3623f5900e5bd1c04c63528c4215c1f0985b4e1567f009671b63857"
+  }
+}

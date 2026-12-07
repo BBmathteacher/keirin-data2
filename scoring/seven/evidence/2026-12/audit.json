@@ -1,0 +1,22 @@
+{
+  "period_start": "2026-09-01",
+  "period_end": "2026-11-30",
+  "published_at": "2026-12-05T21:11:52+09:00",
+  "calendar_days": 91,
+  "race_evidence_sha256": "46a5b3e0b63ead7e6acf3c72ad912a689678d789b6a37e37063975c2ff0b91ef",
+  "races": 6781,
+  "prior_november": 2246,
+  "audited_november": 2246,
+  "november_differences": 0,
+  "independent_rollup_rows": 172,
+  "independent_ranking_rows": 260,
+  "ranking_sizes": {
+    "challenge_escape": 38,
+    "a12_escape": 39,
+    "a12_makuri": 39,
+    "a12_sashi": 39,
+    "s_escape": 35,
+    "s_makuri": 35,
+    "s_sashi": 35
+  }
+}

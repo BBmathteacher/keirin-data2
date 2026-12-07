@@ -1,0 +1,27 @@
+{
+  "model": "challenge_v2_2",
+  "version": "2.2",
+  "approval_status": "blocked",
+  "approved_rules": null,
+  "approved_maximum": null,
+  "requested_provisional_maximum": 120,
+  "research_rules": "rules.json",
+  "items": {
+    "lead_escape": "候補の必要十分条件、逃げ回数の閾値・順位の扱い",
+    "lead_top3": "主役3連対率の基礎点、段階点、閾値と上限",
+    "lead_win": "主役勝率の基礎点、段階点、閾値と上限",
+    "second_top3": "番手の特定、3連対率の加減点表、欠損・競り",
+    "second_rank": "番手競走得点順位の配点、同順位・欠車の扱い",
+    "main_size": "ラインの人数加点と成立条件",
+    "solo": "単騎の候補資格と減点",
+    "contest": "ジカ競りの認定と適用順",
+    "rival_escape_max": "別線の範囲、同率首位と逃げ減点",
+    "rival_rank_first": "別線の競走得点順位と減点",
+    "rival_win": "別線勝率の基準点、追加減点と重複",
+    "other_young_count": "若手の定義、対象範囲、人数加算と減点上限",
+    "bank": "使用期間・級班、補正方式、同率境界、配点と上限",
+    "race_type": "対象レース区分と各配点、決勝の扱い",
+    "total": "基本点、各区分の適用順、120点の内訳、上限・下限",
+    "comparison": "候補同士の比較可能性、同点条件、判定不能候補の扱い"
+  }
+}

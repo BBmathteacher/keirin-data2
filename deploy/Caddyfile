@@ -1,0 +1,14 @@
+{$ANALYTICS_HOST} {
+	@admin_denied {
+		path /api/admin /api/admin/*
+		not remote_ip {$ANALYTICS_ADMIN_CIDR}
+	}
+	respond @admin_denied 403
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "DENY"
+		-Server
+	}
+	reverse_proxy analytics:3000
+}

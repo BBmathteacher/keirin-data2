@@ -1,0 +1,195 @@
+{
+  "version": "2026-11",
+  "period_start": "2026-11-01",
+  "period_end": "2026-11-30",
+  "available_at": "2026-12-04T13:11:28+09:00",
+  "source_sha256": "40adae1efccc879efd29e44428db90e712ed5d58cc7984d0c166c01784af239e",
+  "point_policy": {
+    "top": [
+      [
+        4,
+        20
+      ],
+      [
+        9,
+        10
+      ],
+      [
+        12,
+        5
+      ]
+    ],
+    "bottom": 7,
+    "bottom_points": -10
+  },
+  "venues": {
+    "21": {
+      "wins": 5,
+      "winner_count": 12,
+      "rank": 8,
+      "bottom_rank": 16,
+      "points": 10
+    },
+    "22": {
+      "wins": 5,
+      "winner_count": 12,
+      "rank": 8,
+      "bottom_rank": 16,
+      "points": 10
+    },
+    "24": {
+      "wins": 6,
+      "winner_count": 29,
+      "rank": 23,
+      "bottom_rank": 2,
+      "points": -10
+    },
+    "25": {
+      "wins": 7,
+      "winner_count": 21,
+      "rank": 13,
+      "bottom_rank": 11,
+      "points": 0
+    },
+    "26": {
+      "wins": 5,
+      "winner_count": 15,
+      "rank": 13,
+      "bottom_rank": 11,
+      "points": 0
+    },
+    "31": {
+      "wins": 4,
+      "winner_count": 7,
+      "rank": 2,
+      "bottom_rank": 23,
+      "points": 20
+    },
+    "34": {
+      "wins": 7,
+      "winner_count": 15,
+      "rank": 6,
+      "bottom_rank": 19,
+      "points": 10
+    },
+    "38": {
+      "wins": 6,
+      "winner_count": 12,
+      "rank": 3,
+      "bottom_rank": 21,
+      "points": 20
+    },
+    "42": {
+      "wins": 5,
+      "winner_count": 19,
+      "rank": 17,
+      "bottom_rank": 7,
+      "points": -10
+    },
+    "45": {
+      "wins": 2,
+      "winner_count": 5,
+      "rank": 10,
+      "bottom_rank": 14,
+      "points": 5
+    },
+    "46": {
+      "wins": 9,
+      "winner_count": 24,
+      "rank": 12,
+      "bottom_rank": 13,
+      "points": 5
+    },
+    "48": {
+      "wins": 7,
+      "winner_count": 14,
+      "rank": 3,
+      "bottom_rank": 21,
+      "points": 20
+    },
+    "51": {
+      "wins": 6,
+      "winner_count": 28,
+      "rank": 22,
+      "bottom_rank": 3,
+      "points": -10
+    },
+    "53": {
+      "wins": 27,
+      "winner_count": 57,
+      "rank": 5,
+      "bottom_rank": 20,
+      "points": 10
+    },
+    "61": {
+      "wins": 4,
+      "winner_count": 15,
+      "rank": 16,
+      "bottom_rank": 9,
+      "points": 0
+    },
+    "62": {
+      "wins": 1,
+      "winner_count": 5,
+      "rank": 24,
+      "bottom_rank": 1,
+      "points": -10
+    },
+    "73": {
+      "wins": 6,
+      "winner_count": 15,
+      "rank": 10,
+      "bottom_rank": 14,
+      "points": 5
+    },
+    "74": {
+      "wins": 3,
+      "winner_count": 12,
+      "rank": 19,
+      "bottom_rank": 5,
+      "points": -10
+    },
+    "75": {
+      "wins": 3,
+      "winner_count": 12,
+      "rank": 19,
+      "bottom_rank": 5,
+      "points": -10
+    },
+    "81": {
+      "wins": 6,
+      "winner_count": 27,
+      "rank": 21,
+      "bottom_rank": 4,
+      "points": -10
+    },
+    "84": {
+      "wins": 17,
+      "winner_count": 52,
+      "rank": 15,
+      "bottom_rank": 10,
+      "points": 0
+    },
+    "85": {
+      "wins": 15,
+      "winner_count": 33,
+      "rank": 7,
+      "bottom_rank": 18,
+      "points": 10
+    },
+    "86": {
+      "wins": 9,
+      "winner_count": 12,
+      "rank": 1,
+      "bottom_rank": 24,
+      "points": 20
+    },
+    "87": {
+      "wins": 5,
+      "winner_count": 19,
+      "rank": 17,
+      "bottom_rank": 7,
+      "points": -10
+    }
+  }
+}
