@@ -76,13 +76,22 @@ def main():
     parser.add_argument("--expect-rules", choices=("deny_all", "production"), required=True)
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
-    project = os.environ.get("FIREBASE_PROJECT_ID", "").strip()
+    raw_project = os.environ.get("FIREBASE_PROJECT_ID", "")
+    project = raw_project.strip()
     # A secret value must never reach a URL, a log line or an error message. Stop before any request
     # when the project ID secret does not look like a project ID (for example a pasted key file).
     if not re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", project):
         report = {"result": "failed", "writes": "none", "requests": 0,
                   "error": "FIREBASE_PROJECT_ID secret is not a project ID (expected lowercase letters, digits, "
-                           "hyphens; for example analytics-57b49). Value not shown."}
+                           "hyphens; for example analytics-57b49). Value not shown.",
+                  # Shape only, never content.
+                  "shape": {"length": len(raw_project), "empty": not raw_project,
+                            "has_whitespace_or_newline": any(c.isspace() for c in raw_project),
+                            "starts_with_brace": project.startswith("{"),
+                            "has_uppercase": any(c.isupper() for c in raw_project),
+                            "has_quote": any(c in "\"'" for c in raw_project),
+                            "equals_site_project_id": project == json.loads(CONFIG.read_text(
+                                encoding="utf-8"))["firebase"]["projectId"]}}
         args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 1
