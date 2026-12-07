@@ -168,9 +168,10 @@ jobs:
           history = root / "approval" / "approval-history.json"
           counts = json.loads(history.read_text())["counts"] if history.exists() else {}
           failed = Counter(k for r in (json.loads(history.read_text())["races"] if history.exists() else [])
-                           if r["decision"] == "rejected" for k, v in r["checks"].items() if v is not True)
+                           if r["decision"] != "unscored" for k, v in r["checks"].items() if v is not True)
           print(f"| {sys.argv[2]} | {counts.get('approved')} | {counts.get('internal_only')} | {counts.get('rejected')} | "
-                f"{counts.get('unscored')} | {(root / 'approval.json').exists()} | {status['result']} "
+                f"{counts.get('unscored')} | {(root / 'approval.json').exists()} | {status['result']} ranks {counts.get('ranks')} "
+                f"all checks passed {counts.get('all_checks_passed')} "
                 f"{[(x['stage'], x['state']) for x in status['stages']]} failed checks {dict(failed)} |")
           PY
             for f in "$RUNNER_TEMP/auto-$id"/logs/*.err; do

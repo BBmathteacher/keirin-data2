@@ -138,11 +138,10 @@ def reason(race, entries, lead, partner, maximum):
 
 def decide(race, context):
     """(decision, checks, reviewed entry or None). decision: approved / internal_only / rejected."""
+    # Every check is evaluated for every scored race so the history shows whether a rank-outside race
+    # would also have been publishable; the decision itself still requires a public rank.
     checks = {}
     rank = race["rank_proposed"]
-    checks["rank_public"] = rank in PUBLIC_RANKS
-    if not checks["rank_public"]:
-        return "internal_only", checks, None
     key = (race["race_date"], race["venue_code"], int(race["race_number"]))
     rows = context["snapshots"].get(race["capture_id"], [])
     active = [r for r in rows if not r.get("withdrawn")]
@@ -182,9 +181,11 @@ def decide(race, context):
         checks["period_known"] = period is not None
     except (KeyError, TypeError, ValueError, AttributeError) as error:
         checks["error"] = str(error)
-        return "rejected", checks, None
+        return ("internal_only" if rank not in PUBLIC_RANKS else "rejected"), checks, None
     if not all(v is True for v in checks.values()):
-        return "rejected", checks, None
+        return ("internal_only" if rank not in PUBLIC_RANKS else "rejected"), checks, None
+    if rank not in PUBLIC_RANKS:
+        return "internal_only", checks, None
     pair = sorted((lead, partner))
     maximum = 120 if race["model_id"] == "challenge" else 115
     entry = {k: race[k] for k in ("race_date", "venue_code", "capture_id", "model_id", "model_version", "source_sha256")}
@@ -245,6 +246,11 @@ def approve(prerace, raw, now):
                 "normalized_sha256": draft["normalized_sha256"], "approved_models": models, "races": approved}
     history["counts"] = {d: sum(r["decision"] == d for r in history["races"])
                          for d in ("approved", "internal_only", "rejected", "unscored")}
+    history["counts"]["ranks"] = {rank: sum(r.get("rank") == rank for r in history["races"] if r["decision"] != "unscored")
+                                  for rank in (*PUBLIC_RANKS, "ランク外")}
+    history["counts"]["all_checks_passed"] = sum(
+        r["decision"] != "unscored" and bool(r["checks"]) and all(v is True for v in r["checks"].values())
+        for r in history["races"])
     return reviewed, history
 
 
