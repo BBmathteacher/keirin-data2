@@ -1,4 +1,4 @@
-"""Serve the KP Analytics UI and a read-only Firestore projection."""
+"""Serve the KR Analytics UI and a read-only Firestore projection."""
 import argparse
 from collections import Counter
 from hmac import compare_digest
