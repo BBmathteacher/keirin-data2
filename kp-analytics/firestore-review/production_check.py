@@ -132,7 +132,7 @@ def audit(info, project, since):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--day", help="JST day to read (default: today)")
-    parser.add_argument("--expect-rules", choices=("deny_all", "production"), required=True)
+    parser.add_argument("--expect-rules", choices=("deny_all", "invite_only", "production"), required=True)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--audit-since", help="Also review Auth accounts and audit logs since this UTC time")
     args = parser.parse_args()
@@ -170,6 +170,7 @@ def main():
         checks["service_account_parses"] = info.get("type") == "service_account"
         checks["service_account_project_matches"] = info.get("project_id") == project
         report["service_account_name"] = info.get("client_email", "").split("@")[0]  # account name only
+        checks["service_account_is_kr_publisher"] = report["service_account_name"] == "kr-publisher"
         from google.oauth2 import service_account
         from google.auth.transport.requests import Request as AuthRequest
         credentials = service_account.Credentials.from_service_account_info(info, scopes=[SCOPE])
@@ -201,7 +202,10 @@ def main():
     report["client_internal_day"] = get(f"{internal}?key={key}")
     report["rules_state"] = ("production" if report["client_public_day"] in (200, 404) else
                              "deny_all" if report["client_public_day"] == 403 else "unknown")
-    checks["rules_state_as_expected"] = report["rules_state"] == args.expect_rules
+    # Invitation-only rules deny anonymous clients exactly like deny_all; invited access is checked by
+    # signing in on the site (administrator and an invited test account).
+    checks["rules_state_as_expected"] = report["rules_state"] == (
+        "deny_all" if args.expect_rules == "invite_only" else args.expect_rules)
     checks["client_listing_denied"] = report["client_listing"] == 403
     checks["client_internal_denied"] = report["client_internal_day"] == 403
     report["result"] = "ok" if all(checks.values()) else "failed"

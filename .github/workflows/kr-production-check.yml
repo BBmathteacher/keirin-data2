@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       expect_rules:
-        description: "Rules expected in production: deny_all (before publishing) or production (after)"
+        description: "Rules expected in production: deny_all (before publishing) or invite_only (after)"
         type: choice
-        options: [deny_all, production]
+        options: [deny_all, invite_only, production]
         default: deny_all
       day:
         description: "JST day to read (YYYY-MM-DD). Default: today"
