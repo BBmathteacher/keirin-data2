@@ -156,6 +156,19 @@ def main():
                       "shape": {"length": len(raw_project), "empty": not raw_project,
                                 "has_whitespace_or_newline": any(c.isspace() for c in raw_project),
                                 "starts_with_brace": project.startswith("{")}}
+    # Key ID prefixes (8 hex characters, as the console shows them) to compare with the console's
+    # key list. A key ID is an identifier, not key material; nothing else of either secret is output.
+    def key_id_prefix(text):
+        try:
+            value = json.loads(text) if text.lstrip().startswith("{") else None
+        except ValueError:
+            return "not_json"
+        key_id = value.get("private_key_id") if isinstance(value, dict) else None
+        return key_id[:8] if isinstance(key_id, str) and re.fullmatch(r"[0-9a-f]{40}", key_id) else None
+    project_secret["key_id_prefix"] = key_id_prefix(raw_project)
+    project_secret["key_account"] = (lambda v: v.get("client_email", "").split("@")[0] if isinstance(v, dict) else None)(
+        (lambda t: json.loads(t) if t.lstrip().startswith("{") else None)(raw_project)) if project_secret["key_id_prefix"] not in (None, "not_json") else None
+    account_shape["key_id_prefix"] = key_id_prefix(os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON", ""))
     project = site_project
     day = args.day or datetime.now(ZoneInfo("Asia/Tokyo")).date().isoformat()
     report = {"checked_at": datetime.now(timezone.utc).isoformat(), "project": project, "day": day,
