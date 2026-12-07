@@ -84,8 +84,17 @@ class Adapter(unittest.TestCase):
         self.assertEqual(self.run_case(data)[1]["excluded"], {"approved rank differs from rank policy": 1})
 
     def test_refuses_missing_feature_and_forged_display(self):
+        # Schema 2 (approved 2026-12-07): a gap in the capture is published only as null with its reason.
         data = fixture()
         data[3][0]["features"]["H"] = {"status":"not_published","value":None}
+        self.assertIn("missing value differs from capture:H", self.run_case(data)[1]["excluded"])
+        rider = data[2]["races"][0]["display"]["riders"][0]
+        rider["stats"]["H"], rider["missing"] = None, {"H": "not_published"}
+        bundle, audit = self.run_case(data)
+        self.assertEqual(audit["excluded"], {})
+        self.assertEqual(bundle["records"][0]["display"]["riders"][0]["missing"], {"H": "not_published"})
+        data = fixture()
+        data[3][0]["features"]["H"] = {"status":None,"value":None}
         self.assertIn("missing pre-race feature:H", self.run_case(data)[1]["excluded"])
         data = fixture()
         data[2]["races"][0]["display"]["riders"][0]["stats"]["H"] = 1

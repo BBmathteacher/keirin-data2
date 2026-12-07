@@ -17,7 +17,7 @@ export const raceKey = race => race.venue_code + "/" + race.race_number;
 function approvedAnalysis(race, score, enabled) {
   const payload = race.analysis;
   return enabled && score.state === "正式採点済み" &&
-    payload?.schema_version === "1" && payload.publication_status === "approved_official_analysis_v1"
+    ["1", "2"].includes(payload?.schema_version) && payload.publication_status === "approved_official_analysis_v1"
     ? payload : null;
 }
 
@@ -82,11 +82,16 @@ const riderFields = [
   ["S", "S"], ["H", "H"], ["B", "B"],
 ];
 
+// Schema 2: a stat the source did not provide is null with a recorded reason; a measured 0 shows as 0.
+const reasons = {not_published: "未掲載", failed: "読取不可", not_applicable: "対象外"};
+const stat = (rider, key) => rider?.stats?.[key] === null && reasons[rider?.missing?.[key]]
+  ? '<span class="muted">' + reasons[rider.missing[key]] + '</span>' : value(rider?.stats?.[key]);
+
 function riders(analysis) {
   return list(analysis.riders, rider =>
     '<div class="rider-heading">' + car(rider?.car_number) + ' <strong>' + text(rider?.name) +
     '</strong> <span>' + text(rider?.grade) + '</span></div>' +
-    facts(riderFields.map(([key, label]) => [label, value(rider?.stats?.[key])])));
+    facts(riderFields.map(([key, label]) => [label, stat(rider, key)])));
 }
 
 export function raceDetail(data, key, enabled, showAll = false) {

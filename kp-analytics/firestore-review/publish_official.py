@@ -60,7 +60,8 @@ def convert(record, approved_models, now):
     row["analysis"] = {
         **{name: details[name] for name in ("tickets", "lines", "riders", "breakdown",
                                             "bank_adjustment", "selection_reason")},
-        "schema_version": "1", "publication_status": "approved_official_analysis_v1", "model": model,
+        "schema_version": "2" if any("missing" in rider for rider in details["riders"]) else "1",
+        "publication_status": "approved_official_analysis_v1", "model": model,
     }
     if "score_100" in record:
         row["analysis"]["score_100"] = record["score_100"]

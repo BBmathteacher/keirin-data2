@@ -33,6 +33,9 @@ def instant(value):
 STATS = set("term score score_rank escape makuri sashi mark first second third other win top2 top3 S H B".split())
 ANALYSIS = {"schema_version", "publication_status", "model", "tickets", "lines",
             "riders", "breakdown", "bank_adjustment", "selection_reason"}
+# Schema 2 (approved 2026-12-07): a rider stat may be null when the source did not provide it, with
+# the reason recorded in rider["missing"]. A measured 0 stays the number 0. Schema 1 has no gaps.
+MISSING_REASONS = {"not_published": "原本未掲載", "failed": "読取不可", "not_applicable": "対象外"}
 TICKETS = {"2車単": 2, "2車複": 2, "3連単": 3, "3連複": 3, "ワイド": 2}
 
 
@@ -54,7 +57,8 @@ def car_list(values):
 
 def validate_analysis(data):
     if not isinstance(data, dict) or set(data) - {"score_100"} != ANALYSIS or (
-            data["schema_version"], data["publication_status"]) != ("1", "approved_official_analysis_v1"):
+            data["schema_version"] not in ("1", "2")
+            or data["publication_status"] != "approved_official_analysis_v1"):
         raise ValueError("invalid analysis fields")
     if "score_100" in data and (not finite_number(data["score_100"]) or not 0 <= data["score_100"] <= 100):
         raise ValueError("invalid supplied normalized score")
@@ -68,11 +72,19 @@ def validate_analysis(data):
             raise ValueError("missing " + key)
     cars = set()
     for rider in data["riders"]:
-        if not exact_fields(rider, {"car_number", "name", "grade", "stats"}) or (
+        base = {"car_number", "name", "grade", "stats"}
+        if not (exact_fields(rider, base) or (data["schema_version"] == "2" and exact_fields(rider, base | {"missing"}))) or (
                 not car(rider["car_number"]) or rider["car_number"] in cars or
-                not label(rider["name"]) or not label(rider["grade"]) or
-                not exact_fields(rider["stats"], STATS) or not all(map(finite_number, rider["stats"].values()))):
+                not label(rider["name"]) or not label(rider["grade"]) or not exact_fields(rider["stats"], STATS)):
             raise ValueError("invalid or incomplete rider stats")
+        missing = rider.get("missing", {})
+        if not isinstance(missing, dict) or not set(missing) <= STATS or not missing and "missing" in rider or any(
+                reason not in MISSING_REASONS for reason in missing.values()):
+            raise ValueError("invalid missing-value reasons")
+        for name, number in rider["stats"].items():
+            # Either a measured number, or null with a recorded reason. Never both, never neither.
+            if not (finite_number(number) and name not in missing) and not (number is None and name in missing):
+                raise ValueError("invalid or incomplete rider stats")
         cars.add(rider["car_number"])
     lined = set()
     for line in data["lines"]:

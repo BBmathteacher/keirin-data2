@@ -34,3 +34,18 @@ test("administrator cards show every race", () => {
 test("a viewer day with only hidden races reads as no registered race", () => {
   assert.match(raceCards({state: "ready", races: races.slice(4)}, "", false), /該当する時間帯の登録データなし/);
 });
+
+test("schema 2 shows a reasoned gap as 未掲載 and a measured 0 as 0", () => {
+  const stats = Object.fromEntries("term score score_rank escape makuri sashi mark first second third other win top2 top3 S H B"
+    .split(" ").map(key => [key, 1]));
+  const rider = number => ({car_number: number, name: "選手" + number, grade: "A1",
+    stats: {...stats, H: null, B: 0}, missing: {H: "not_published"}});
+  const analysis = {schema_version: "2", publication_status: "approved_official_analysis_v1",
+    model: {name: "a12_escape", version: "1.0"}, tickets: [{kind: "ワイド", cars: [1, 2]}],
+    lines: [{cars: [1, 2]}], riders: [rider(1), rider(2)], breakdown: [{label: "x", points: 1}],
+    bank_adjustment: 0, selection_reason: "理由"};
+  const html = raceDetail({state: "ready", races: [{...race(1, scored("A")), analysis}]}, "28/1", true);
+  assert.match(html, /<dt>H<\/dt><dd><span class="muted">未掲載<\/span><\/dd>/);
+  assert.match(html, /<dt>B<\/dt><dd>0<\/dd>/);
+  assert.doesNotMatch(html, /<dt>H<\/dt><dd>0<\/dd>/);
+});

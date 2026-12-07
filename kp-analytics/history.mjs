@@ -70,7 +70,7 @@ export function joinHistory(day, published, results, analysisEnabled) {
   return [...combined].map(([id, {pre, result}]) => {
     const score = pre ? officialScore(pre) : null;
     const rawAnalysis = pre?.analysis;
-    const analysis = analysisEnabled && score?.rank && rawAnalysis?.schema_version === "1" &&
+    const analysis = analysisEnabled && score?.rank && ["1", "2"].includes(rawAnalysis?.schema_version) &&
       rawAnalysis.publication_status === "approved_official_analysis_v1" ? rawAnalysis : null;
     const model = analysis?.model ?? null;
     const captured = timestamp(result?.captured_at);

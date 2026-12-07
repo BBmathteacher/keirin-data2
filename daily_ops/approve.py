@@ -106,17 +106,29 @@ def originals(raw):
     return {sha256(p.read_bytes()).hexdigest(): p for p in detail.glob("*.html")}
 
 
+MISSING_REASONS = ("not_published", "failed", "not_applicable")
+
+
 def riders(rows):
+    """Display riders. A stat the source did not provide is null with its reason (schema 2); a measured
+    0 stays 0. Name and grade are always required. Scoring inputs were already checked by the engine,
+    which holds a race as unscored when a required input is missing."""
     out = []
     for row in sorted(rows, key=lambda r: r["car_number"]):
         features = row["features"]
-        missing = [k for k in ("name", "grade", *STATS) if features.get(k, {}).get("status") not in FEATURE_STATES
-                   or features.get(k, {}).get("value") is None]
+        state = lambda k: features.get(k, {}).get("status")
+        present = lambda k: state(k) in FEATURE_STATES and features[k].get("value") is not None
+        unusable = [k for k in ("name", "grade") if not present(k)]
+        unusable += [k for k in STATS if not present(k) and state(k) not in MISSING_REASONS]
+        if unusable:
+            raise ValueError(f"missing_rider_feature:{row['car_number']}:{','.join(unusable)}")
+        rider = {"car_number": row["car_number"], "name": features["name"]["value"],
+                 "grade": features["grade"]["value"],
+                 "stats": {k: number(features[k]["value"]) if present(k) else None for k in sorted(STATS)}}
+        missing = {k: state(k) for k in sorted(STATS) if not present(k)}
         if missing:
-            raise ValueError(f"missing_rider_feature:{row['car_number']}:{','.join(missing)}")
-        out.append({"car_number": row["car_number"], "name": features["name"]["value"],
-                    "grade": features["grade"]["value"],
-                    "stats": {k: number(features[k]["value"]) for k in sorted(STATS)}})
+            rider["missing"] = missing
+        out.append(rider)
     return out
 
 

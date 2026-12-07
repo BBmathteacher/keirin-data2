@@ -12,7 +12,7 @@ import re
 import sys
 
 from publish_official import ARTIFACT_FORMAT, convert, stamp, utc_now
-from validate_publication import STATS, instant
+from validate_publication import MISSING_REASONS, STATS, instant
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scoring.seven.ranks import rank_of  # noqa: E402  provisional rank policy shared with scoring
@@ -97,9 +97,17 @@ def check_riders(rows, display):
         raise ValueError("publication racers differ from capture")
     for rider in riders:
         features = by_car[rider["car_number"]]
+        missing = rider.get("missing", {})
         for name, expected in (("name", rider["name"]), ("grade", rider["grade"]),
                                *((name, rider["stats"][name]) for name in sorted(STATS))):
             feature = features.get(name, {})
+            if name in STATS and feature.get("status") in MISSING_REASONS:
+                # A gap is published only as null with the capture's own reason.
+                if expected is not None or missing.get(name) != feature["status"]:
+                    raise ValueError(f"missing value differs from capture:{name}")
+                continue
+            if name in missing:
+                raise ValueError(f"missing value differs from capture:{name}")
             if feature.get("status") not in FEATURE_STATES or feature.get("value") is None:
                 raise ValueError(f"missing pre-race feature:{name}")
             observed = feature["value"]
