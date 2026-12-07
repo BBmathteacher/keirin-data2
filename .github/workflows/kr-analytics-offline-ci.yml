@@ -43,6 +43,12 @@ jobs:
           npx --yes firebase-tools@14.27.0 emulators:exec --only firestore,auth \
             --project demo-kr-analytics --config firebase.admin-emulator.json \
             "python -m unittest discover -v -p '*_test.py'"
+      - name: Production rules (firestore.rules) in the Emulator
+        working-directory: kp-analytics/firestore-review
+        run: |
+          npx --yes firebase-tools@14.27.0 emulators:exec --only firestore \
+            --project demo-kr-production --config firebase.production-emulator.json \
+            "python -m unittest -v prod_rules_check"
 
   # The scoring code is part of this tree since integration/kr-daily-ops, so it is tested
   # in place instead of at pinned commits from other branches.

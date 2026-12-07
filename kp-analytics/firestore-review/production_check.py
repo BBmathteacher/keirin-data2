@@ -1,0 +1,89 @@
+"""Read-only production connection check (analytics-57b49). Never writes.
+
+Checks:
+  1. The kr-publisher service account key parses, belongs to the expected project, and obtains a token.
+  2. Server reads with that token: today's public day document and the internal admin document
+     (found or not found are both fine; a permission error is not).
+  3. Client view without sign-in, as the site sees it: a public day read, a listing, and an internal read.
+     Expected with the reviewed rules: public day 200/404, listing 403, internal 403.
+     With the current deny-all rules the public day read is 403 (reported as rules_state deny_all).
+Secrets are read from the environment and never printed.
+"""
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import sys
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+from zoneinfo import ZoneInfo
+
+SCOPE = "https://www.googleapis.com/auth/datastore"
+CONFIG = Path(__file__).resolve().parents[1] / "auth-config.json"
+
+
+def get(url, token=None):
+    headers = {"Authorization": "Bearer " + token} if token else {}
+    try:
+        with urlopen(Request(url, headers=headers), timeout=15) as response:
+            return response.status
+    except HTTPError as error:
+        return error.code
+    except (URLError, TimeoutError):
+        return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--day", help="JST day to read (default: today)")
+    parser.add_argument("--expect-rules", choices=("deny_all", "production"), required=True)
+    parser.add_argument("--report", type=Path, required=True)
+    args = parser.parse_args()
+    project = os.environ["FIREBASE_PROJECT_ID"]
+    day = args.day or datetime.now(ZoneInfo("Asia/Tokyo")).date().isoformat()
+    report = {"checked_at": datetime.now(timezone.utc).isoformat(), "project": project, "day": day,
+              "writes": "none", "checks": {}}
+    checks = report["checks"]
+
+    raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON", "")
+    try:
+        info = json.loads(raw)
+        checks["service_account_parses"] = info.get("type") == "service_account"
+        checks["service_account_project_matches"] = info.get("project_id") == project
+        report["service_account_name"] = info.get("client_email", "").split("@")[0]  # account name only
+        from google.oauth2 import service_account
+        from google.auth.transport.requests import Request as AuthRequest
+        credentials = service_account.Credentials.from_service_account_info(info, scopes=[SCOPE])
+        credentials.refresh(AuthRequest())
+        token = credentials.token
+        checks["service_account_token"] = bool(token)
+    except Exception as error:  # report the kind of failure only, never the key material
+        checks["service_account_token"] = False
+        report["service_account_error"] = type(error).__name__
+        token = None
+
+    base = f"https://firestore.googleapis.com/v1/projects/{project}/databases/(default)/documents"
+    key = json.loads(CONFIG.read_text(encoding="utf-8"))["firebase"]["apiKey"]
+    public, internal = f"{base}/kr_analytics_daily_v1/{day}", f"{base}/kr_admin_v1/internal_daily/days/{day}"
+    if token:
+        report["server_public_day"] = get(public, token)
+        report["server_internal_day"] = get(internal, token)
+        checks["server_reads_allowed"] = report["server_public_day"] in (200, 404) and \
+            report["server_internal_day"] in (200, 404)
+    report["client_public_day"] = get(f"{public}?key={key}")
+    report["client_listing"] = get(f"{base}/kr_analytics_daily_v1?key={key}")
+    report["client_internal_day"] = get(f"{internal}?key={key}")
+    report["rules_state"] = ("production" if report["client_public_day"] in (200, 404) else
+                             "deny_all" if report["client_public_day"] == 403 else "unknown")
+    checks["rules_state_as_expected"] = report["rules_state"] == args.expect_rules
+    checks["client_listing_denied"] = report["client_listing"] == 403
+    checks["client_internal_denied"] = report["client_internal_day"] == 403
+    report["result"] = "ok" if all(checks.values()) else "failed"
+    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if report["result"] == "ok" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
