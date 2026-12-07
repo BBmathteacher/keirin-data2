@@ -70,6 +70,9 @@ class PublisherTest(unittest.TestCase):
         first = document(self.store, day)
         self.assertEqual(first["races"][0]["scoring"]["score"], 0)
         self.assertNotIn("score_100", first["races"][0]["analysis"])
+        # Invitation-only: no source detail (rider names/figures, line forecasts) for invited readers.
+        self.assertNotIn("lines", first["races"][0]["analysis"])
+        self.assertTrue(all(set(r) == {"car_number"} for r in first["races"][0]["analysis"]["riders"]))
         self.assertNotIn("private_input", first["races"][0])
         self.assertEqual(reasons(run(*data, self.store)), ["already_published"])
         self.assertEqual(reasons(run(*inputs(row | {"score": 1}), self.store)), ["conflicting_existing_race"])

@@ -57,11 +57,12 @@ def convert(record, approved_models, now):
     row["scoring"] = {"status": "official_scored", "final_score_allowed": True,
                       **{name: record[name] for name in ("score", "rank", "scored_at")}}
     details = record["display"]
+    # Invitation-only (schema 3): own analysis only. Rider names/figures and line forecasts are
+    # source detail and stay out of the invited-reader projection.
     row["analysis"] = {
-        **{name: details[name] for name in ("tickets", "lines", "riders", "breakdown",
-                                            "bank_adjustment", "selection_reason")},
-        "schema_version": "2" if any("missing" in rider for rider in details["riders"]) else "1",
-        "publication_status": "approved_official_analysis_v1", "model": model,
+        **{name: details[name] for name in ("tickets", "breakdown", "bank_adjustment", "selection_reason")},
+        "riders": [{"car_number": rider["car_number"]} for rider in details["riders"]],
+        "schema_version": "3", "publication_status": "approved_official_analysis_v1", "model": model,
     }
     if "score_100" in record:
         row["analysis"]["score_100"] = record["score_100"]

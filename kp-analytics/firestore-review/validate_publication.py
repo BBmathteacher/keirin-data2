@@ -36,6 +36,10 @@ ANALYSIS = {"schema_version", "publication_status", "model", "tickets", "lines",
 # Schema 2 (approved 2026-12-07): a rider stat may be null when the source did not provide it, with
 # the reason recorded in rider["missing"]. A measured 0 stays the number 0. Schema 1 has no gaps.
 MISSING_REASONS = {"not_published": "原本未掲載", "failed": "読取不可", "not_applicable": "対象外"}
+# Schema 3 (invitation-only, 2026-12-07): the invited-reader projection carries KR Analytics' own
+# analysis only. Source detail (rider names and figures, line forecasts) is left out; riders are car numbers.
+ANALYSIS_OWN = {"schema_version", "publication_status", "model", "tickets", "riders", "breakdown",
+                "bank_adjustment", "selection_reason"}
 TICKETS = {"2車単": 2, "2車複": 2, "3連単": 3, "3連複": 3, "ワイド": 2}
 
 
@@ -56,8 +60,9 @@ def car_list(values):
 
 
 def validate_analysis(data):
-    if not isinstance(data, dict) or set(data) - {"score_100"} != ANALYSIS or (
-            data["schema_version"] not in ("1", "2")
+    own = isinstance(data, dict) and data.get("schema_version") == "3"
+    if not isinstance(data, dict) or set(data) - {"score_100"} != (ANALYSIS_OWN if own else ANALYSIS) or (
+            data["schema_version"] not in ("1", "2", "3")
             or data["publication_status"] != "approved_official_analysis_v1"):
         raise ValueError("invalid analysis fields")
     if "score_100" in data and (not finite_number(data["score_100"]) or not 0 <= data["score_100"] <= 100):
@@ -67,11 +72,15 @@ def validate_analysis(data):
         raise ValueError("missing model identity")
     if not finite_number(data["bank_adjustment"]) or not label(data["selection_reason"]):
         raise ValueError("missing selection evidence")
-    for key in ("riders", "tickets", "lines", "breakdown"):
+    for key in ("riders", "tickets", "breakdown") + (() if own else ("lines",)):
         if not isinstance(data[key], list) or not data[key]:
             raise ValueError("missing " + key)
     cars = set()
-    for rider in data["riders"]:
+    for rider in data["riders"] if own else ():
+        if not exact_fields(rider, {"car_number"}) or not car(rider["car_number"]) or rider["car_number"] in cars:
+            raise ValueError("invalid rider car number")
+        cars.add(rider["car_number"])
+    for rider in () if own else data["riders"]:
         base = {"car_number", "name", "grade", "stats"}
         if not (exact_fields(rider, base) or (data["schema_version"] == "2" and exact_fields(rider, base | {"missing"}))) or (
                 not car(rider["car_number"]) or rider["car_number"] in cars or
@@ -87,11 +96,11 @@ def validate_analysis(data):
                 raise ValueError("invalid or incomplete rider stats")
         cars.add(rider["car_number"])
     lined = set()
-    for line in data["lines"]:
+    for line in () if own else data["lines"]:
         if not exact_fields(line, {"cars"}) or not car_list(line["cars"]) or lined.intersection(line["cars"]):
             raise ValueError("invalid or duplicate line cars")
         lined.update(line["cars"])
-    if lined != cars:
+    if not own and lined != cars:
         raise ValueError("line/rider keys differ")
     for ticket in data["tickets"]:
         if not exact_fields(ticket, {"kind", "cars"}) or not isinstance(ticket["kind"], str) or (

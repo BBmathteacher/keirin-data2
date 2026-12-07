@@ -17,6 +17,7 @@ let listener;
 export const getAuth = app => ({app});
 export const connectAuthEmulator = () => {};
 export const getIdTokenResult = user => ({claims:{
+  firebase:{sign_in_provider:"password"}, kr_viewer:user.uid === "test-viewer",
   kr_admin:["test-admin","test-reviewer","solo-author"].includes(user.uid),
   kr_solo_rehearsal:user.uid === "solo-author",auth_time:globalThis.fixture.soloAuthTime}});
 export const EmailAuthProvider = {credential:(email,password)=>({email,password})};
@@ -24,9 +25,10 @@ export async function reauthenticateWithCredential(user, credential) {
   if (credential.email !== user.email || credential.password !== "stub-password")
     throw new Error("invalid credentials");
 }
-export const onAuthStateChanged = (auth, fn) => { listener=fn; fn(null); };
+export const onAuthStateChanged = (auth, fn) => { listener=fn;
+  fn(globalThis.fixture.user ? {uid:globalThis.fixture.user,email:"invited@example.test"} : null); };
 export const signInWithEmailAndPassword = (auth, email) =>
-  listener({uid: email === 'administrator@example.test' ? 'test-admin' : email === 'reviewer@example.test' ? 'test-reviewer' : email === 'solo@example.test' ? 'solo-author' : 'other-user',email});
+  listener({uid: email === 'administrator@example.test' ? 'test-admin' : email === 'reviewer@example.test' ? 'test-reviewer' : email === 'solo@example.test' ? 'solo-author' : email === 'invited@example.test' ? 'test-viewer' : 'other-user',email});
 export const signOut = () => listener(null);
 """
 FIRESTORE = """
@@ -110,13 +112,14 @@ class UI(unittest.TestCase):
         cls.playwright.stop()
 
     def open_app(self, races=None, code=None, width=1280, analysis=False, *,
-                 day="2026-12-05", emulator_reader=None, history_reader=None, statistics=False, statistics_policy=None, admin_bridge=None, solo_auth_time=None):
+                 day="2026-12-05", emulator_reader=None, history_reader=None, statistics=False, statistics_policy=None, admin_bridge=None, solo_auth_time=None, user="test-viewer"):
         origin = "http://localhost:8370/" if admin_bridge else APP
         context = self.browser.new_context(viewport={"width": width, "height": 900})
         self.addCleanup(context.close)
         page = context.new_page()
         page.clock.set_fixed_time(datetime.fromisoformat(day + "T11:00:00+09:00"))
-        page.add_init_script("globalThis.fixture = " + json.dumps({"races": races, "code": code, "day": day, "emulator": bool(emulator_reader), "history": bool(history_reader), "soloAuthTime": solo_auth_time}))
+        page.add_init_script("globalThis.fixture = " + json.dumps({"races": races, "code": code, "day": day, "emulator": bool(emulator_reader), "history": bool(history_reader), "soloAuthTime": solo_auth_time,
+                                                                "user": None if admin_bridge else user}))
 
         def route_app(route):
             name = route.request.url.removeprefix(origin) or "index.html"
@@ -254,8 +257,23 @@ class UI(unittest.TestCase):
         page.get_by_role("button", name="ホームに戻る").click()
         expect(page.locator(".race-card")).to_have_count(4)
 
+    def test_anonymous_sees_only_the_login_gate(self):
+        page = self.open_app([CARD], analysis=True, user=None)
+        expect(page.get_by_text("招待制の研究アプリです")).to_be_visible()
+        expect(page.locator(".race-card")).to_have_count(0)
+        expect(page.get_by_text("本日の開催", exact=True)).to_have_count(0)
+        page.locator("#mode").click()
+        page.locator("#email").fill("invited@example.test")
+        page.locator("#password").fill("stub-password")
+        page.locator("#loginForm button[type=submit]").click()
+        expect(page.locator(".race-card")).to_have_count(1)
+        expect(page.locator("#switchMode")).to_be_hidden()
+        page.locator("#mode").click()
+        expect(page.locator(".race-card")).to_have_count(0)
+        expect(page.get_by_text("招待制の研究アプリです")).to_be_visible()
+
     def test_viewer_admin_navigation_and_banner(self):
-        page = self.open_app()
+        page = self.open_app(user=None)
         nav = page.locator("#nav")
         expect(nav.get_by_role("button", name="データ管理")).to_have_count(0)
         page.locator("#mode").click()
@@ -263,7 +281,7 @@ class UI(unittest.TestCase):
         page.locator("#email").fill("viewer@example.test")
         page.locator("#password").fill("stub-password")
         page.locator("#loginForm button[type=submit]").click()
-        expect(page.locator("#authStatus")).to_have_text("管理者権限がありません。")
+        expect(page.locator("#authStatus")).to_have_text("閲覧権限がありません（招待制）。")
         page.locator("#email").fill("administrator@example.test")
         page.locator("#password").fill("stub-password")
         page.locator("#loginForm button[type=submit]").click()

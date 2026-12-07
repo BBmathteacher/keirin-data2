@@ -17,7 +17,7 @@ export const raceKey = race => race.venue_code + "/" + race.race_number;
 function approvedAnalysis(race, score, enabled) {
   const payload = race.analysis;
   return enabled && score.state === "正式採点済み" &&
-    ["1", "2"].includes(payload?.schema_version) && payload.publication_status === "approved_official_analysis_v1"
+    ["1", "2", "3"].includes(payload?.schema_version) && payload.publication_status === "approved_official_analysis_v1"
     ? payload : null;
 }
 
@@ -88,6 +88,10 @@ const stat = (rider, key) => rider?.stats?.[key] === null && reasons[rider?.miss
   ? '<span class="muted">' + reasons[rider.missing[key]] + '</span>' : value(rider?.stats?.[key]);
 
 function riders(analysis) {
+  // Schema 3 (invitation-only): car numbers only; source detail is administrator only.
+  if (analysis.schema_version === "3") return Array.isArray(analysis.riders) && analysis.riders.length
+    ? '<span class="car-group">' + analysis.riders.map(rider => car(rider?.car_number)).join("") + '</span>'
+    : '<p class="muted">欠損</p>';
   return list(analysis.riders, rider =>
     '<div class="rider-heading">' + car(rider?.car_number) + ' <strong>' + text(rider?.name) +
     '</strong> <span>' + text(rider?.grade) + '</span></div>' +
@@ -105,12 +109,13 @@ export function raceDetail(data, key, enabled, showAll = false) {
     stamp(score.rank) + '</div></header>' + publicationMeta(data) + overview(race, score, analysis) +
     (analysis ?
       section("券種・買い目", tickets(analysis)) +
+      (analysis.schema_version === "3" ? section("出走車番", riders(analysis)) :
       section("ライン構成", list(analysis.lines, line => {
         const cars = Array.isArray(line) ? line : line?.cars;
         return Array.isArray(cars) && cars.length && cars.every(carValid)
           ? '<span class="car-group">' + cars.map(car).join("") + '</span>' : "欠損";
       })) +
-      section("選手詳細成績", riders(analysis)) +
+      section("選手詳細成績", riders(analysis))) +
       section("配点内訳", list(analysis.breakdown, entry => facts([
         ["項目", text(entry?.label)], ["配点", value(entry?.points)],
       ]))) +

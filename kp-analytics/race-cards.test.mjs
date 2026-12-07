@@ -49,3 +49,14 @@ test("schema 2 shows a reasoned gap as 未掲載 and a measured 0 as 0", () => {
   assert.match(html, /<dt>B<\/dt><dd>0<\/dd>/);
   assert.doesNotMatch(html, /<dt>H<\/dt><dd>0<\/dd>/);
 });
+
+test("schema 3 (invitation-only) shows own analysis and car numbers, no source detail", () => {
+  const analysis = {schema_version: "3", publication_status: "approved_official_analysis_v1",
+    model: {name: "a12_escape", version: "1.0"}, tickets: [{kind: "ワイド", cars: [1, 2]}],
+    riders: [{car_number: 1}, {car_number: 2}], breakdown: [{label: "x", points: 1}],
+    bank_adjustment: 0, selection_reason: "理由"};
+  const html = raceDetail({state: "ready", races: [{...race(1, scored("A")), analysis}]}, "28/1", true);
+  assert.match(html, /出走車番/);
+  assert.match(html, /理由/);
+  assert.doesNotMatch(html, /選手詳細成績|ライン構成/);
+});
