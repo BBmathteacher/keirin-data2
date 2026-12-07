@@ -95,6 +95,7 @@ jobs:
         run: |
           # Counts only: no page text or rider data is printed.
           w="$RUNNER_TEMP/auto"
+          mkdir -p "$w"
           for id in 46786143688 47061317635; do
             python -m daily_ops.annotate --raw-dir "$RUNNER_TEMP/raw/$id" \
               --normalized "$RUNNER_TEMP/prerace-$id/normalized" --out "$w/$id" \
