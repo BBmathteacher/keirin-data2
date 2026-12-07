@@ -105,10 +105,18 @@ class ScheduleSafetyTest(unittest.TestCase):
     def test_daily_schedule_and_live_source_are_gated(self):
         text = self.workflow("kr-daily-ops.yml")
         self.assertIn("vars.KR_DAILY_SCHEDULE_ENABLED == 'true'", text)
-        self.assertIn('elif [ "$SOURCE_APPROVED" = "true" ]; then', text)
         for cron in ('"30 22 * * *"', '"0 3 * * *"', '"0 16 * * *"'):  # 07:30, 12:00, 01:00 JST
             self.assertIn(cron, text)
-        self.assertNotIn("FIREBASE_SERVICE_ACCOUNT_JSON", text)
+        # netkeirin only; source pages never leave the runner (no artifacts, counts-only log).
+        self.assertIn("python -m collection.netkeirin_collect", text)
+        self.assertNotIn("main.py", text)
+        self.assertNotIn("upload-artifact", text)
+        self.assertIn("rm -rf raw out", text)
+        # The key reaches only the write steps, and only for production runs.
+        secret = "${{ steps.plan.outputs.production == 'true' && secrets.FIREBASE_SERVICE_ACCOUNT_JSON || '' }}"
+        self.assertEqual(text.count("secrets.FIREBASE_SERVICE_ACCOUNT_JSON"), 2)
+        self.assertEqual(text.count(secret), 2)
+        self.assertIn("default: false", text)
 
 
 FAKE_REQUESTS = '''

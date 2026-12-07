@@ -17,7 +17,12 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
+from urllib.parse import urlsplit
+
 from bs4 import BeautifulSoup
+
+from collection import netkeirin
+from collection.kdreams import identity
 
 from daily_ops.annotate import GROUPS, group_of, line_groups
 from daily_ops.catalog import load as load_catalog
@@ -89,6 +94,20 @@ def periods(normalized, pages):
     result = {key: classify(start) for key, start in first.items()}
     result.update({key: found.pop() for key, found in labels.items() if len(found) == 1})
     return result
+
+
+def manifest_periods(raw):
+    """Explicit periods the netkeirin collector read from the meeting tabs (Morning/Nighter/MidNight)."""
+    detail = Path(raw) / "detail_raw"
+    if not detail.is_dir():
+        detail = Path(raw) / "raw" / "detail_raw"
+    path = detail / "manifest.json"
+    found = {}
+    for entry in json.loads(path.read_text(encoding="utf-8")) if path.exists() else []:
+        if urlsplit(entry.get("source", "")).netloc == netkeirin.HOST and entry.get("period"):
+            key = identity(entry["race_id"])
+            found[(key["date"], key["venue_code"])] = entry["period"]
+    return found
 
 
 def snapshots(normalized):
@@ -178,7 +197,9 @@ def decide(race, context):
         display_riders = riders(rows)
         checks["rider_features_complete"] = True
         page = context["pages"].get(race["source_sha256"])
-        lines = line_groups(BeautifulSoup(page.read_bytes(), "html.parser", from_encoding="utf-8")) if page else []
+        parsed = BeautifulSoup(page.read_bytes(), "html.parser", from_encoding="utf-8") if page else None
+        netkeirin_page = bool(rows) and urlsplit(rows[0]["source_url"]).netloc == netkeirin.HOST
+        lines = (netkeirin.line_groups(parsed) if netkeirin_page else line_groups(parsed)) if parsed else []
         lined = [c for line in lines for c in line]
         cars = {r["car_number"] for r in rows}
         checks["line_forecast_complete"] = bool(lines) and len(lined) == len(set(lined)) and set(lined) == cars
@@ -234,6 +255,7 @@ def approve(prerace, raw, now):
                    snapshots=snapshots(prerace / "normalized"), pages=originals(raw),
                    finals={ident(r): r for r in read_csv(report / "final_races.csv") if r["group"] == "all_final"})
     context["periods"] = periods(prerace / "normalized", context["pages"])
+    context["periods"].update(manifest_periods(raw))
     # Candidates: the scored row whose pair matches the final row of the same model.
     context["candidates"] = {}
     for row in read_csv(report / "candidates.csv"):

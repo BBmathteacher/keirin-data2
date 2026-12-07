@@ -226,8 +226,13 @@ def main():
     parser.add_argument("--approval", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--write-emulator", action="store_true")
+    parser.add_argument("--write-production", action="store_true", help="kr-publisher, administrator-only data")
     args = parser.parse_args()
-    store = Emulator() if args.write_emulator else None
+    if args.write_production:
+        from production_store import production
+        store = production(Emulator)()
+    else:
+        store = Emulator() if args.write_emulator else None
     with args.report.open("x", encoding="utf-8") as report:
         try:
             result = run(args.artifact.read_bytes(), json.loads(args.approval.read_bytes()), store)

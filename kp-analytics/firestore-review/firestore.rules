@@ -1,9 +1,8 @@
 rules_version = '2';
-// KR Analytics production rules (project analytics-57b49). Invitation-only research app.
-// - No anonymous access. Readers sign in with e-mail/password and hold a claim set by the administrator:
-//   kr_viewer (invited friend) or kr_admin (administrator).
-// - Invited readers see KR Analytics' own scores, analysis and statistics.
-// - Source detail data (rider figures, line forecasts) and internal records are administrator only.
+// KR Analytics production rules (project analytics-57b49). Private, non-commercial research app.
+// - 2026-12-07: administrator only. Invited readers (kr_viewer) are on hold: they can sign in but read
+//   nothing. Restoring them means changing admin() back to invited() on the two day collections.
+// - No anonymous access. E-mail/password sign-in with the kr_admin claim.
 // - Clients never write. The publisher writes with server credentials (not subject to these rules).
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -28,17 +27,17 @@ service cloud.firestore {
         && data.races is list && data.races.size() > 0;
     }
 
-    // Approved races of a JST day (SS/S/A/B, own analysis only). Invited readers; no listing.
+    // Approved races of a JST day (SS/S/A/B, own analysis). Administrator only (invitations on hold).
     match /kr_analytics_daily_v1/{day} {
-      allow get: if invited() && validDay(day)
+      allow get: if admin() && validDay(day)
         && (!exists(/databases/$(database)/documents/kr_analytics_daily_v1/$(day))
           || published(resource.data, day, 'approved_official_v1'));
       allow list, write: if false;
     }
 
-    // Official results and the statistics built from them. Invited readers.
+    // Official results and the statistics built from them. Administrator only (invitations on hold).
     match /kr_analytics_results_v1/{day} {
-      allow get: if invited() && validDay(day)
+      allow get: if admin() && validDay(day)
         && (!exists(/databases/$(database)/documents/kr_analytics_results_v1/$(day))
           || published(resource.data, day, 'approved_official_results_v1'));
       allow list, write: if false;
