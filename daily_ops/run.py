@@ -138,19 +138,27 @@ def prerace(args, runner=subprocess.run):
               partial_codes=(1,), needs=[args.raw_dir])
     scores.mkdir(exist_ok=True)
     frozen = scores / "frozen.jsonl"
-    # Annotations (meeting, race type, ジカ競り) are confirmed by people for each capture. The bundled
-    # corpus only covers the archived Dec 2-3 captures, so a day without supplied annotations uses an
-    # empty set: races that need a confirmation stay unscored instead of being guessed.
+    # Annotations (meeting, race type, ジカ競り). Approved 2026-12-07: extracted automatically from the
+    # pre-race racecard (daily_ops.annotate); ジカ競り only from explicit wording, otherwise unconfirmed
+    # and held until an administrator confirms it (--annotation-overrides). Files given explicitly win.
     notes = args.out / "annotations"
-    notes.mkdir()
+    command = ["-m", "daily_ops.annotate", "--raw-dir", str(args.raw_dir), "--normalized", str(norm),
+               "--out", str(notes)]
+    if getattr(args, "annotation_overrides", None):
+        command += ["--overrides", str(args.annotation_overrides)]
+    run.stage("annotate", command, needs=[norm])
+    notes.mkdir(exist_ok=True)
     options, supplied = [], {}
     for group in ("s", "a12", "challenge"):
         given = getattr(args, f"{group}_annotations", None)
         path = given or notes / f"{group}.json"
-        if not given:
+        if not given and not path.exists():
             path.write_text("{}\n", encoding="utf-8")
-        supplied[group] = bool(given)
+        supplied[group] = "file" if given else "auto"
         options += [f"--{group}-annotations", str(path)]
+    unconfirmed = notes / "unconfirmed.json"
+    run.status["annotations_unconfirmed"] = (len(json.loads(unconfirmed.read_text(encoding="utf-8")))
+                                             if unconfirmed.exists() else None)
     run.status["annotations_supplied"] = supplied
     entry = run.stage("freeze", ["-m", "scoring.seven.replay", "freeze", "--archive", str(norm),
                                  *options, "--out", str(frozen)], needs=[norm])
@@ -228,6 +236,8 @@ def main(argv=None):
     p.add_argument("--out", type=Path, required=True)
     for group in ("s", "a12", "challenge"):
         p.add_argument(f"--{group}-annotations", type=Path, help="Confirmed annotations for this day's captures")
+    p.add_argument("--annotation-overrides", type=Path,
+                   help="Administrator confirmations of auto-annotations, keyed by capture_id")
     p = sub.add_parser("publish")
     for name in ("scores", "snapshots", "reviewed", "out"):
         p.add_argument("--" + name, type=Path, required=True)

@@ -90,6 +90,60 @@ jobs:
           cat "$out" | tee -a "$GITHUB_STEP_SUMMARY"
           exit $status
 
+      - name: Auto-annotation agreement with the confirmed annotations
+        shell: bash
+        run: |
+          # Counts only: no page text or rider data is printed.
+          w="$RUNNER_TEMP/auto"
+          for id in 46786143688 47061317635; do
+            python -m daily_ops.annotate --raw-dir "$RUNNER_TEMP/raw/$id" \
+              --normalized "$RUNNER_TEMP/prerace-$id/normalized" --out "$w/$id" \
+              --compare scoring/seven/evidence/s-annotations.json scoring/a12/evidence/annotations.json \
+                        scoring/v22/official/evidence/annotations.json > /dev/null
+          done
+          python - "$w" > step5/auto-annotation.md <<'PY'
+          import json, sys
+          from collections import Counter
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          total = {}
+          for day in sorted(p for p in root.iterdir() if p.is_dir()):
+              for group, row in json.loads((day / "agreement.json").read_text()).items():
+                  item = total.setdefault(group, Counter())
+                  item.update({k: v for k, v in row.items() if k != "confirmed"})
+                  item["confirmed"] = row["confirmed"]
+          print("## Auto-annotation agreement (saved originals Dec 2-3)")
+          print("| group | auto | confirmed | shared | meeting | race_type | contest | contest opposite |")
+          print("| --- | --- | --- | --- | --- | --- | --- | --- |")
+          for g, c in total.items():
+              print(f"| {g} | {c['auto']} | {c['confirmed']} | {c['shared']} | {c['meeting_agree']} | "
+                    f"{c['race_type_agree']} | {c['contest_agree']} | {c['contest_opposite']} |")
+          # Merged auto annotations for a combined scoring run.
+          for group in ("s", "a12", "challenge"):
+              merged = {}
+              for day in sorted(p for p in root.iterdir() if p.is_dir()):
+                  merged.update(json.loads((day / f"{group}.json").read_text()))
+              (root / f"merged-{group}.json").write_text(json.dumps(merged, ensure_ascii=False))
+          PY
+          a="$RUNNER_TEMP/prerace-46786143688/normalized"
+          b="$RUNNER_TEMP/prerace-47061317635/normalized"
+          if python -m scoring.seven.replay freeze --archive "$a" --archive "$b" \
+              --s-annotations "$w/merged-s.json" --a12-annotations "$w/merged-a12.json" \
+              --challenge-annotations "$w/merged-challenge.json" --out "$w/frozen.jsonl" > "$w/sha" 2> "$w/err"; then
+            python -m scoring.seven.replay evaluate --frozen "$w/frozen.jsonl" --sha256 "$(tail -n 1 "$w/sha")" \
+              --outcome "$a" --outcome "$b" --out "$w/report" > /dev/null
+            python - "$w/report/final_races.csv" scoring/seven/evidence/final_races.csv >> step5/auto-annotation.md <<'PY'
+          import csv, sys
+          auto, confirmed = (list(csv.DictReader(open(p, encoding="utf-8-sig"))) for p in sys.argv[1:])
+          key = lambda r: (r["race_date"], r["venue_code"], r["race_number"], r["model_id"], r["score"])
+          print(f"\nScored races with auto annotations: {len(auto)} (confirmed annotations: {len(confirmed)}); "
+                f"identical rows: {len(set(map(key, auto)) & set(map(key, confirmed)))}")
+          PY
+          else
+            echo "freeze with auto annotations failed: $(tail -n 1 "$w/err")" >> step5/auto-annotation.md
+          fi
+          cat step5/auto-annotation.md | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Results and statistics chain
         shell: bash
         run: |
