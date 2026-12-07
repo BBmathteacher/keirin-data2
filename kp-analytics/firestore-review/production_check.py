@@ -51,17 +51,18 @@ def fetch(url, token, body=None):
 def documents(url, token):
     """(id, createTime, updateTime, is_missing) of every document in a collection, including parents
     that exist only through subcollections. Field values are never requested."""
-    found, page = [], ""
+    found, page, codes = [], "", set()
     for _ in range(50):
         code, data = fetch(f"{url}?pageSize=300&showMissing=true&mask.fieldPaths=__none__"
                            + (f"&pageToken={page}" if page else ""), token)
+        codes.add(code)
         for doc in data.get("documents", []):
             found.append((doc["name"].rsplit("/", 1)[-1], doc.get("createTime"), doc.get("updateTime"),
                           "createTime" not in doc))
         page = data.get("nextPageToken", "")
         if not page:
             break
-    return found
+    return found, sorted(codes)
 
 
 def inventory(base, token, depth=0, path=""):
@@ -69,9 +70,9 @@ def inventory(base, token, depth=0, path=""):
     code, data = fetch(f"{base}{path}:listCollectionIds", token, {"pageSize": 100})
     result = {"list_status": code, "collections": {}}
     for collection in data.get("collectionIds", []):
-        docs = documents(f"{base}{path}/{collection}", token)
+        docs, codes = documents(f"{base}{path}/{collection}", token)
         times = sorted(t for _, created, updated, _ in docs for t in (created, updated) if t)
-        entry = {"documents": sum(not m for *_, m in docs), "missing_parents": sum(m for *_, m in docs),
+        entry = {"list_status": codes, "documents": sum(not m for *_, m in docs), "missing_parents": sum(m for *_, m in docs),
                  "ids_sample": [d[0] for d in docs[:10]],
                  "earliest": times[0] if times else None, "latest": times[-1] if times else None}
         if depth < 2:
