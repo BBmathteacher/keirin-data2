@@ -85,3 +85,28 @@ python -m daily_ops.run publish --scores out/scores/report --snapshots out/norma
 | 研究用統計 | `bands.csv`（5点刻み）と `ranks.csv`（ランク外を含む）を全件で保存 |
 
 採点エンジンは変更していない。本番の管理者読取（Rules・認証）はSTEP 6で設計する。
+
+## 自動注記・自動承認・時間帯別収集（2026-12-07 承認分）
+
+- 自動注記 `daily_ops/annotate.py`: 開催区分=`.raceinfo_contents-title .icon_grade`、レース区分=`.racecard_header span.status`、
+  ジカ競り=並び予想と選手コメントの明示記載のみ（明示語→True、全車の材料が揃い記載なし→False、
+  曖昧語・材料不足→None=未確認として保留し `annotations/unconfirmed.json` に出力）。
+  管理者の確認・修正は `prerace --annotation-overrides`（capture_id ごとに contest/meeting/race_type、confirmed_by、reason 必須）。
+- 自動承認 `daily_ops/approve.py` / `run auto`: SS〜B のみ、全品質検査（固定モデル台帳一致、発走前原本・時刻順、
+  欠場なし、注記確定、選手成績完備、並び予想が全車を網羅、軸・相手一致、内訳合計=素点、場名・時間帯判明）を通過した
+  レースだけを承認。券種はワイド・2車複（2車単は保留）。投影が承認レースと完全一致した場合のみ台帳に署名。
+  履歴は `approval/approval-history.json`。
+- 時間帯: 出走表の開催情報に明示区分（モーニング/ナイター/ミッドナイト）があれば優先、無ければ 1R 発走時刻
+  （13時前=day、20時前=night、以降=midnight、暫定）。07:30=day、12:00=night+midnight。
+  同一レースの再取得は、内部・公開とも追記のみで先の原本を保持し、発走後データは発走前として扱わない。
+
+### 保存原本（12/2・12/3）での検証結果（CI）
+| 項目 | 結果 |
+| --- | --- |
+| 開催区分 一致 | 86/86 |
+| レース区分 一致 | 86/86 |
+| ジカ競り 一致 | 77/86（逆判定 0、未確認保留 20/86） |
+| 自動注記での採点 | 46 レース（人手注記 43、同一 42） |
+| ランク | 全 46 件 ランク外（SS〜B 0 件） |
+| 自動承認 | 0 件（公開候補なし）。全件で選手成績 H が原本未掲載のため品質検査不合格 |
+| 開催区分の明示表示 | 保存原本の開催情報には無し（発走時刻規則で判定） |
