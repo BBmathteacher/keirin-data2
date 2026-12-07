@@ -1,8 +1,11 @@
 name: KR Analytics production connection check (read-only)
 
-# Manual only. Reads production Firestore with the kr-publisher service account and as an anonymous
+# Manual, or by pushing the dedicated branch ops/production-check (workflow_dispatch needs the file
+# on the default branch; the push trigger runs it from an unmerged branch). Reads production Firestore with the kr-publisher service account and as an anonymous
 # client; it never writes. Run it before and after the reviewed rules are published.
 on:
+  push:
+    branches: [ops/production-check]
   workflow_dispatch:
     inputs:
       expect_rules:
@@ -34,7 +37,7 @@ jobs:
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           DAY: ${{ inputs.day }}
-          EXPECT: ${{ inputs.expect_rules }}
+          EXPECT: ${{ inputs.expect_rules || 'deny_all' }}
         shell: bash
         run: |
           if [ -n "$DAY" ]; then
