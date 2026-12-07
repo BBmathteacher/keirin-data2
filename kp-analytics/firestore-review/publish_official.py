@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from validate_publication import instant, validate
+from validate_publication import instant, validate, validate_analysis
 
 PUBLIC = "kr_analytics_daily_v1"
 PROJECT = "demo-kr-analytics"
@@ -57,6 +57,13 @@ def convert(record, approved_models, now):
     row["scoring"] = {"status": "official_scored", "final_score_allowed": True,
                       **{name: record[name] for name in ("score", "rank", "scored_at")}}
     details = record["display"]
+    # The complete source analysis must pass first (rider figures, missing-value reasons, lines),
+    # even though only the own-analysis part is projected for invited readers.
+    validate_analysis({
+        **{name: details[name] for name in ("tickets", "lines", "riders", "breakdown",
+                                            "bank_adjustment", "selection_reason")},
+        "schema_version": "2" if any("missing" in rider for rider in details["riders"]) else "1",
+        "publication_status": "approved_official_analysis_v1", "model": model})
     # Invitation-only (schema 3): own analysis only. Rider names/figures and line forecasts are
     # source detail and stay out of the invited-reader projection.
     row["analysis"] = {
