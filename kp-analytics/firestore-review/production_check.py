@@ -53,7 +53,7 @@ def documents(url, token):
     that exist only through subcollections. Field values are never requested."""
     found, page, codes = [], "", set()
     for _ in range(50):
-        code, data = fetch(f"{url}?pageSize=300&showMissing=true&mask.fieldPaths=__none__"
+        code, data = fetch(f"{url}?pageSize=300&showMissing=true&mask.fieldPaths=__name__"
                            + (f"&pageToken={page}" if page else ""), token)
         codes.add(code)
         for doc in data.get("documents", []):
