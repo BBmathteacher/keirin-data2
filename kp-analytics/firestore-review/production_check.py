@@ -114,6 +114,18 @@ def audit(info, project, since):
         "time": e.get("timestamp"), "log": e.get("logName", "").rsplit("%2F", 1)[-1],
         "service": e.get("protoPayload", {}).get("serviceName"), "method": e.get("protoPayload", {}).get("methodName"),
         "caller": caller(e), "status": e.get("protoPayload", {}).get("status", {}).get("code", 0)} for e in entries]}
+    # Service accounts and their user-managed keys: key ID prefix, creation time, disabled flag only.
+    code, data = fetch(f"https://iam.googleapis.com/v1/projects/{project}/serviceAccounts?pageSize=100", token)
+    accounts = []
+    for item in data.get("accounts", []):
+        email = item.get("email", "")
+        kcode, keys = fetch(f"https://iam.googleapis.com/v1/projects/{project}/serviceAccounts/{email}/keys"
+                            "?keyTypes=USER_MANAGED", token)
+        accounts.append({"account": email.split("@")[0], "disabled": bool(item.get("disabled")), "keys_status": kcode,
+                         "keys": [{"id_prefix": k.get("name", "").rsplit("/", 1)[-1][:8],
+                                   "created": k.get("validAfterTime"), "disabled": bool(k.get("disabled"))}
+                                  for k in keys.get("keys", [])]})
+    result["service_accounts"] = {"status": code, "accounts": accounts}
     return result
 
 
