@@ -35,6 +35,41 @@ def get(url, token=None):
         return 0
 
 
+def fetch(url, token, body=None):
+    """JSON response of a read-only call (GET, or the read-only listCollectionIds POST)."""
+    request = Request(url, headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+                      data=None if body is None else json.dumps(body).encode())
+    try:
+        with urlopen(request, timeout=20) as response:
+            return response.status, json.load(response)
+    except HTTPError as error:
+        return error.code, {}
+    except (URLError, TimeoutError, ValueError):
+        return 0, {}
+
+
+def inventory(base, token):
+    """Collections and document timestamps only (no field values): evidence of any data change."""
+    code, data = fetch(f"{base}:listCollectionIds", token, {"pageSize": 100})
+    result = {"list_status": code, "collections": {}}
+    for collection in data.get("collectionIds", []):
+        names, times, page = [], [], ""
+        for _ in range(20):
+            code, docs = fetch(f"{base}/{collection}?pageSize=300&mask.fieldPaths=__none__"
+                               + (f"&pageToken={page}" if page else ""), token)
+            for doc in docs.get("documents", []):
+                names.append(doc["name"].rsplit("/", 1)[-1])
+                times += [doc.get("createTime", ""), doc.get("updateTime", "")]
+            page = docs.get("nextPageToken", "")
+            if not page:
+                break
+        times = sorted(t for t in times if t)
+        result["collections"][collection] = {"documents": len(names), "ids_sample": names[:20],
+                                             "earliest": times[0] if times else None,
+                                             "latest": times[-1] if times else None}
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--day", help="JST day to read (default: today)")
@@ -79,6 +114,8 @@ def main():
     if token:
         report["server_public_day"] = get(public, token)
         report["server_internal_day"] = get(internal, token)
+        report["inventory"] = inventory(base, token)
+        checks["inventory_read"] = report["inventory"]["list_status"] == 200
         checks["server_reads_allowed"] = report["server_public_day"] in (200, 404) and \
             report["server_internal_day"] in (200, 404)
     report["client_public_day"] = get(f"{public}?key={key}")
