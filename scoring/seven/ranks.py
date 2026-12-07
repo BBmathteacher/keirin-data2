@@ -8,8 +8,6 @@ from fractions import Fraction
 import json
 from pathlib import Path
 
-from scoring.seven.metrics import MODELS, percent, wilson
-
 POLICY_PATH = Path(__file__).with_name("rank_policy.json")
 
 
@@ -20,7 +18,7 @@ def load(path=POLICY_PATH):
         raise ValueError("rank minimums must be strictly descending")
     if any(type(m) is not int or not 0 < m <= 100 or m % 5 for m in minimums):
         raise ValueError("rank boundaries must be multiples of 5 within (0, 100]")
-    if set(policy["applies_to"]) != set(MODELS):
+    if len(set(policy["applies_to"])) != 7:
         raise ValueError("rank policy must cover the seven models")
     return policy
 
@@ -44,6 +42,8 @@ def rank_of(exact, policy=POLICY):
 
 def aggregate(bands, tickets, policy=POLICY):
     """Rank rows from band rows (counts) and ticket rows (virtual 100-yen bets)."""
+    from scoring.seven.metrics import percent, wilson  # kept local: rank_of stays dependency-free
+
     def rank_of_band(row):
         return rank_of(Fraction(int(row["minimum"])), policy)
 
