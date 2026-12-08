@@ -143,6 +143,25 @@ jobs:
               for s in data["stages"]:
                   extra = {k: s[k] for k in ("exit_code", "races", "missing", "unexpected") if k in s}
                   print(" ", s["stage"], s["state"], json.dumps(extra))
+          history = pathlib.Path("out/auto/approval/approval-history.json")
+          if history.exists():
+              from collections import Counter
+              data = json.loads(history.read_text())
+              counts = data.get("counts", {})
+              print("approval decisions", json.dumps({k: counts.get(k, 0) for k in ("approved", "internal_only", "rejected", "unscored", "all_checks_passed")}))
+              print("rank counts", json.dumps({k: counts.get("ranks", {}).get(k, 0) for k in ("SS", "S", "A", "B", "ランク外")}, ensure_ascii=False))
+              allowed = ("unique_race", "final_matches_draft", "verified_pre_race", "capture_before_cutoff_before_start", "not_started", "no_withdrawal", "annotation_confirmed", "rider_features_complete", "line_forecast_complete", "pair_valid", "breakdown_sums_to_raw_score", "venue_known", "period_known")
+              failures = Counter()
+              for race in data.get("races", []):
+                  checks = race.get("checks", {})
+                  for key in allowed:
+                      if checks.get(key) is False:
+                          failures[key] += 1
+                  if "error" in checks:
+                      failures["check_error"] += 1
+              print("failed checks (overlap possible)", json.dumps(dict(sorted(failures.items()))))
+          else:
+              print("approval history unavailable")
           PY
 
       - name: Remove source data from the runner
