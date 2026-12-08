@@ -143,6 +143,38 @@ jobs:
               for s in data["stages"]:
                   extra = {k: s[k] for k in ("exit_code", "races", "missing", "unexpected") if k in s}
                   print(" ", s["stage"], s["state"], json.dumps(extra))
+          # Aggregate only: no race identifiers or source records in logs.
+          import csv
+          from decimal import Decimal, InvalidOperation
+          from collections import defaultdict, Counter
+          report = pathlib.Path("out/prerace/scores/report")
+          if (report / "final_races.csv").exists() and (report / "normalized.csv").exists():
+              def rows(name):
+                  with (report / name).open(newline="", encoding="utf-8-sig") as f:
+                      return list(csv.DictReader(f))
+              def key(r):
+                  return tuple(r[k] for k in ("race_date", "venue_code", "race_number", "capture_id", "model_id"))
+              norms = {key(r): r for r in rows("normalized.csv")}
+              groups = defaultdict(list)
+              missing = 0
+              for r in rows("final_races.csv"):
+                  if r["group"] != "all_final" or r["status"] != "scored":
+                      continue
+                  try:
+                      score = Decimal(norms[key(r)]["normalized_exact"])
+                      if not score.is_finite():
+                          raise ValueError("nonfinite")
+                  except (KeyError, InvalidOperation, ValueError, TypeError):
+                      missing += 1
+                      continue
+                  groups[r["model_id"]].append(score)
+              def summary(values):
+                  bins = Counter(str(int(v // 10) * 10) for v in values)
+                  return {"count": len(values), "max": str(max(values)), "min": str(min(values)),
+                          "mean": str(round(sum(values) / len(values), 4)), "bins_10": dict(sorted(bins.items()))} if values else {"count": 0}
+              print("score audit overall", json.dumps(summary([v for values in groups.values() for v in values])))
+              print("score audit by model", json.dumps({k: summary(v) for k, v in sorted(groups.items())}))
+              print("score audit missing", missing)
           history = pathlib.Path("out/auto/approval/approval-history.json")
           if history.exists():
               from collections import Counter
