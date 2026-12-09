@@ -187,9 +187,13 @@ def internal(args, runner=subprocess.run):
     run = Run(args.out, "internal", runner)
     command = [str(REVIEW / "internal_store.py"), "--draft", str(args.draft),
                "--report", str(args.out / "internal-report.json")]
-    if args.emulator:
+    if getattr(args, "production", False):
+        command.append("--write-production")
+    elif args.emulator:
         command.append("--write-emulator")
-    run.stage("internal_emulator" if args.emulator else "internal_dry_run", command, cwd=REVIEW, needs=[args.draft])
+    name = "internal_production" if getattr(args, "production", False) else (
+        "internal_emulator" if args.emulator else "internal_dry_run")
+    run.stage(name, command, cwd=REVIEW, needs=[args.draft])
     return run.finish()
 
 
@@ -258,10 +262,32 @@ def auto(args, runner=subprocess.run):
     run.save()
     command = [str(REVIEW / "publish_official.py"), "--artifact", str(export), "--approval",
                str(args.out / "approval.json"), "--report", str(args.out / "publish-report.json")]
-    if args.emulator:
+    if getattr(args, "production", False):
+        command.append("--write-production")
+    elif args.emulator:
         command.append("--write-emulator")
-    run.stage("publish_emulator" if args.emulator else "publish_dry_run", command, cwd=REVIEW,
-              needs=[export, args.out / "approval.json"])
+    name = "publish_production" if getattr(args, "production", False) else (
+        "publish_emulator" if args.emulator else "publish_dry_run")
+    run.stage(name, command, cwd=REVIEW, needs=[export, args.out / "approval.json"])
+    return run.finish()
+
+
+def settle(args, runner=subprocess.run):
+    """Confirmed results and payouts of a day -> administrator-only results document (or dry run).
+    Hit rate and return rate are computed on the site from the analysis and results documents."""
+    run = Run(args.out, "settle", runner)
+    norm, export = args.out / "normalized", args.out / "results-export.json"
+    run.stage("normalize", ["-m", "collection.replay", "--raw-dir", str(args.raw_dir), "--out", str(norm)],
+              partial_codes=(1,), needs=[args.raw_dir])
+    run.stage("export", ["-m", "daily_ops.results_export", "--normalized", str(norm), "--out", str(export)],
+              needs=[norm])
+    if export.exists():
+        command = [str(REVIEW / "publish_results.py"), "--artifact", str(export),
+                   "--approved-sha256", digest(export)]
+        if args.production:
+            command.append("--write-production")
+        run.stage("results_production" if args.production else "results_dry_run", command, cwd=REVIEW,
+                  needs=[export])
     return run.finish()
 
 
@@ -295,20 +321,29 @@ def main(argv=None):
     p.add_argument("--draft", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--emulator", action="store_true", help="Write to the demo Emulator only")
+    p.add_argument("--production", action="store_true", help="Write the administrator-only production document")
     p = sub.add_parser("auto")
     p.add_argument("--prerace", type=Path, required=True, help="Output folder of a prerace run")
     p.add_argument("--raw-dir", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--now", help="Decision time for replays of saved originals (ISO 8601)")
     p.add_argument("--emulator", action="store_true", help="Write to the demo Emulator only")
+    p.add_argument("--production", action="store_true", help="Write the administrator-only production document")
+    p = sub.add_parser("settle")
+    p.add_argument("--raw-dir", type=Path, required=True)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--production", action="store_true", help="Write the administrator-only production document")
     p = sub.add_parser("results")
     p.add_argument("--raw-dir", type=Path, required=True)
     p.add_argument("--frozen", type=Path, required=True)
     p.add_argument("--sha256", required=True)
     p.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
+    for name, value in vars(args).items():  # stages run with other working directories
+        if isinstance(value, Path):
+            setattr(args, name, value.resolve())
     return {"prerace": prerace, "internal": internal, "publish": publish, "auto": auto,
-            "results": results}[args.action](args)
+            "settle": settle, "results": results}[args.action](args)
 
 
 if __name__ == "__main__":

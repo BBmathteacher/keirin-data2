@@ -92,24 +92,24 @@ class ProductionRulesTest(unittest.TestCase):
         seed("/kr_admin_v1/corrections/proposals/2026-12-20_28_01--2", {"series": "2026-12-20_28_01"})
         seed("/other_collection/doc", {"secret": "x"})
 
-    def test_invited_readers_see_own_analysis_and_results(self):
-        for auth in (VIEWER, ADMIN):
-            self.assertEqual(call("GET", f"/kr_analytics_daily_v1/{DAY}", auth=auth), 200)
-            self.assertEqual(call("GET", f"/kr_analytics_results_v1/{DAY}", auth=auth), 200)
+    def test_administrator_sees_analysis_and_results(self):
+        self.assertEqual(call("GET", f"/kr_analytics_daily_v1/{DAY}", auth=ADMIN), 200)
+        self.assertEqual(call("GET", f"/kr_analytics_results_v1/{DAY}", auth=ADMIN), 200)
 
-    def test_no_anonymous_or_uninvited_access(self):
-        for auth in (ANON, USER, ANON_SIGNIN, CUSTOM_ADMIN, EMULATOR_WRITER):
+    def test_no_anonymous_uninvited_or_invited_access(self):
+        # 2026-12-07: invited readers (kr_viewer) are on hold.
+        for auth in (ANON, USER, VIEWER, ANON_SIGNIN, CUSTOM_ADMIN, EMULATOR_WRITER):
             for path in (f"/kr_analytics_daily_v1/{DAY}", f"/kr_analytics_results_v1/{DAY}",
                          "/kr_analytics_daily_v1/2026-12-25"):
                 self.assertEqual(call("GET", path, auth=auth), 403, path)
 
-    def test_missing_day_reads_as_not_found_for_invited(self):
-        self.assertEqual(call("GET", "/kr_analytics_daily_v1/2026-12-25", auth=VIEWER), 404)
-        self.assertEqual(call("GET", "/kr_analytics_results_v1/2026-12-25", auth=VIEWER), 404)
+    def test_missing_day_reads_as_not_found_for_administrator(self):
+        self.assertEqual(call("GET", "/kr_analytics_daily_v1/2026-12-25", auth=ADMIN), 404)
+        self.assertEqual(call("GET", "/kr_analytics_results_v1/2026-12-25", auth=ADMIN), 404)
 
     def test_malformed_public_document_and_bad_ids_are_hidden(self):
-        self.assertEqual(call("GET", f"/kr_analytics_daily_v1/{OTHER}", auth=VIEWER), 403)
-        self.assertEqual(call("GET", "/kr_analytics_daily_v1/latest", auth=VIEWER), 403)
+        self.assertEqual(call("GET", f"/kr_analytics_daily_v1/{OTHER}", auth=ADMIN), 403)
+        self.assertEqual(call("GET", "/kr_analytics_daily_v1/latest", auth=ADMIN), 403)
 
     def test_no_listing(self):
         for auth in (ANON, VIEWER, ADMIN):

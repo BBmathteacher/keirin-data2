@@ -17,11 +17,17 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
+from urllib.parse import urlsplit
+
 from bs4 import BeautifulSoup
+
+from collection import netkeirin
+from collection.kdreams import identity
 
 from daily_ops.annotate import GROUPS, group_of, line_groups
 from daily_ops.catalog import load as load_catalog
 from daily_ops.periods import classify, explicit
+from scoring.seven.models import maximum as model_maximum
 
 VERSION = "auto-approval-1"
 PUBLIC_RANKS = ("SS", "S", "A", "B")
@@ -41,6 +47,9 @@ ITEMS = {
     "rival_three": "他ラインの3車構成", "rival_win": "他ラインの勝率", "rival_win_extra": "他ラインの勝率（追加）",
     "rival_young": "他ラインの若手", "second_mark": "2番手のマーク回数", "second_rank": "2番手の得点順位",
     "second_top3": "2番手の3着内率",
+    # Ver.3.0 (lead_* = 先頭, second_* = 番手)
+    "method_most": "決まり手回数のレース内最多", "second_win": "2番手の勝率", "second_score_bonus": "2番手の競走得点",
+    "rival_size": "最長の別線の車数",
 }
 
 
@@ -89,6 +98,20 @@ def periods(normalized, pages):
     result = {key: classify(start) for key, start in first.items()}
     result.update({key: found.pop() for key, found in labels.items() if len(found) == 1})
     return result
+
+
+def manifest_periods(raw):
+    """Explicit periods the netkeirin collector read from the meeting tabs (Morning/Nighter/MidNight)."""
+    detail = Path(raw) / "detail_raw"
+    if not detail.is_dir():
+        detail = Path(raw) / "raw" / "detail_raw"
+    path = detail / "manifest.json"
+    found = {}
+    for entry in json.loads(path.read_text(encoding="utf-8")) if path.exists() else []:
+        if urlsplit(entry.get("source", "")).netloc == netkeirin.HOST and entry.get("period"):
+            key = identity(entry["race_id"])
+            found[(key["date"], key["venue_code"])] = entry["period"]
+    return found
 
 
 def snapshots(normalized):
@@ -178,7 +201,9 @@ def decide(race, context):
         display_riders = riders(rows)
         checks["rider_features_complete"] = True
         page = context["pages"].get(race["source_sha256"])
-        lines = line_groups(BeautifulSoup(page.read_bytes(), "html.parser", from_encoding="utf-8")) if page else []
+        parsed = BeautifulSoup(page.read_bytes(), "html.parser", from_encoding="utf-8") if page else None
+        netkeirin_page = bool(rows) and urlsplit(rows[0]["source_url"]).netloc == netkeirin.HOST
+        lines = (netkeirin.line_groups(parsed) if netkeirin_page else line_groups(parsed)) if parsed else []
         lined = [c for line in lines for c in line]
         cars = {r["car_number"] for r in rows}
         checks["line_forecast_complete"] = bool(lines) and len(lined) == len(set(lined)) and set(lined) == cars
@@ -199,7 +224,7 @@ def decide(race, context):
     if rank not in PUBLIC_RANKS:
         return "internal_only", checks, None
     pair = sorted((lead, partner))
-    maximum = 120 if race["model_id"] == "challenge" else 115
+    maximum = model_maximum(race["model_id"], race["model_version"])
     entry = {k: race[k] for k in ("race_date", "venue_code", "capture_id", "model_id", "model_version", "source_sha256")}
     entry.update(race_number=key[2], catalog_sha256=context["catalog"], venue_name=venue,
                  grade="・".join(sorted({r["grade"] for r in display_riders})), period=period, rank=rank,
@@ -234,6 +259,7 @@ def approve(prerace, raw, now):
                    snapshots=snapshots(prerace / "normalized"), pages=originals(raw),
                    finals={ident(r): r for r in read_csv(report / "final_races.csv") if r["group"] == "all_final"})
     context["periods"] = periods(prerace / "normalized", context["pages"])
+    context["periods"].update(manifest_periods(raw))
     # Candidates: the scored row whose pair matches the final row of the same model.
     context["candidates"] = {}
     for row in read_csv(report / "candidates.csv"):

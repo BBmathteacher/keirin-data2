@@ -17,9 +17,7 @@ from validate_publication import MISSING_REASONS, STATS, instant
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scoring.seven.ranks import rank_of  # noqa: E402  provisional rank policy shared with scoring
 
-MODELS = {"challenge": ("2.2", 120)}
-MODELS.update({f"{division}_{style}": ("1.0", 115) for division in ("a12", "s")
-               for style in ("escape", "makuri", "sashi")})
+from scoring.seven.models import VERSIONS  # noqa: E402  maxima per (model, version)
 FEATURE_STATES = {"ok", "derived"}
 
 
@@ -45,10 +43,9 @@ def numeric(text):
 
 
 def score_fields(final, normalized):
-    model = final["model_id"]
-    version, maximum = MODELS[model]
-    if (final["model_version"], normalized["model_maximum"], normalized["conversion_version"]) != (
-            version, str(maximum), "1.0"):
+    model, version = final["model_id"], final["model_version"]
+    maximum = VERSIONS.get((model, version))
+    if maximum is None or (normalized["model_maximum"], normalized["conversion_version"]) != (str(maximum), "1.0"):
         raise ValueError("unrecognized formal model or conversion version")
     if normalized["status"] != "scored" or normalized["group"] != model:
         raise ValueError("missing scored model row")
@@ -152,7 +149,7 @@ def adapt(final_csv, normalized_csv, reviewed, snapshots, now):
                 raise ValueError("not a finalized adopted score")
             adopted = json.loads(final["adopted_models"])
             if not isinstance(adopted, list) or final["model_id"] not in adopted or any(
-                    type(model) is not str or model not in MODELS for model in adopted):
+                    type(model) is not str or (model, final["model_version"]) not in VERSIONS for model in adopted):
                 raise ValueError("unrecognized adopted model")
             key = identity(final)
             if key not in approved:

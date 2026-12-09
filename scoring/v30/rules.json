@@ -1,0 +1,47 @@
+{
+  "version": "3.0",
+  "maxima": {"challenge": 115, "a12_escape": 115, "a12_makuri": 105, "a12_sashi": 110,
+             "s_escape": 115, "s_makuri": 105, "s_sashi": 110},
+  "challenge": {
+    "grades": ["A3"],
+    "terms": [125, 127, 129],
+    "lead": {"escape_minimum": 5, "escape_points": 5, "escape_leader_points": 5,
+             "top3": [75, 10, 3, 5], "win": [40, 5, 5, 5], "minimum_starts": 10, "low_starts_points": -5},
+    "second": {"rank_points": [15, 10, 5], "top3": {"baseline": 50, "base": 10, "step": 3, "low": 0, "high": 20},
+               "mark_cap": 10},
+    "main_size": {"2": 0, "3": 5, "4+": 10},
+    "rival_win": {"threshold": 40, "points": -5, "step": 5, "cap": -10},
+    "rival_rank": -5,
+    "rival_young": -5,
+    "bank_method": "escape",
+    "race": {"予選": 10, "特予選": 10, "一般": 5, "特一般": 5, "選抜": 5, "準決勝": 5,
+             "特選": 0, "初日特選": 0, "初特選": 0, "決勝": 0}
+  },
+  "divisions": {
+    "a12": {"grades": ["A1", "A2"], "meetings": ["F1", "F2"], "grade_prefix": "A級",
+            "lead_top3": 50, "lead_win": 30, "lead_win_floor": 20, "score_threshold": 90,
+            "second_top3": 45, "rival_win_threshold": 35,
+            "sashi_win": [[40, 5], [35, 4], [30, 3], [25, 2], [20, 1]]},
+    "s": {"grades": ["S1", "S2", "SS"], "meetings": ["F1"], "grade_prefix": "S級",
+          "lead_top3": 45, "lead_win": 25, "lead_win_floor": 15, "score_threshold": 110,
+          "second_top3": 40, "rival_win_threshold": 30,
+          "sashi_win": [[35, 5], [30, 4], [25, 3], [20, 2], [15, 1]]}
+  },
+  "shared": {
+    "method_minimum": 5, "method_most": 5, "sashi_front_minimum": 3,
+    "lead_top3": {"base": 10, "step": 5, "low": 0, "high": 15},
+    "lead_win": {"base": 5, "step": 5, "low": 0, "high": 10},
+    "lead_rank": [10, 8, 6, 4, 2],
+    "second_rank": [15, 10, 5],
+    "second_top3": {"base": 5, "step": 3, "low": 0, "high": 15},
+    "score_bonus": 5,
+    "main_size": {"escape": {"2": 0, "3": 5, "4+": 10}, "makuri": {"2": 0, "3": 0, "4+": 0},
+                  "sashi": {"2": 0, "3": 5, "4+": 5}},
+    "rival_size": {"escape": null, "makuri": {"3": -5, "4+": -10}, "sashi": {"3": -5, "4+": -10}},
+    "rival_win": {"points": -5, "step": 5, "cap": -10},
+    "rival_rank": -5,
+    "race": {"予選": 10, "特予選": 10, "一般": 5, "特一般": 5, "選抜": 5, "準決勝": 0,
+             "特選": 0, "初日特選": 0, "初特選": 0, "決勝": 0}
+  },
+  "bank": {"group": "men", "ranges": [[3, 15], [6, 12], [9, 9], [12, 6], [15, 3], [29, 0], [34, -5], [39, -10]]}
+}

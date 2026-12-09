@@ -21,6 +21,8 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 SCOPE = "https://www.googleapis.com/auth/datastore"
+RULES_SCOPE = "https://www.googleapis.com/auth/firebase.readonly"
+RULES_FILE = Path(__file__).with_name("firestore.rules")
 CONFIG = Path(__file__).resolve().parents[1] / "auth-config.json"
 
 
@@ -129,10 +131,32 @@ def audit(info, project, since):
     return result
 
 
+def released_rules(project, info):
+    """Whether the Firestore Rules released in production equal firestore.rules of this commit.
+    Read-only (Firebase Rules API). The rules text is compared, never printed."""
+    from google.oauth2 import service_account
+    from google.auth.transport.requests import Request as AuthRequest
+    credentials = service_account.Credentials.from_service_account_info(info, scopes=[RULES_SCOPE])
+    credentials.refresh(AuthRequest())
+    code, release = fetch(f"https://firebaserules.googleapis.com/v1/projects/{project}/releases/cloud.firestore",
+                          credentials.token)
+    if code != 200:
+        return {"status": code, "matches_repository": None,
+                "note": "no permission to read the released rules" if code == 403 else "release not readable"}
+    code, ruleset = fetch(f"https://firebaserules.googleapis.com/v1/{release['rulesetName']}", credentials.token)
+    if code != 200:
+        return {"status": code, "matches_repository": None}
+    compact = lambda text: "".join(text.split())  # noqa: E731  whitespace-insensitive comparison
+    files = ruleset.get("source", {}).get("files", [])
+    released = compact("".join(f.get("content", "") for f in files))
+    return {"status": 200, "matches_repository": released == compact(RULES_FILE.read_text(encoding="utf-8")),
+            "release_updated": release.get("updateTime")}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--day", help="JST day to read (default: today)")
-    parser.add_argument("--expect-rules", choices=("deny_all", "invite_only", "production"), required=True)
+    parser.add_argument("--expect-rules", choices=("deny_all", "invite_only", "admin_only", "production"), required=True)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--audit-since", help="Also review Auth accounts and audit logs since this UTC time")
     args = parser.parse_args()
@@ -210,6 +234,14 @@ def main():
             report["security_review"] = audit(info, project, args.audit_since)
         except Exception as error:  # noqa: BLE001  kind only
             report["security_review"] = {"error": type(error).__name__}
+    # Repository variables (not secrets): reported as set value or "unset".
+    report["variables"] = {name: os.environ.get(name) or "unset"
+                           for name in ("KR_DAILY_SCHEDULE_ENABLED", "KR_BANK_MONTHLY_ENABLED")}
+    if token:
+        try:
+            report["rules_release"] = released_rules(project, info)
+        except Exception as error:  # noqa: BLE001  kind only
+            report["rules_release"] = {"error": type(error).__name__, "matches_repository": None}
     report["client_public_day"] = get(f"{public}?key={key}")
     report["client_listing"] = get(f"{base}/kr_analytics_daily_v1?key={key}")
     report["client_internal_day"] = get(f"{internal}?key={key}")
@@ -218,7 +250,11 @@ def main():
     # Invitation-only rules deny anonymous clients exactly like deny_all; invited access is checked by
     # signing in on the site (administrator and an invited test account).
     checks["rules_state_as_expected"] = report["rules_state"] == (
-        "deny_all" if args.expect_rules == "invite_only" else args.expect_rules)
+        "deny_all" if args.expect_rules in ("invite_only", "admin_only") else args.expect_rules)
+    if args.expect_rules == "admin_only":
+        # Anonymous denial looks the same for invitation-only and administrator-only rules; the released
+        # rules must equal the administrator-only file of this commit.
+        checks["released_rules_match_repository"] = report.get("rules_release", {}).get("matches_repository") is True
     checks["client_listing_denied"] = report["client_listing"] == 403
     checks["client_internal_denied"] = report["client_internal_day"] == 403
     report["result"] = "ok" if all(checks.values()) else "failed"

@@ -1,13 +1,15 @@
 name: KR Analytics daily operations
 
+# Source: netkeirin, for the administrator's private, non-commercial research (利用規約 第14条・第15条・
+# 第16条(12); reviewed 2026-12-07). Pages are fetched at a low rate and are never uploaded, logged or
+# committed: no artifacts are saved, and the log shows stage states and counts only.
+#
 # JST schedule (cron is UTC):
-#   07:30 JST  pre-race collection, verification and scoring (morning/day)
-#   12:00 JST  pre-race collection, verification and scoring (night/midnight)
-#   01:00 JST  previous day's official results and statistics
+#   07:30 JST  モーニング・デイ   collect -> verify -> score (7 models) -> approve -> admin-only Firestore
+#   12:00 JST  ナイター・ミッドナイト  same
+#   01:00 JST  previous day's confirmed results and payouts -> admin-only Firestore
 # The schedule stays inert until the repository variable KR_DAILY_SCHEDULE_ENABLED is "true".
-# Live collection additionally requires KR_LIVE_SOURCE_APPROVED == "true" (terms of use review).
-# Publication to the site needs an approved review and approval ledger; this workflow only
-# produces the unapproved review draft and never writes to production Firestore.
+# Production writes need the "production" input (manual runs) or the enabled schedule.
 on:
   schedule:
     - cron: "30 22 * * *"
@@ -23,21 +25,21 @@ on:
       target_date:
         description: "JST race date (YYYY-MM-DD). Default: today for prerace, yesterday for results"
         type: string
-      raw_run_id:
-        description: "Reuse collector output (connection-result artifact) from this run instead of collecting live"
-        type: string
       slot:
         description: "prerace time slot: day (モーニング・デイ), night (ナイター・ミッドナイト) or all"
         type: choice
         options: [all, day, night]
         default: all
-      frozen_run_id:
-        description: "results mode: KR daily operations run whose frozen pre-race scores are evaluated"
+      venue:
+        description: "Limit to one venue code (two digits) for small verification runs"
         type: string
+      production:
+        description: "Write to the administrator-only production Firestore (otherwise dry run)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: kr-daily-ops
@@ -50,7 +52,6 @@ jobs:
     timeout-minutes: 120
     env:
       TZ: Asia/Tokyo
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,19 +59,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install -q -r requirements.txt google-auth
 
-      - name: Resolve mode and date
+      - name: Resolve mode, date and target
         id: plan
         env:
           SCHEDULE: ${{ github.event.schedule }}
           MODE: ${{ inputs.mode }}
           TARGET: ${{ inputs.target_date }}
           SLOT: ${{ inputs.slot }}
+          VENUE: ${{ inputs.venue }}
+          PRODUCTION: ${{ inputs.production }}
         shell: bash
         run: |
-          mode="${MODE:-prerace}"
-          slot="${SLOT:-all}"
+          mode="${MODE:-prerace}"; slot="${SLOT:-all}"; production="${PRODUCTION:-false}"
+          if [ -n "$SCHEDULE" ]; then production=true; fi
           if [ "$SCHEDULE" = "0 16 * * *" ]; then mode=results; fi
           if [ "$SCHEDULE" = "30 22 * * *" ]; then slot=day; fi
           if [ "$SCHEDULE" = "0 3 * * *" ]; then slot=night; fi
@@ -79,102 +82,120 @@ jobs:
             if [ "$mode" = results ]; then TARGET=$(date -d yesterday +%F); else TARGET=$(date +%F); fi
           fi
           [[ "$TARGET" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "invalid target_date"; exit 1; }
-          echo "mode=$mode" >> "$GITHUB_OUTPUT"
-          echo "date=$TARGET" >> "$GITHUB_OUTPUT"
-          echo "slot=$slot" >> "$GITHUB_OUTPUT"
-          echo "Mode $mode for $TARGET (JST), slot $slot"
+          [[ -z "$VENUE" || "$VENUE" =~ ^[0-9]{2}$ ]] || { echo "invalid venue"; exit 1; }
+          { echo "mode=$mode"; echo "date=$TARGET"; echo "slot=$slot"; echo "venue=$VENUE"
+            echo "production=$production"; } >> "$GITHUB_OUTPUT"
+          echo "Mode $mode for $TARGET (JST), slot $slot, venue ${VENUE:-all}, production $production"
 
-      - name: Obtain collector output
+      - name: Collect from netkeirin (counts only)
         env:
-          RAW_RUN: ${{ inputs.raw_run_id }}
-          SOURCE_APPROVED: ${{ vars.KR_LIVE_SOURCE_APPROVED }}
           TARGET_DATE: ${{ steps.plan.outputs.date }}
           MODE: ${{ steps.plan.outputs.mode }}
           SLOT: ${{ steps.plan.outputs.slot }}
+          VENUE: ${{ steps.plan.outputs.venue }}
         shell: bash
         run: |
-          mkdir -p raw
-          if [ -n "$RAW_RUN" ]; then
-            [[ "$RAW_RUN" =~ ^[0-9]+$ ]] || { echo "invalid raw_run_id"; exit 1; }
-            gh run download "$RAW_RUN" -R "$GITHUB_REPOSITORY" --name connection-result --dir raw
-          elif [ "$SOURCE_APPROVED" = "true" ]; then
-            if [ "$MODE" = results ]; then export HISTORICAL_LIST=1; fi
-            if [ "$SLOT" = all ]; then KR_SLOT=""; else KR_SLOT="$SLOT"; fi
-            (cd raw && KR_SLOT="$KR_SLOT" python ../main.py)
-          else
-            echo "::error::Live collection is disabled until the data source terms are approved (KR_LIVE_SOURCE_APPROVED)."
-            exit 1
-          fi
+          args=(--date "$TARGET_DATE" --out raw)
+          if [ "$MODE" = results ]; then args+=(--mode result); else args+=(--mode entry); fi
+          if [ "$SLOT" != all ]; then args+=(--slot "$SLOT"); fi
+          if [ -n "$VENUE" ]; then args+=(--venue "$VENUE"); fi
+          python -m collection.netkeirin_collect "${args[@]}"
 
-      - name: Verify and score pre-race data
+      - name: Verify, annotate and score (7 models)
         if: ${{ steps.plan.outputs.mode == 'prerace' }}
-        run: python -m daily_ops.run prerace --raw-dir raw --out out
+        run: python -m daily_ops.run prerace --raw-dir raw --out out/prerace > /dev/null || true
 
-      - name: Locate frozen pre-race scores
-        if: ${{ steps.plan.outputs.mode == 'results' }}
+      - name: Approve and write the analysis
+        if: ${{ steps.plan.outputs.mode == 'prerace' }}
         env:
-          FROZEN_RUN: ${{ inputs.frozen_run_id }}
-          TARGET_DATE: ${{ steps.plan.outputs.date }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ steps.plan.outputs.production == 'true' && secrets.FIREBASE_SERVICE_ACCOUNT_JSON || '' }}
+          PRODUCTION: ${{ steps.plan.outputs.production }}
         shell: bash
         run: |
-          mkdir -p frozen
-          if [ -n "$FROZEN_RUN" ]; then
-            [[ "$FROZEN_RUN" =~ ^[0-9]+$ ]] || { echo "invalid frozen_run_id"; exit 1; }
-            runs="$FROZEN_RUN"
-          else
-            # Pre-race runs of this workflow on the target JST date (07:30 and 12:00).
-            runs=$(gh run list -R "$GITHUB_REPOSITORY" --workflow kr-daily-ops.yml -L 50 \
-              --json databaseId,createdAt --jq ".[] | select((.createdAt | fromdate | . + 32400 | strftime(\"%Y-%m-%d\")) == \"$TARGET_DATE\") | .databaseId")
-          fi
-          for id in $runs; do
-            for slot in day night all; do
-              gh run download "$id" -R "$GITHUB_REPOSITORY" --name "kr-daily-prerace-$TARGET_DATE-$slot" \
-                --dir "frozen/$id" 2>/dev/null && break
-            done
-          done
-          ls frozen
-
-      - name: Evaluate results against each frozen pre-race run
-        if: ${{ steps.plan.outputs.mode == 'results' }}
-        shell: bash
-        run: |
+          flag=(); [ "$PRODUCTION" = true ] && flag=(--production)
           status=0
-          mkdir -p out
-          found=0
-          for dir in frozen/*/; do
-            id=$(basename "$dir")
-            scores="$dir/out/scores"
-            [ -f "$scores/frozen.sha256" ] || continue
-            found=1
-            python -m daily_ops.run results --raw-dir raw --frozen "$scores/frozen.jsonl" \
-              --sha256 "$(cat "$scores/frozen.sha256")" --out "out/$id" || status=1
-          done
-          [ "$found" = 1 ] || { echo "::error::No frozen pre-race scores found for this date"; exit 1; }
+          python -m daily_ops.run auto --prerace out/prerace --raw-dir raw --out out/auto "${flag[@]}" > /dev/null || status=1
+          if [ -f out/prerace/review/review-draft.json ]; then
+            python -m daily_ops.run internal --draft out/prerace/review/review-draft.json \
+              --out out/internal "${flag[@]}" > /dev/null || status=1
+          fi
           exit $status
 
-      - name: Save run outputs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: kr-daily-${{ steps.plan.outputs.mode }}-${{ steps.plan.outputs.date }}-${{ steps.plan.outputs.slot }}
-          if-no-files-found: warn
-          retention-days: 90
-          path: |
-            out/
-            raw/collection_status.json
-            raw/collection_errors.csv
-            raw/race_urls.csv
+      - name: Settle confirmed results and payouts
+        if: ${{ steps.plan.outputs.mode == 'results' }}
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ steps.plan.outputs.production == 'true' && secrets.FIREBASE_SERVICE_ACCOUNT_JSON || '' }}
+          PRODUCTION: ${{ steps.plan.outputs.production }}
+        shell: bash
+        run: |
+          flag=(); [ "$PRODUCTION" = true ] && flag=(--production)
+          python -m daily_ops.run settle --raw-dir raw --out out/settle "${flag[@]}" > /dev/null
 
-      - name: Save collector output
+      - name: Summary (stage states and counts only)
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: connection-result-${{ github.run_id }}
-          if-no-files-found: ignore
-          retention-days: 90
-          path: |
-            raw/response.html
-            raw/race_urls.csv
-            raw/collection_errors.csv
-            raw/detail_raw/
-            raw/card_raw/
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          for status in sorted(pathlib.Path("out").glob("*/status.json")):
+              data = json.loads(status.read_text())
+              print(status.parent.name, data.get("result"))
+              for s in data["stages"]:
+                  extra = {k: s[k] for k in ("exit_code", "races", "missing", "unexpected") if k in s}
+                  print(" ", s["stage"], s["state"], json.dumps(extra))
+          # Aggregate only: no race identifiers or source records in logs.
+          import csv
+          from fractions import Fraction
+          from collections import defaultdict, Counter
+          report = pathlib.Path("out/prerace/scores/report")
+          if (report / "final_races.csv").exists() and (report / "normalized.csv").exists():
+              def rows(name):
+                  with (report / name).open(newline="", encoding="utf-8-sig") as f:
+                      return list(csv.DictReader(f))
+              def key(r):
+                  return tuple(r[k] for k in ("race_date", "venue_code", "race_number", "capture_id", "model_id"))
+              norms = {key(r): r for r in rows("normalized.csv")}
+              groups = defaultdict(list)
+              missing = 0
+              for r in rows("final_races.csv"):
+                  if r["group"] != "all_final" or r["status"] != "scored":
+                      continue
+                  try:
+                      score = Fraction(norms[key(r)]["normalized_exact"])
+                      if not 0 <= score <= 100:
+                          raise ValueError("outside range")
+                  except (KeyError, ZeroDivisionError, ValueError, TypeError):
+                      missing += 1
+                      continue
+                  groups[r["model_id"]].append(score)
+              def summary(values):
+                  bins = Counter(str(int(v // 10) * 10) for v in values)
+                  return {"count": len(values), "max": str(round(float(max(values)), 4)), "min": str(round(float(min(values)), 4)),
+                          "mean": str(round(float(sum(values) / len(values)), 4)), "bins_10": dict(sorted(bins.items()))} if values else {"count": 0}
+              print("score audit overall", json.dumps(summary([v for values in groups.values() for v in values])))
+              print("score audit by model", json.dumps({k: summary(v) for k, v in sorted(groups.items())}))
+              print("score audit missing", missing)
+          history = pathlib.Path("out/auto/approval/approval-history.json")
+          if history.exists():
+              from collections import Counter
+              data = json.loads(history.read_text())
+              counts = data.get("counts", {})
+              print("approval decisions", json.dumps({k: counts.get(k, 0) for k in ("approved", "internal_only", "rejected", "unscored", "all_checks_passed")}))
+              print("rank counts", json.dumps({k: counts.get("ranks", {}).get(k, 0) for k in ("SS", "S", "A", "B", "ランク外")}, ensure_ascii=False))
+              allowed = ("unique_race", "final_matches_draft", "verified_pre_race", "capture_before_cutoff_before_start", "not_started", "no_withdrawal", "annotation_confirmed", "rider_features_complete", "line_forecast_complete", "pair_valid", "breakdown_sums_to_raw_score", "venue_known", "period_known")
+              failures = Counter()
+              for race in data.get("races", []):
+                  checks = race.get("checks", {})
+                  for key in allowed:
+                      if checks.get(key) is False:
+                          failures[key] += 1
+                  if "error" in checks:
+                      failures["check_error"] += 1
+              print("failed checks (overlap possible)", json.dumps(dict(sorted(failures.items()))))
+          else:
+              print("approval history unavailable")
+          PY
+
+      - name: Remove source data from the runner
+        if: always()
+        run: rm -rf raw out

@@ -1,4 +1,4 @@
-"""Pinned catalog of the seven approved models (identity used by approvals as catalog_sha256).
+"""Pinned catalog of the seven approved models (Scoring Ver.3.0) (identity used by approvals as catalog_sha256).
 
 The catalog records the SHA-256 of every rule and engine file the seven models load, the rank policy
 and the 100-point conversion maxima. Automatic approval refuses to run when a pinned file changed:
@@ -10,13 +10,16 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
+from scoring.seven.models import CURRENT
+
 ROOT = Path(__file__).resolve().parents[1]
 PATH = ROOT / "scoring" / "seven" / "model_catalog.json"
-FILES = ("scoring/a12/rules.json", "scoring/a12/engine.py", "scoring/s_official/rules.json",
-         "scoring/s_official/engine.py", "scoring/v22/official/rules.json", "scoring/v22/official/engine.py",
-         "scoring/seven/replay.py", "scoring/seven/rank_policy.json", "scoring/seven/ranks.py")
-MODELS = {"challenge": ("2.2", 120), **{f"{d}_{s}": ("1.0", 115) for d in ("a12", "s")
-                                         for s in ("escape", "makuri", "sashi")}}
+# Ver.3.0 engine, rules, bank table and the shared helpers it loads from the preserved Ver.2.2 engine.
+FILES = ("scoring/v30/rules.json", "scoring/v30/engine.py", "scoring/v30/oracle.py", "scoring/v30/banks.py",
+         "scoring/v30/banks/2026-12.json", "scoring/v22/official/engine.py", "scoring/formal.py",
+         "scoring/seven/models.py", "scoring/seven/replay.py", "scoring/seven/rank_policy.json",
+         "scoring/seven/ranks.py")
+MODELS = CURRENT
 
 
 def build():

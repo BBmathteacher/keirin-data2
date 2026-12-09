@@ -8,5 +8,21 @@
     "appId": "1:905933209695:web:6cdeab6bb061f4751a9bea",
     "measurementId": "G-6ZVKRXGLCX"
   },
-  "adminUid": "0gihqOxtJFXww8fGcIxueDKW5iF2"
+  "adminUid": "0gihqOxtJFXww8fGcIxueDKW5iF2",
+  "publicAnalysisContract": "official_analysis_v1",
+  "publicResultsContract": "official_results_v1",
+  "publicStatisticsContract": "official_statistics_v1",
+  "approvedVirtualPurchase": {
+    "status": "approved",
+    "id": "seven-models-rank-stakes",
+    "version": "2.0",
+    "unit_yen": 100,
+    "effective_from": "2026-12-08",
+    "rank_stakes": {
+      "SS": 2000,
+      "S": 2000,
+      "A": 1000,
+      "B": 500
+    }
+  }
 }
