@@ -193,16 +193,31 @@ def internal(args, runner=subprocess.run):
     if getattr(args, "prerace", None) and getattr(args, "raw_dir", None):
         # Venue name, grade, period and capture time of every race (scored, rank-outside and unscored):
         # the draft leaves the approval-only fields empty, so they are added here from the capture.
-        from daily_ops.approve import race_facts
+        from daily_ops.approve import internal_scoring, race_facts, source_details
         facts = race_facts(args.prerace, args.raw_dir)
+        analysis, missing = internal_scoring(args.prerace)
+        details = source_details(args.prerace, args.raw_dir)
         data = json.loads(Path(args.draft).read_text(encoding="utf-8"))
+        sources = []
         for race in data["races"] + data.get("unscored", []):
-            found = facts.get((race["venue_code"], int(race["race_number"]), race.get("capture_id")), {})
+            key = (race["venue_code"], int(race["race_number"]), race.get("capture_id"))
+            found = facts.get(key, {})
             for name in ("venue_name", "grade", "period", "captured_at"):
                 race[name] = found.get(name)
+            if race in data["races"]:
+                # Engine evidence of a scored race (rank-outside included); never made up for others.
+                race["internal_analysis"] = analysis.get((*key, race.get("model_id")))
+            else:
+                race["missing_items"] = missing.get(key, [])
+            if key in details:
+                sources.append({"venue_code": race["venue_code"], "race_number": int(race["race_number"]),
+                                "capture_id": race["capture_id"], "scheduled_start_at": race["scheduled_start_at"],
+                                **details[key]})
         args.out.mkdir(parents=True, exist_ok=True)
         draft = args.out / "internal-draft.json"
         draft.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        detail_file = args.out / "source-detail.json"
+        detail_file.write_text(json.dumps({"races": sources}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     command = [str(REVIEW / "internal_store.py"), "--draft", str(draft),
                "--report", str(args.out / "internal-report.json")]
     if getattr(args, "production", False):
@@ -212,6 +227,15 @@ def internal(args, runner=subprocess.run):
     name = "internal_production" if getattr(args, "production", False) else (
         "internal_emulator" if args.emulator else "internal_dry_run")
     run.stage(name, command, cwd=REVIEW, needs=[draft])
+    if getattr(args, "prerace", None) and getattr(args, "raw_dir", None):
+        # Administrator-only rider figures and line forecasts (kr_admin_v1/source_detail/days).
+        detail_command = [str(REVIEW / "source_detail_store.py"), "--detail", str(detail_file),
+                          "--report", str(args.out / "source-detail-report.json")]
+        if getattr(args, "production", False):
+            detail_command.append("--write-production")
+        elif args.emulator:
+            detail_command.append("--write-emulator")
+        run.stage(name.replace("internal", "source_detail"), detail_command, cwd=REVIEW, needs=[detail_file])
     return run.finish()
 
 

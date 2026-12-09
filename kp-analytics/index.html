@@ -30,7 +30,7 @@ case 8:return renderStatistics();
 case 7:a=panel('管理者設定',empty('管理者認証済み・実行API権限は未接続'));b=panel('採点設定',empty('採点エンジン接続後に設定可能'));c=panel('連携設定',stages(['収集エンジン','採点エンジン','データ保存','公開更新']));break;
 }return '<div class="page"><h1>'+(!admin&&i===1?'過去データ':pages[i])+'</h1><div class="notice">履歴・実行機能は未接続です。'+(admin?' 管理者認証済み。実行APIは未接続です。':'')+'</div><div class="grid">'+a+b+'<div class="wide">'+c+'</div></div></div>'}
 render();</script><script type="module">
-import {readDaily, readInternal, today} from './daily.mjs';
+import {mergeAdmin, readDaily, readInternal, readSourceDetail, today} from './daily.mjs';
 import {raceCards, raceDetail} from './race-cards.mjs';
 import {readResults, joinHistory, historyView} from './history.mjs';
 import {collectStatistics, dateRange, periodKey} from './statistics.mjs';
@@ -294,14 +294,11 @@ async function refreshDaily(app) {
     let result = await readDaily(app, today(), firestore);
     // Administrators read the internal document with every race, when the admin database is connected.
     if (admin) {
-      const internal = await readInternal(adminDb ?? firestore.getFirestore(app), today(), adminDb ? adminSdk : firestore);
-      if (internal.state === 'ready') {
-        // Approved races keep their analysis; every other race comes from the internal document.
-        const approved = new Map((result.state === 'ready' ? result.races : []).map(r => [r.venue_code + '/' + r.race_number, r]));
-        const races = internal.races.map(r => approved.get(r.venue_code + '/' + r.race_number) ?? r);
-        for (const [key, race] of approved) if (!races.some(r => r.venue_code + '/' + r.race_number === key)) races.push(race);
-        result = {state: 'ready', races, updatedAt: result.updatedAt ?? internal.updatedAt};
-      }
+      const db = adminDb ?? firestore.getFirestore(app), sdk = adminDb ? adminSdk : firestore;
+      // Approved races keep their analysis; every other race comes from the internal document;
+      // rider figures and line forecasts come from the administrator-only source detail.
+      const [internal, detail] = await Promise.all([readInternal(db, today(), sdk), readSourceDetail(db, today(), sdk)]);
+      result = mergeAdmin(result, internal, detail);
     }
     if (id !== request) return;
     daily = result;
