@@ -112,7 +112,7 @@ class UI(unittest.TestCase):
         cls.playwright.stop()
 
     def open_app(self, races=None, code=None, width=1280, analysis=False, *,
-                 day="2026-12-05", emulator_reader=None, history_reader=None, statistics=False, statistics_policy=None, admin_bridge=None, solo_auth_time=None, user="test-viewer"):
+                 day="2026-12-05", emulator_reader=None, history_reader=None, statistics=False, statistics_policy=None, admin_bridge=None, solo_auth_time=None, user="test-viewer", production_admin=None):
         origin = "http://localhost:8370/" if admin_bridge else APP
         context = self.browser.new_context(viewport={"width": width, "height": 900})
         self.addCleanup(context.close)
@@ -151,9 +151,9 @@ class UI(unittest.TestCase):
                 else:
                     route.fulfill(json=document)
                 return
-            if admin_bridge and name.startswith("admin-test/"):
+            if (admin_bridge or production_admin) and name.startswith("admin-test/"):
                 try:
-                    result = admin_bridge(name.removeprefix("admin-test/"), route.request.post_data_json)
+                    result = (admin_bridge or production_admin)(name.removeprefix("admin-test/"), route.request.post_data_json)
                 except PermissionError:
                     route.fulfill(status=403)
                 else:
@@ -295,6 +295,49 @@ class UI(unittest.TestCase):
         expect(nav.get_by_role("button", name="データ管理")).to_be_visible()
         page.locator("#mode").click()
         expect(nav.get_by_role("button", name="データ管理")).to_have_count(0)
+
+    def test_production_admin_reads_run_records_read_only(self):
+        """Production (no Emulator): the administrator reads kr_admin_v1 and the pages show the stored runs."""
+        run = {"run_id": "1-1", "label": "morning", "mode": "prerace", "target_date": "2026-12-05",
+               "started_at": "2026-12-04T22:20:00Z", "finished_at": "2026-12-04T22:50:00Z", "seconds": 1800,
+               "result": "ok", "collection": {"target_races": 20, "saved": 20, "failed": 0, "success_rate": 1},
+               "scoring": {"scored": 18, "unscored": 2, "ranks": {"SS": 0, "S": 1, "A": 1, "B": 2, "ランク外": 14}},
+               "results": None, "errors": [], "schedule_enabled": False,
+               "stages": [{"stage": "collect", "state": "ok", "started_at": "2026-12-04T22:21:00Z",
+                           "finished_at": "2026-12-04T22:23:00Z", "seconds": 120}],
+               "firebase": {"status": "connected", "bank_versions_read": "ok"},
+               "versions": {"scoring": "3.0", "bank_used": {"2026-12-men": 18}, "bank_available": ["2026-12"]}}
+        stored = {"schema": "operations_v1", "updated_at": "2026-12-04T22:51:00Z", "runs": [run]}
+        reads, writes = [], []
+
+        def bridge(path, body):
+            if body is not None:
+                writes.append(path)
+                raise PermissionError
+            reads.append(path)
+            if path == "kr_admin_v1/operations":
+                return {"payload": json.dumps(stored, ensure_ascii=False), "sha256": "x"}
+            if path.endswith("/proposals"):
+                return []
+            return None
+
+        page = self.open_app([CARD], analysis=True, user="test-admin", production_admin=bridge)
+        nav = page.locator("#nav")
+        nav.get_by_role("button", name="データ管理").click()
+        content = page.locator("#content")
+        expect(content).to_contain_text("自動スケジュール：無効")
+        expect(content.locator("tr", has_text="収集対象レース数")).to_contain_text("20")
+        expect(content.locator("tr", has_text="ランク別 ランク外")).to_contain_text("14")
+        expect(content.locator("form.admin-register")).to_have_count(0)
+        nav.get_by_role("button", name="タスク管理").click()
+        expect(content.get_by_role("heading", name="タスク管理")).to_be_visible()
+        expect(content.locator("tr", has_text="朝（モーニング・デイ）")).to_contain_text("2026-12-05")
+        expect(content).not_to_contain_text("データ未接続")
+        nav.get_by_role("button", name="システム設定").click()
+        expect(content.locator("tr", has_text="採点バージョン")).to_contain_text("Ver.3.0")
+        expect(content.locator("tr", has_text="自動スケジュール")).to_contain_text("無効")
+        self.assertIn("kr_admin_v1/operations", reads)
+        self.assertEqual(writes, [])
 
 
 if __name__ == "__main__":

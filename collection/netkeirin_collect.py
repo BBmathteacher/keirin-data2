@@ -88,6 +88,7 @@ def races(page, day, venue):
 
 def collect(day, slot, mode, out, fetcher=None, clock=lambda: datetime.now(timezone.utc), only=None):
     fetcher = fetcher or Fetcher()
+    started = clock()
     detail = out / "detail_raw"
     detail.mkdir(parents=True, exist_ok=False)
     compact_day = day.replace("-", "")
@@ -96,7 +97,8 @@ def collect(day, slot, mode, out, fetcher=None, clock=lambda: datetime.now(timez
     meetings = venues(first)
     status = {"source": "netkeirin", "target_date": day, "slot": slot or "all", "mode": mode,
               "venues": len(meetings), "venue_periods": {}, "venues_outside_slot": 0,
-              "races": 0, "detail_saved": 0, "detail_failed": 0, "skipped_started": 0, "list_failed": 0}
+              "races": 0, "detail_saved": 0, "detail_failed": 0, "skipped_started": 0, "list_failed": 0,
+              "started_at": started.isoformat()}
     manifest = []
     for code, explicit in sorted(meetings.items()):
         if only and code not in only:
@@ -141,6 +143,7 @@ def collect(day, slot, mode, out, fetcher=None, clock=lambda: datetime.now(timez
     if not manifest:
         (detail / "manifest.json").write_text("[]", encoding="utf-8")
     status["requests"] = fetcher.requests
+    status["finished_at"] = clock().isoformat()
     status["result"] = ("failed" if meetings and status["detail_saved"] == 0 and status["races"] else
                         "partial" if status["detail_failed"] or status["list_failed"] else "ok")
     (out / "collection_status.json").write_text(json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")

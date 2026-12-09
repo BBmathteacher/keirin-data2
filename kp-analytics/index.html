@@ -10,7 +10,7 @@ input,select{background:#170e0e;color:white;border:1px solid #744040;border-radi
 <label>再認証パスワード<input type="password" name="password" required autocomplete="current-password"></label>
 <p role="status" id="solo-message"></p><button type="submit" class="plain">再認証して隔離承認</button>
 <button type="button" id="solo-cancel" class="plain">取消</button></form></dialog><script>
-const pages=['ホーム','データ収集','スコアリング','レース分析','結果・収支','データ管理','タスク管理','システム設定','統計データ'],icons=['⌂','▤','▦','▥','◉','▱','☑','⚙','▥'];let page=0,admin=false,authenticated=false,member=false,tab=0;const periods=['','day','night','midnight'];let renderAdmin=()=>empty('管理領域は未接続です。'), openAdmin=()=>{};let renderStatistics=()=>empty('統計データを取得中');let renderHistory=()=>empty('過去データを取得中'), openHistory=()=>{};let renderDaily=()=>empty('開催データを取得中'), renderRaceDetail=renderDaily, selectedRace=null;const tasks=['07:30 モーニング・デイ データ収集・採点','12:00 ナイター・ミッドナイト データ収集・採点','01:00 結果取得・統計更新'];const empty=t=>`<div class="empty">${t}</div>`;const panel=(t,c)=>`<section class="panel"><h2>${t}</h2>${c}</section>`;const ranks=()=>`<div class="ranks">${['SS','S','A','B','合計'].map((r,i)=>`<div class="metric"><span class="rank" style="background:${['#62248c','#a21c1c','#926000','#174b83','#342222'][i]}">${r}</span><b>—</b></div>`).join('')}</div>`;const taskList=()=>tasks.map(t=>`<div class="task">□ <span>${t}</span></div>`).join('');const action=(i,t,s)=>`<button class="action" onclick="go(${i})">${t}<small>${s}</small></button>`;function go(i){if(!member||!admin&&[5,7].includes(i))return;selectedRace=null;page=i;render();if(i===5&&admin)openAdmin();if((i===1&&!admin)||i===4)openHistory();window.scrollTo(0,0)}function render(){document.getElementById('mode').textContent=member?'ログアウト':'ログイン';const sw=document.getElementById('switchMode');sw.hidden=!authenticated;sw.textContent=admin?'閲覧者モードへ':'管理者モードへ';document.getElementById('nav').innerHTML=pages.map((p,i)=>!admin&&[5,7].includes(i)?'':`<button class="${page===i?'active':''}" onclick="go(${i})">${icons[i]}　${!admin&&i===1?"過去データ":p}</button>`).join('');let html='';if(!member){html=panel('招待制の研究アプリです','<p>閲覧には管理者から招待されたアカウントでのログインが必要です。</p><button type="button" class="plain" onclick="document.getElementById(\'mode\').click()">ログイン</button>');}else if(selectedRace){html='<div class="page"><button type="button" class="race-back" data-race-back>‹ レース一覧に戻る</button>'+renderRaceDetail(selectedRace)+'</div>';}else if(page===0){html=`<div class="actions">${action(1,admin?'▤ データ収集':'▤ 過去データ',admin?'出走表・成績の取得':'収集済みレース情報')}${action(2,'▦ スコアリング','Ver.2.1 採点基盤')}${action(3,'▥ 分析結果','開催別・ランク別')}${action(4,'◉ 結果・収支','結果照合・統計')}</div><div class="grid">${panel('本日の開催',`<div class="tabs">${['全時間帯','モーニング・デイ','ナイター','ミッドナイト'].map((x,i)=>`<button class="${tab===i?'active':''}" onclick="tab=${i};render()">${x}</button>`).join('')}</div>${renderDaily(periods[tab])}`)}${panel('本日のランク別集計',ranks())}${panel('回収率の推移','<div class="chart">実績データ未登録</div>')}${panel('直近の成績（過去30日）','<div class="stats">'+['的中率','回収率','レース数'].map(x=>`<div class="metric">${x}<b>—</b></div>`).join('')+'</div>')}${panel('本日のタスク（予定）',taskList())}${panel('システム状況',empty('自動実行は未接続'))}</div>`}else{html=views(page)} document.getElementById('content').innerHTML=html}
+const pages=['ホーム','データ収集','スコアリング','レース分析','結果・収支','データ管理','タスク管理','システム設定','統計データ'],icons=['⌂','▤','▦','▥','◉','▱','☑','⚙','▥'];let page=0,admin=false,authenticated=false,member=false,tab=0;const periods=['','day','night','midnight'];let renderAdmin=()=>empty('管理領域は未接続です。'), openAdmin=()=>{}, renderTasks=null, renderSettings=null;let renderStatistics=()=>empty('統計データを取得中');let renderHistory=()=>empty('過去データを取得中'), openHistory=()=>{};let renderDaily=()=>empty('開催データを取得中'), renderRaceDetail=renderDaily, selectedRace=null;const tasks=['07:30 モーニング・デイ データ収集・採点','12:00 ナイター・ミッドナイト データ収集・採点','01:00 結果取得・統計更新'];const empty=t=>`<div class="empty">${t}</div>`;const panel=(t,c)=>`<section class="panel"><h2>${t}</h2>${c}</section>`;const ranks=()=>`<div class="ranks">${['SS','S','A','B','合計'].map((r,i)=>`<div class="metric"><span class="rank" style="background:${['#62248c','#a21c1c','#926000','#174b83','#342222'][i]}">${r}</span><b>—</b></div>`).join('')}</div>`;const taskList=()=>tasks.map(t=>`<div class="task">□ <span>${t}</span></div>`).join('');const action=(i,t,s)=>`<button class="action" onclick="go(${i})">${t}<small>${s}</small></button>`;function go(i){if(!member||!admin&&[5,7].includes(i))return;selectedRace=null;page=i;render();if([5,6,7].includes(i)&&admin)openAdmin();if((i===1&&!admin)||i===4)openHistory();window.scrollTo(0,0)}function render(){document.getElementById('mode').textContent=member?'ログアウト':'ログイン';const sw=document.getElementById('switchMode');sw.hidden=!authenticated;sw.textContent=admin?'閲覧者モードへ':'管理者モードへ';document.getElementById('nav').innerHTML=pages.map((p,i)=>!admin&&[5,7].includes(i)?'':`<button class="${page===i?'active':''}" onclick="go(${i})">${icons[i]}　${!admin&&i===1?"過去データ":p}</button>`).join('');let html='';if(!member){html=panel('招待制の研究アプリです','<p>閲覧には管理者から招待されたアカウントでのログインが必要です。</p><button type="button" class="plain" onclick="document.getElementById(\'mode\').click()">ログイン</button>');}else if(selectedRace){html='<div class="page"><button type="button" class="race-back" data-race-back>‹ レース一覧に戻る</button>'+renderRaceDetail(selectedRace)+'</div>';}else if(page===0){html=`<div class="actions">${action(1,admin?'▤ データ収集':'▤ 過去データ',admin?'出走表・成績の取得':'収集済みレース情報')}${action(2,'▦ スコアリング','Ver.2.1 採点基盤')}${action(3,'▥ 分析結果','開催別・ランク別')}${action(4,'◉ 結果・収支','結果照合・統計')}</div><div class="grid">${panel('本日の開催',`<div class="tabs">${['全時間帯','モーニング・デイ','ナイター','ミッドナイト'].map((x,i)=>`<button class="${tab===i?'active':''}" onclick="tab=${i};render()">${x}</button>`).join('')}</div>${renderDaily(periods[tab])}`)}${panel('本日のランク別集計',ranks())}${panel('回収率の推移','<div class="chart">実績データ未登録</div>')}${panel('直近の成績（過去30日）','<div class="stats">'+['的中率','回収率','レース数'].map(x=>`<div class="metric">${x}<b>—</b></div>`).join('')+'</div>')}${panel('本日のタスク（予定）',taskList())}${panel('システム状況',empty('自動実行は未接続'))}</div>`}else{html=views(page)} document.getElementById('content').innerHTML=html}
 const select=(label,items)=>'<label>'+label+'<select>'+items.map(x=>'<option>'+x+'</option>').join('')+'</select></label>';
 const date=()=>'<label>対象日<input type="date" value="'+new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'})+'"></label>';
 const filters=(...items)=>'<div class="filters">'+items.join('')+'</div>';
@@ -25,9 +25,9 @@ case 2:a=panel('採点条件',filters(date(),select('時間帯',times),select('�
 case 3:a=panel('レース検索',filters(date(),select('時間帯',times),select('ランク',rank)));b=panel('分析状況',metrics(['対象レース','分析済み','未分析']));c=panel('本日のレース一覧',renderDaily());break;
 case 4:return renderHistory();
 case 5:return renderAdmin();
-case 6:a=panel('処理予定',taskList());b=panel('実行状態',stages(['データ収集','採点','結果集計']));c=panel('実行履歴',table(['開始日時','処理','状態','所要時間']));break;
+case 6:if(admin&&renderTasks)return renderTasks();a=panel('処理予定',taskList());b=panel('実行状態',stages(['データ収集','採点','結果集計']));c=panel('実行履歴',table(['開始日時','処理','状態','所要時間']));break;
 case 8:return renderStatistics();
-case 7:a=panel('管理者設定',empty('管理者認証済み・実行API権限は未接続'));b=panel('採点設定',empty('採点エンジン接続後に設定可能'));c=panel('連携設定',stages(['収集エンジン','採点エンジン','データ保存','公開更新']));break;
+case 7:if(admin&&renderSettings)return renderSettings();a=panel('管理者設定',empty('管理者認証済み・実行API権限は未接続'));b=panel('採点設定',empty('採点エンジン接続後に設定可能'));c=panel('連携設定',stages(['収集エンジン','採点エンジン','データ保存','公開更新']));break;
 }return '<div class="page"><h1>'+(!admin&&i===1?'過去データ':pages[i])+'</h1><div class="notice">履歴・実行機能は未接続です。'+(admin?' 管理者認証済み。実行APIは未接続です。':'')+'</div><div class="grid">'+a+b+'<div class="wide">'+c+'</div></div></div>'}
 render();</script><script type="module">
 import {mergeAdmin, readDaily, readInternal, readSourceDetail, today} from './daily.mjs';
@@ -35,12 +35,17 @@ import {raceCards, raceDetail} from './race-cards.mjs';
 import {readResults, joinHistory, historyView} from './history.mjs';
 import {collectStatistics, dateRange, periodKey} from './statistics.mjs';
 import {statisticsView} from './statistics-view.mjs';
-import {readAdmin, registerAdmin, approveAdmin, dashboard, soloPreview, approveSolo} from './admin-dashboard.mjs';
+import {readAdmin, registerAdmin, approveAdmin, dashboard, soloPreview, approveSolo, tasksView, settingsView} from './admin-dashboard.mjs';
 let adminDb, adminSdk, adminUser, adminEpoch=0, adminStatus='disabled', adminData, adminMessage='', soloAllowed=false, soloRequest, authSdk;
 const soloDialog=document.getElementById('solo-confirm');
 const soloForm=document.getElementById('solo-form');
 const soloMessage=document.getElementById('solo-message');
-renderAdmin = () => dashboard(adminStatus,adminData,adminUser?.uid,adminMessage,soloAllowed);
+// Registration and approval are for the isolated Emulator only (production Rules deny client writes):
+// in production the dashboard, task and settings pages are read only.
+renderAdmin = () => dashboard(adminStatus,adminData,adminUser?.uid,adminMessage,soloAllowed,!!adminUser);
+renderTasks = () => tasksView(adminStatus,adminData);
+let adminUid = null;
+renderSettings = () => settingsView(adminStatus,adminData,adminUid);
 function clearAdmin() {
   ++adminEpoch;
   adminData = null;
@@ -49,12 +54,14 @@ function clearAdmin() {
   adminStatus = 'disabled';
 }
 async function refreshAdmin(message='') {
-  if (!admin || !adminDb || !adminUser) return;
+  if (!admin || !(adminDb || app)) return;
   const epoch = ++adminEpoch;
   adminStatus = 'loading';
   render();
   try {
-    const data = await readAdmin(adminDb,adminSdk,soloAllowed);
+    // Production: the signed-in administrator reads kr_admin_v1 (get/list allowed by the Rules, no writes).
+    const sdk = adminDb ? adminSdk : await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js');
+    const data = await readAdmin(adminDb ?? sdk.getFirestore(app),sdk,soloAllowed);
     if (epoch !== adminEpoch) return;
     adminData = data;
     adminStatus = 'ready';
@@ -315,7 +322,7 @@ async function refreshDaily(app) {
 const dialog=document.getElementById('login'),status=document.getElementById('authStatus'),form=document.getElementById('loginForm');let app,auth,signIn,signOut;
 document.getElementById('closeLogin').onclick=()=>dialog.close();
 document.getElementById('mode').onclick=async()=>{if(member&&auth){await signOut(auth);return;}dialog.showModal();};
-document.getElementById('switchMode').onclick=()=>{if(!member||!authenticated)return;admin=!admin;clearAdmin();if(!admin&&[5,7].includes(page))page=0;render();if((page===1&&!admin)||page===4)openHistory();};
+document.getElementById('switchMode').onclick=()=>{if(!member||!authenticated)return;admin=!admin;clearAdmin();if(!admin&&[5,7].includes(page))page=0;render();if(admin&&[5,6,7].includes(page))openAdmin();if((page===1&&!admin)||page===4)openHistory();};
 form.onsubmit=async e=>{e.preventDefault();if(!auth){status.textContent='Firebase設定が未完了です。';return;}try{await signIn(auth,document.getElementById('email').value,document.getElementById('password').value);document.getElementById('password').value='';}catch(err){const code=err.code||'unknown';const messages={'auth/invalid-credential':'メールアドレスまたはパスワードを確認してください。','auth/invalid-api-key':'Firebase APIキーの設定を確認してください。','auth/operation-not-allowed':'メール／パスワード認証が無効です。','auth/unauthorized-domain':'Firebaseの承認済みドメインを確認してください。','auth/network-request-failed':'通信エラーです。'};status.textContent=(messages[code]||'ログインできませんでした。')+' ('+code+')';}};
 try{
 const cfg=await fetch('./auth-config.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()});
@@ -367,6 +374,7 @@ m.onAuthStateChanged(auth,async user=>{
   authenticated=allowed;
   soloAllowed=allowed&&demoAdmin&&soloClaim&&cfg.soloEmulatorRehearsal===true;
   admin=authenticated;
-  adminUser=allowed&&demoAdmin?user:null;++statisticsRequest;statisticsState=statisticsEnabled?'idle':'disabled';statisticsFacts=[];++historyRequest;historyState='disabled';historyRows=[];if(!admin&&[5,7].includes(page))page=0;if(member){refreshDaily(app);if(page===5&&admin)openAdmin();if((page===1&&!admin)||page===4)openHistory();}else{page=0;selectedRace=null;render();}if(member){dialog.close();status.textContent='';}else if(user){status.textContent='閲覧権限がありません（招待制）。';await signOut(auth);}});
+  adminUid=allowed?user.uid:null;
+  adminUser=allowed&&demoAdmin?user:null;++statisticsRequest;statisticsState=statisticsEnabled?'idle':'disabled';statisticsFacts=[];++historyRequest;historyState='disabled';historyRows=[];if(!admin&&[5,7].includes(page))page=0;if(member){refreshDaily(app);if([5,6,7].includes(page)&&admin)openAdmin();if((page===1&&!admin)||page===4)openHistory();}else{page=0;selectedRace=null;render();}if(member){dialog.close();status.textContent='';}else if(user){status.textContent='閲覧権限がありません（招待制）。';await signOut(auth);}});
 }catch{status.textContent='Firebase設定が未完了です。';daily={state:'error'};render();}
 </script></body></html>
