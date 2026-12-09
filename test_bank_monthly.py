@@ -129,8 +129,13 @@ class Monthly(unittest.TestCase):
         self.assertEqual({r["rank"] for r in sashi.values()}, {1, 2})  # 39 venues tie at 0 (measured 0, not missing)
         self.assertEqual(sashi["01"]["points"], points_for(2))
         venues["41"] = dict(venues["40"])
-        refused = bank_monthly.build_version("2027-03", self.documents("2027-03", venues), "x")
-        self.assertEqual((refused[0], refused[1]["status"]), (None, "rank_table_exceeded"))
+        venues["42"] = {"races": 50, "winners": 50, "escape": 0, "makuri": 0, "sashi": 50, "other": 0}
+        wide, summary = bank_monthly.build_version("2027-03", self.documents("2027-03", venues), "x")
+        self.assertEqual((summary["status"], summary["ranked_venues"]["escape"]), ("built", 41))
+        last = max(wide["methods"]["escape"].values(), key=lambda r: r["rank"])
+        self.assertEqual((last["rank"], last["points"]), (41, -10))  # venue 42: 0/50 escape, below 40 others
+        self.assertEqual(wide["methods"]["escape"]["42"], last)
+        self.assertEqual({r["points"] for r in wide["methods"]["escape"].values() if r["rank"] >= 35}, {-10})
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "2027-03.json").write_text(json.dumps(version))
             self.assertEqual(len(load_registry([folder])), 1)

@@ -4,7 +4,7 @@ The version for month M observes the three calendar months before M (for 2027-01
 2026-12-31), like the 2026-12 version (2026-09-01 to 2026-11-30). A version is built only when every
 day of the period has a complete count document; otherwise nothing is written and the latest existing
 version stays in use. Rankings follow scoring/v30/banks.py (exact ratios, competition ranks, missing
-venues unranked). The version is stored once (kr_admin_v1/bank_versions/v30/{M}) and never replaced.
+venues unranked; ranks past the 39-rank table get -10, so more than 39 ranked venues never stop the update). The version is stored once (kr_admin_v1/bank_versions/v30/{M}) and never replaced.
 It becomes usable for races whose pre-race cutoff is at or after its available_at.
 
   python -m scoring.v30.bank_monthly --month 2027-01 [--write-production]
@@ -48,12 +48,6 @@ def build_version(month, documents, available_at):
             total = totals.setdefault(code, {"races": 0, "winners": 0, **dict.fromkeys(METHODS, 0), "other": 0})
             for key in total:
                 total[key] += row[key]
-    last = RULES["bank"]["ranges"][-1][0]
-    ranked = {m: sum(1 for t in totals.values() if t["winners"]) for m in METHODS}
-    if any(count > last for count in ranked.values()):
-        # The point table ends at rank 39 (the 39 venues of the specification). More ranked venues need an
-        # administrator decision, so no version is built and the latest existing version stays in use.
-        return None, summary | {"status": "rank_table_exceeded", "ranked_venues": ranked}
     methods = rank_methods(totals, venue_names())
     version = {"version": f"{month}-men", "month": month, "group": RULES["bank"]["group"],
                "period_start": start.isoformat(), "period_end": end.isoformat(), "available_at": available_at,

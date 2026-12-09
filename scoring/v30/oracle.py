@@ -34,6 +34,7 @@ def bank_points(rank):
     for last, points in ((3, 15), (6, 12), (9, 9), (12, 6), (15, 3), (29, 0), (34, -5), (39, -10)):
         if rank <= last:
             return points
+    return -10  # rank 40 and below
 
 
 def number(row, key):

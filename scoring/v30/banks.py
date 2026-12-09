@@ -24,10 +24,13 @@ EVIDENCE = "scoring/seven/evidence/2026-12/bank_characteristics.json"
 
 
 def points_for(rank, ranges=None):
+    """Points of a competition rank. Ranks past the table (more than 39 ranked venues) get beyond_points (-10)."""
+    if not isinstance(rank, int) or rank < 1:
+        raise ValueError(f"bank rank must be a positive integer: {rank!r}")
     for last, points in ranges or RULES["bank"]["ranges"]:
         if rank <= last:
             return points
-    raise ValueError(f"bank rank outside the table: {rank}")
+    return RULES["bank"]["beyond_points"]
 
 
 def rank_methods(counts, names):
