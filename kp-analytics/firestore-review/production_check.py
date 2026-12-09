@@ -45,7 +45,11 @@ def fetch(url, token, body=None):
         with urlopen(request, timeout=20) as response:
             return response.status, json.load(response)
     except HTTPError as error:
-        return error.code, {}
+        try:  # the API's error kind and short message only (no request or key material)
+            detail = json.load(error).get("error", {})
+            return error.code, {"_error": {"status": detail.get("status"), "message": str(detail.get("message", ""))[:160]}}
+        except ValueError:
+            return error.code, {}
     except (URLError, TimeoutError, ValueError):
         return 0, {}
 
@@ -99,7 +103,7 @@ def audit(info, project, since):
                        "?maxResults=1000", token)
     stamp = lambda ms: datetime.fromtimestamp(int(ms) / 1000, timezone.utc).isoformat() if ms else None
     users = data.get("users", [])
-    result["auth_users"] = {"status": code, "count": len(users), "accounts": [{
+    result["auth_users"] = {"status": code, "error": data.get("_error"), "count": len(users), "accounts": [{
         "created": stamp(u.get("createdAt")), "last_login": stamp(u.get("lastLoginAt")),
         "last_refresh": u.get("lastRefreshAt"), "disabled": bool(u.get("disabled")),
         "kr_admin": json.loads(u.get("customAttributes") or "{}").get("kr_admin") is True,

@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from daily_ops import bank_counts, bank_seed, bank_store
+from daily_ops import bank_counts, bank_seed, bank_store, bank_verify
 from scoring.v30 import bank_monthly
 from scoring.v30.banks import load_registry, points_for
 
@@ -121,6 +121,28 @@ class Seed(unittest.TestCase):
                          sum(1 for r in data["races"] if "2026-10-01" <= r["date"] <= "2026-11-30"))
         for day in ("2026-09-30", "2026-12-01"):  # September stays with the 2026-12 version; December is fetched
             self.assertRaises(ValueError, bank_seed.count, data, day)
+
+
+class Verify(unittest.TestCase):
+    def test_reports_missing_incomplete_inconsistent_and_ledger_differences(self):
+        data = bank_seed.ledger()
+        store = FakeStore()
+        for day in ("2026-11-29", "2026-11-30"):
+            bank_store.put_counts(store, bank_seed.count(data, day))
+        report = bank_verify.verify(store, "2026-11-29", "2026-11-30", data)
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["by_month"]["2026-11"]["days"], 2)
+        changed = bank_seed.count(data, "2026-11-30")
+        code = next(iter(changed["venues"]))
+        changed["venues"][code]["escape"] += 1
+        changed["venues"][code]["winners"] += 1
+        store.docs[f"{bank_store.COUNTS}/2026-11-30"] = json.dumps(changed)
+        bank_store.put_counts(store, day_doc("2026-12-01", False, {"43": {"races": 2, "winners": 1, "escape": 1,
+                                                                         "makuri": 0, "sashi": 0, "other": 0}}))
+        report = bank_verify.verify(store, "2026-11-28", "2026-12-01", data)
+        self.assertFalse(report["ok"])
+        self.assertEqual((report["missing"], report["incomplete"], report["inconsistent_days"],
+                          report["ledger_mismatch_days"]), (["2026-11-28"], ["2026-12-01"], ["2026-12-01"], ["2026-11-30"]))
 
 
 class Monthly(unittest.TestCase):
