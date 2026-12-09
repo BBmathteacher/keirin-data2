@@ -11,7 +11,8 @@ Reads kr_analytics_daily_v1/{day} (approved SS/S/A/B races) and kr_admin_v1/inte
     the 2026-12 version, or the stored monthly version applicable at the race's cutoff; a venue
     without a ranking scores 0;
   - every approved race appears in the internal document with the same model, score and rank;
-  - internal scored rows follow the rank policy as well.
+  - internal scored rows follow the rank policy as well;
+  - the results document (kr_analytics_results_v1/{day}), when present, has each race once.
 
   python -m daily_ops.v30_check --day 2026-12-10
 """
@@ -158,6 +159,29 @@ def check(public, internal, day, monthly=(), reference=None):
     return report
 
 
+def check_results(results, public, day):
+    """Results document of the day: one row per race (no duplicate), race_keys equal the rows, and
+    which approved races already have a result. Counts only."""
+    if results is None:
+        return {"results_document": False}
+    issues = Counter()
+    keys = [(r["venue_code"], r["race_number"]) for r in results["races"]]
+    if len(set(keys)) != len(keys):
+        issues["duplicate_result_race"] += 1
+    if [(k["venue_code"], k["race_number"]) for k in results["race_keys"]] != keys:
+        issues["race_keys_differ"] += 1
+    if results["race_date"] != day:
+        issues["race_date_differs"] += 1
+    approved = {(r["venue_code"], r["race_number"]) for r in (public or {}).get("races", [])}
+    report = {"results_document": True, "result_races": len(keys),
+              "result_venues": dict(Counter(v for v, _ in keys)),
+              "result_status": dict(Counter(r["status"] for r in results["races"])),
+              "approved_with_result": len(approved & set(keys)), "approved_without_result": len(approved - set(keys)),
+              "result_issues": dict(sorted(issues.items()))}
+    report["results_ok"] = not issues
+    return report
+
+
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--day", required=True)
@@ -165,13 +189,14 @@ def main(argv=None):
     try:
         store = Store()
         monthly = [store.read(f"{VERSIONS}/{name}")["payload"] for name in store.names(VERSIONS)]
-        report = check(document(store, f"kr_analytics_daily_v1/{args.day}"),
-                       document(store, f"kr_admin_v1/internal_daily/days/{args.day}"), args.day, monthly)
+        public = document(store, f"kr_analytics_daily_v1/{args.day}")
+        report = check(public, document(store, f"kr_admin_v1/internal_daily/days/{args.day}"), args.day, monthly)
+        report |= check_results(document(store, f"kr_analytics_results_v1/{args.day}"), public, args.day)
     except Exception as error:  # noqa: BLE001  kind only, never payload or key material
         print(json.dumps({"error": type(error).__name__}))
         return 1
     print(json.dumps(report, ensure_ascii=False))
-    return 0 if report["ok"] else 2
+    return 0 if report["ok"] and report.get("results_ok", True) else 2
 
 
 if __name__ == "__main__":

@@ -55,6 +55,19 @@ class Check(unittest.TestCase):
         self.assertEqual(v30_check.expected_bank("99", "a12_makuri", "2027-01-05T10:00:00Z", "2027-01-05", monthly,
                                                  oracle.bank_reference(v30_check.CSV)), ("2027-01-men", 0))
 
+    def test_results_document_has_each_race_once(self):
+        public, _ = documents([race()])
+        rows = [{"venue_code": "27", "race_number": n, "status": "final"} for n in (5, 6)]
+        results = {"race_date": "2026-12-10", "races": rows,
+                   "race_keys": [{"venue_code": "27", "race_number": n} for n in (5, 6)]}
+        report = v30_check.check_results(results, public, "2026-12-10")
+        self.assertTrue(report["results_ok"])
+        self.assertEqual((report["result_races"], report["approved_with_result"]), (2, 1))
+        results["races"].append(rows[0])
+        results["race_keys"].append({"venue_code": "27", "race_number": 5})
+        self.assertIn("duplicate_result_race", v30_check.check_results(results, public, "2026-12-10")["result_issues"])
+        self.assertEqual(v30_check.check_results(None, public, "x"), {"results_document": False})
+
 
 if __name__ == "__main__":
     unittest.main()
