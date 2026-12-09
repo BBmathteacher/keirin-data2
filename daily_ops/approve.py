@@ -27,6 +27,7 @@ from collection.kdreams import identity
 from daily_ops.annotate import GROUPS, group_of, line_groups
 from daily_ops.catalog import load as load_catalog
 from daily_ops.periods import classify, explicit
+from scoring.seven.models import maximum as model_maximum
 
 VERSION = "auto-approval-1"
 PUBLIC_RANKS = ("SS", "S", "A", "B")
@@ -46,6 +47,9 @@ ITEMS = {
     "rival_three": "他ラインの3車構成", "rival_win": "他ラインの勝率", "rival_win_extra": "他ラインの勝率（追加）",
     "rival_young": "他ラインの若手", "second_mark": "2番手のマーク回数", "second_rank": "2番手の得点順位",
     "second_top3": "2番手の3着内率",
+    # Ver.3.0 (lead_* = 先頭, second_* = 番手)
+    "method_most": "決まり手回数のレース内最多", "second_win": "2番手の勝率", "second_score_bonus": "2番手の競走得点",
+    "rival_size": "最長の別線の車数",
 }
 
 
@@ -220,7 +224,7 @@ def decide(race, context):
     if rank not in PUBLIC_RANKS:
         return "internal_only", checks, None
     pair = sorted((lead, partner))
-    maximum = 120 if race["model_id"] == "challenge" else 115
+    maximum = model_maximum(race["model_id"], race["model_version"])
     entry = {k: race[k] for k in ("race_date", "venue_code", "capture_id", "model_id", "model_version", "source_sha256")}
     entry.update(race_number=key[2], catalog_sha256=context["catalog"], venue_name=venue,
                  grade="・".join(sorted({r["grade"] for r in display_riders})), period=period, rank=rank,
