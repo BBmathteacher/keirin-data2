@@ -26,9 +26,10 @@ class Facts(unittest.TestCase):
         (self.raw / "detail_raw").mkdir(parents=True)
         (self.raw / "detail_raw" / "manifest.json").write_text(json.dumps([
             {"race_id": "45202612090106", "source": "https://keirin.netkeiba.com/race/entry/", "period": "midnight"}]))
-        draft = {"races": [{"venue_code": "45", "race_number": 6, "capture_id": "c6", "venue_name": None}],
-                 "unscored": [{"venue_code": "45", "race_number": 7, "capture_id": "c7"},
-                              {"venue_code": "45", "race_number": 8, "capture_id": None}]}
+        start = {"scheduled_start_at": "2026-12-09T14:30:00+00:00"}
+        draft = {"races": [start | {"venue_code": "45", "race_number": 6, "capture_id": "c6", "venue_name": None}],
+                 "unscored": [start | {"venue_code": "45", "race_number": 7, "capture_id": "c7"},
+                              start | {"venue_code": "45", "race_number": 8, "capture_id": None}]}
         self.draft = root / "draft.json"
         self.draft.write_text(json.dumps(draft))
         self.out = root / "out"
@@ -54,6 +55,45 @@ class Facts(unittest.TestCase):
         self.assertEqual((seven["venue_name"], seven["captured_at"]), ("豊橋", "2026-12-09T14:02:04+00:00"))
         self.assertIsNone(eight["venue_name"])  # no capture: nothing is guessed
         self.assertIn(str(self.out / "internal-draft.json"), calls[0])
+        # Source detail of every captured race goes to its own administrator-only store.
+        self.assertIn("source_detail_store.py", " ".join(calls[1]))
+        sources = json.loads((self.out / "source-detail.json").read_text(encoding="utf-8"))["races"]
+        self.assertEqual([r["race_number"] for r in sources], [6, 7])
+        self.assertEqual(sources[0]["riders_status"], "missing_rider_feature")  # synthetic rows lack names
+        self.assertIsNone(sources[0]["riders"])
+        # No scoring output: no breakdown is made up, unscored rows keep an empty missing list.
+        self.assertIsNone(six["internal_analysis"])
+        self.assertEqual(seven["missing_items"], [])
+
+
+class InternalRows(unittest.TestCase):
+    def test_rows_carry_engine_breakdown_or_reason(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).parent / "kp-analytics" / "firestore-review"))
+        from internal_store import rows_from_draft
+        analysis = {"model": {"name": "a12_sashi", "version": "3.0"}, "breakdown": [{"label": "x", "points": 52}],
+                    "bank_adjustment": 0, "pair": [1, 2], "score_100": 47.27}
+        common = {"venue_code": "36", "scheduled_start_at": "2026-12-10T02:00:00+00:00", "capture_id": "c"}
+        draft = {"races": [common | {"race_number": 1, "score": "52", "rank_proposed": "ランク外",
+                                     "score_100_display": "47.27", "cutoff": "x", "rank_policy": "p",
+                                     "model_id": "a12_sashi", "internal_analysis": analysis}],
+                 "unscored": [common | {"race_number": 5, "status": "unscored", "reason": "race_type_unknown",
+                                        "missing_items": ["line"]}]}
+        scored, unscored = rows_from_draft(draft)
+        self.assertEqual(scored["analysis"], analysis)
+        self.assertEqual(unscored["scoring"], {"status": "unscored", "reason": "race_type_unknown", "missing": ["line"]})
+        self.assertNotIn("analysis", unscored)
+
+    def test_source_detail_document_rules(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).parent / "kp-analytics" / "firestore-review"))
+        from source_detail_store import FIELDS, validate
+        row = dict.fromkeys(FIELDS) | {"venue_code": "36", "race_number": 1, "lines": [{"cars": [1, 2]}]}
+        document = {"schema_version": "1", "publication_status": "source_detail_v1", "race_date": "2026-12-10",
+                    "races": [row], "race_keys": []}
+        validate(document)
+        for bad in ([row, row], [row | {"lines": [[1, 2]]}], [row | {"extra": 1}]):
+            self.assertRaises((ValueError, TypeError, KeyError), validate, document | {"races": bad})
 
 
 if __name__ == "__main__":

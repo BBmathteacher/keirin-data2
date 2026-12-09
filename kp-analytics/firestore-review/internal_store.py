@@ -22,9 +22,13 @@ def rows_from_draft(draft):
     for race in draft["races"]:
         rows.append(base(race) | {"scoring": {
             "status": "internal_scored", "score": int(race["score"]), "rank": race["rank_proposed"],
-            "score_100": race["score_100_display"], "scored_at": race["cutoff"], "rank_policy": race["rank_policy"]}})
+            "score_100": race["score_100_display"], "scored_at": race["cutoff"], "rank_policy": race["rank_policy"]},
+            # Engine breakdown of the adopted model (rank-outside included), from the scored candidate.
+            "analysis": race.get("internal_analysis")})
     for race in draft.get("unscored", []):
-        rows.append(base(race) | {"scoring": {"status": race["status"], "reason": race["reason"]}})
+        # Unscored: the engine's reason and the items it recorded as missing. No breakdown is made up.
+        rows.append(base(race) | {"scoring": {"status": race["status"], "reason": race["reason"],
+                                              "missing": list(race.get("missing_items") or [])}})
     return sorted(rows, key=lambda r: (r["venue_code"], r["race_number"]))
 
 
@@ -49,6 +53,11 @@ def validate(document):
 
 class InternalEmulator(Emulator):
     collection = "kr_admin_v1/internal_daily/days"
+    status = STATUS
+
+    @staticmethod
+    def check(document):
+        validate(document)
 
     def append(self, day, row):
         """Add a race once. A later capture never overwrites an earlier stored row."""
@@ -63,10 +72,10 @@ class InternalEmulator(Emulator):
             if previous is not None:
                 previous["scheduled_start_at"] = stamp(instant(previous["scheduled_start_at"]))
                 return "already_stored" if previous == row else "kept_earlier_capture"
-            document = {"schema_version": "1", "race_date": day, "publication_status": STATUS,
+            document = {"schema_version": "1", "race_date": day, "publication_status": self.status,
                         "races": races + [row], "race_keys": [
                             {"venue_code": r["venue_code"], "race_number": r["race_number"]} for r in races + [row]]}
-            validate(document)
+            self.check(document)
             code, response = self.commit(day, document, prior if existing else None)
             if code == 200:
                 return "stored"
