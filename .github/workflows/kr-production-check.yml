@@ -48,6 +48,16 @@ jobs:
           fi
           python kp-analytics/firestore-review/production_check.py --expect-rules "$EXPECT" \
             --report production-check.json --audit-since "2026-12-07T00:00:00Z" "$@"
+      - name: Ver.3.0 stored day check (read-only, counts only)
+        if: ${{ inputs.day != '' }}
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          DAY: ${{ inputs.day }}
+        shell: bash
+        run: |
+          [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "invalid day"; exit 1; }
+          python -m pip install -q -r requirements.txt
+          python -m daily_ops.v30_check --day "$DAY"
       - name: Save report
         if: always()
         uses: actions/upload-artifact@v4
