@@ -189,7 +189,21 @@ def prerace(args, runner=subprocess.run):
 def internal(args, runner=subprocess.run):
     """Store every race of the draft in the admin-only internal document (Emulator or dry run)."""
     run = Run(args.out, "internal", runner)
-    command = [str(REVIEW / "internal_store.py"), "--draft", str(args.draft),
+    draft = args.draft
+    if getattr(args, "prerace", None) and getattr(args, "raw_dir", None):
+        # Venue name, grade, period and capture time of every race (scored, rank-outside and unscored):
+        # the draft leaves the approval-only fields empty, so they are added here from the capture.
+        from daily_ops.approve import race_facts
+        facts = race_facts(args.prerace, args.raw_dir)
+        data = json.loads(Path(args.draft).read_text(encoding="utf-8"))
+        for race in data["races"] + data.get("unscored", []):
+            found = facts.get((race["venue_code"], int(race["race_number"]), race.get("capture_id")), {})
+            for name in ("venue_name", "grade", "period", "captured_at"):
+                race[name] = found.get(name)
+        args.out.mkdir(parents=True, exist_ok=True)
+        draft = args.out / "internal-draft.json"
+        draft.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    command = [str(REVIEW / "internal_store.py"), "--draft", str(draft),
                "--report", str(args.out / "internal-report.json")]
     if getattr(args, "production", False):
         command.append("--write-production")
@@ -197,7 +211,7 @@ def internal(args, runner=subprocess.run):
         command.append("--write-emulator")
     name = "internal_production" if getattr(args, "production", False) else (
         "internal_emulator" if args.emulator else "internal_dry_run")
-    run.stage(name, command, cwd=REVIEW, needs=[args.draft])
+    run.stage(name, command, cwd=REVIEW, needs=[draft])
     return run.finish()
 
 
@@ -324,6 +338,8 @@ def main(argv=None):
     p.add_argument("--emulator", action="store_true", help="Write to the demo Emulator only")
     p = sub.add_parser("internal")
     p.add_argument("--draft", type=Path, required=True)
+    p.add_argument("--prerace", type=Path, help="Prerace output: adds venue name, grade, period, capture time")
+    p.add_argument("--raw-dir", type=Path, help="Collector output of the same run (with --prerace)")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--emulator", action="store_true", help="Write to the demo Emulator only")
     p.add_argument("--production", action="store_true", help="Write the administrator-only production document")

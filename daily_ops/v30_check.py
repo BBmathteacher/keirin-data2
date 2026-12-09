@@ -11,7 +11,8 @@ Reads kr_analytics_daily_v1/{day} (approved SS/S/A/B races) and kr_admin_v1/inte
     the 2026-12 version, or the stored monthly version applicable at the race's cutoff; a venue
     without a ranking scores 0;
   - every approved race appears in the internal document with the same model, score and rank;
-  - internal scored rows follow the rank policy as well.
+  - internal scored rows follow the rank policy as well;
+  - the results document (kr_analytics_results_v1/{day}), when present, has each race once.
 
   python -m daily_ops.v30_check --day 2026-12-10
 """
@@ -29,6 +30,8 @@ from provenance import timestamp
 from scoring.seven.models import CURRENT, CURRENT_VERSION
 from scoring.seven.ranks import rank_of
 from scoring.v30 import oracle
+
+DISPLAY_FIELDS = ("venue_name", "grade", "period", "captured_at")
 
 ROOT = Path(__file__).resolve().parents[1]
 CSV = ROOT / "scoring/seven/evidence/2026-12/bank_characteristics.csv"
@@ -84,8 +87,15 @@ def expected_bank(venue, model, cutoff, day, monthly, reference):
     return chosen["version"], chosen["table"].get(venue, 0)
 
 
-def check(public, internal, day, monthly=(), reference=None):
+def venue_table():
+    from daily_ops.approve import venue_names
+    return venue_names()
+
+
+def check(public, internal, day, monthly=(), reference=None, venues=None):
     reference = reference or oracle.bank_reference(CSV)
+    venues = venues or venue_table()
+    missing_fields = Counter()
     issues, ranks, models, banks, versions = Counter(), Counter(), Counter(), Counter(), Counter()
     report = {"day": day, "public_document": public is not None, "internal_document": internal is not None}
     internal_rows = {}
@@ -95,6 +105,11 @@ def check(public, internal, day, monthly=(), reference=None):
             if key in internal_rows:
                 issues["internal_duplicate_race"] += 1
             internal_rows[key] = row
+            if row.get("venue_name") is not None and row["venue_name"] != venues.get(row["venue_code"]):
+                issues["internal_venue_name_differs_from_code"] += 1
+            for name in DISPLAY_FIELDS:
+                if row.get(name) in (None, ""):
+                    missing_fields[f"{row['scoring']['status']}:{name}"] += 1
             scoring = row["scoring"]
             if scoring["status"] == "internal_scored":
                 model = row.get("model_id")
@@ -121,6 +136,11 @@ def check(public, internal, day, monthly=(), reference=None):
             analysis, scoring = race["analysis"], race["scoring"]
             model, version = analysis["model"]["name"], analysis["model"]["version"]
             models[model] += 1
+            if race.get("venue_name") != venues.get(race["venue_code"]):
+                issues["venue_name_differs_from_code"] += 1
+            for name in DISPLAY_FIELDS:
+                if race.get(name) in (None, ""):
+                    issues[f"public_missing_{name}"] += 1
             if version != CURRENT_VERSION or model not in CURRENT:
                 issues["not_a_v30_model"] += 1
                 continue
@@ -153,8 +173,68 @@ def check(public, internal, day, monthly=(), reference=None):
                 issues["approved_race_differs_from_internal"] += 1
         report |= {"public_races": len(races), "public_ranks": dict(ranks), "public_models": dict(models),
                    "bank_points": dict(sorted(banks.items())), "bank_versions": dict(versions)}
+    # Display facts the internal rows lack (shown as 欠損 on the administrator screen). Rows stored
+    # before the fix keep them missing: the capture time cannot be recovered and is never guessed.
+    report["internal_missing_display_fields"] = dict(sorted(missing_fields.items()))
+    if missing_fields:
+        issues["internal_rows_missing_display_fields"] = sum(missing_fields.values())
     report["issues"] = dict(sorted(issues.items()))
     report["ok"] = report["public_document"] and report["internal_document"] and not issues
+    return report
+
+
+def check_results(results, public, day):
+    """Results document of the day: one row per race (no duplicate), race_keys equal the rows, and
+    which approved races already have a result. Counts only."""
+    if results is None:
+        return {"results_document": False}
+    issues = Counter()
+    keys = [(r["venue_code"], r["race_number"]) for r in results["races"]]
+    if len(set(keys)) != len(keys):
+        issues["duplicate_result_race"] += 1
+    if [(k["venue_code"], k["race_number"]) for k in results["race_keys"]] != keys:
+        issues["race_keys_differ"] += 1
+    if results["race_date"] != day:
+        issues["race_date_differs"] += 1
+    for row in results["races"]:
+        places = row.get("places", [])
+        cars = [p["car_number"] for p in places]
+        if len(set(cars)) != len(cars):
+            issues["duplicate_rider_result"] += 1
+        if row["status"] == "final" and not any(p["place"] == 1 for p in places):
+            issues["final_without_winner"] += 1
+        placed = sorted(p["place"] for p in places if p["status"] == "placed")
+        # Competition order: 1, 2, 3 ... with ties sharing a place (1, 1, 3).
+        if any(place != index + 1 and (index == 0 or place != placed[index - 1]) for index, place in enumerate(placed)):
+            issues["finishing_order_gap"] += 1
+        kinds = [(p["kind"], tuple(p["cars"] or [])) for p in row.get("payouts", [])]
+        if len(set(kinds)) != len(kinds):
+            issues["duplicate_payout"] += 1
+        for kind in row.get("complete_ticket_types", []):
+            if not any(p["kind"] == kind and p["status"] == "ok" and p["yen"] for p in row.get("payouts", [])):
+                issues["complete_ticket_without_payout"] += 1
+    by_key = {(r["venue_code"], r["race_number"]): r for r in results["races"]}
+    linked = Counter()
+    for race in (public or {}).get("races", []):
+        result = by_key.get((race["venue_code"], race["race_number"]))
+        if result is None:
+            continue
+        for ticket in race["analysis"].get("tickets", []):
+            pair = sorted(ticket.get("cars") or [])
+            settled = ticket["kind"] in result.get("complete_ticket_types", [])
+            hit = settled and any(p["kind"] == ticket["kind"] and p["status"] == "ok" and sorted(p["cars"] or []) == pair
+                                  for p in result.get("payouts", []))
+            linked[f"{ticket['kind']}:{'hit' if hit else 'miss' if settled else 'unsettled'}"] += 1
+    approved = {(r["venue_code"], r["race_number"]) for r in (public or {}).get("races", [])}
+    report = {"results_document": True, "result_races": len(keys),
+              "result_venues": {f"{v} {venue_table().get(v)}": n for v, n in sorted(Counter(v for v, _ in keys).items())},
+              "result_status": dict(Counter(r["status"] for r in results["races"])),
+              "result_payout_kinds": dict(Counter(p["kind"] for r in results["races"] for p in r.get("payouts", [])
+                                                  if p["status"] == "ok")),
+              "approved_ticket_outcomes": dict(sorted(linked.items())),
+              "approved_with_result": len(approved & set(keys)), "approved_without_result": len(approved - set(keys)),
+              "result_issues": dict(sorted(issues.items()))}
+    report["results_ok"] = not issues
     return report
 
 
@@ -165,13 +245,14 @@ def main(argv=None):
     try:
         store = Store()
         monthly = [store.read(f"{VERSIONS}/{name}")["payload"] for name in store.names(VERSIONS)]
-        report = check(document(store, f"kr_analytics_daily_v1/{args.day}"),
-                       document(store, f"kr_admin_v1/internal_daily/days/{args.day}"), args.day, monthly)
+        public = document(store, f"kr_analytics_daily_v1/{args.day}")
+        report = check(public, document(store, f"kr_admin_v1/internal_daily/days/{args.day}"), args.day, monthly)
+        report |= check_results(document(store, f"kr_analytics_results_v1/{args.day}"), public, args.day)
     except Exception as error:  # noqa: BLE001  kind only, never payload or key material
         print(json.dumps({"error": type(error).__name__}))
         return 1
     print(json.dumps(report, ensure_ascii=False))
-    return 0 if report["ok"] else 2
+    return 0 if report["ok"] and report.get("results_ok", True) else 2
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@ def base(race):
     return {"venue_code": race["venue_code"], "race_number": int(race["race_number"]),
             "venue_name": race.get("venue_name"), "grade": race.get("grade"), "period": race.get("period"),
             "scheduled_start_at": race["scheduled_start_at"], "model_id": race.get("model_id"),
-            "capture_id": race["capture_id"]}
+            "capture_id": race["capture_id"], "captured_at": race.get("captured_at")}
 
 
 def validate(document):

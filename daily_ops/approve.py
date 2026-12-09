@@ -236,6 +236,28 @@ def decide(race, context):
     return "approved", checks, entry
 
 
+def race_facts(prerace, raw):
+    """Display facts of every captured race for the administrator-only internal document, taken from
+    the same sources as approval: venue name from the venue table, period (collector tabs first, then
+    racecard labels or the earliest start), grades of the entered riders and the capture time.
+    {(venue_code, race_number, capture_id): {venue_name, grade, period, captured_at}}; a fact the
+    sources do not give stays None (shown as missing, never guessed)."""
+    pages, names = originals(raw), venue_names()
+    found = periods(Path(prerace) / "normalized", pages)
+    found.update(manifest_periods(raw))
+    facts = {}
+    for capture, rows in snapshots(Path(prerace) / "normalized").items():
+        first = rows[0]
+        grades = {r["features"].get("grade", {}).get("value") for r in rows}
+        captured = {r.get("captured_at") for r in rows}
+        facts[(first["venue_code"], int(first["race_number"]), capture)] = {
+            "venue_name": names.get(first["venue_code"]),
+            "grade": "・".join(sorted(grades)) if grades and None not in grades else None,
+            "period": found.get((first["race_date"], first["venue_code"])),
+            "captured_at": captured.pop() if len(captured) == 1 else None}
+    return facts
+
+
 def approve(prerace, raw, now):
     draft = json.loads((prerace / "review" / "review-draft.json").read_text(encoding="utf-8"))
     report = prerace / "scores" / "report"
