@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       expect_rules:
-        description: "Rules expected in production: deny_all (before publishing) or invite_only (after)"
+        description: "Rules expected in production: admin_only (current), invite_only, deny_all"
         type: choice
-        options: [deny_all, invite_only, production]
+        options: [deny_all, invite_only, admin_only, production]
         default: deny_all
       day:
         description: "JST day to read (YYYY-MM-DD). Default: today"
@@ -38,6 +38,8 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           DAY: ${{ inputs.day }}
           EXPECT: ${{ inputs.expect_rules || 'deny_all' }}
+          KR_DAILY_SCHEDULE_ENABLED: ${{ vars.KR_DAILY_SCHEDULE_ENABLED }}
+          KR_BANK_MONTHLY_ENABLED: ${{ vars.KR_BANK_MONTHLY_ENABLED }}
         shell: bash
         run: |
           if [ -n "$DAY" ]; then
