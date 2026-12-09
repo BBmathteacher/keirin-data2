@@ -136,7 +136,7 @@ jobs:
           python -m daily_ops.run auto --prerace out/prerace --raw-dir raw --out out/auto "${flag[@]}" > /dev/null || status=1
           if [ -f out/prerace/review/review-draft.json ]; then
             python -m daily_ops.run internal --draft out/prerace/review/review-draft.json \
-              --out out/internal "${flag[@]}" > /dev/null || status=1
+              --prerace out/prerace --raw-dir raw --out out/internal "${flag[@]}" > /dev/null || status=1
           fi
           exit $status
 
