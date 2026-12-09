@@ -24,10 +24,33 @@ EVIDENCE = "scoring/seven/evidence/2026-12/bank_characteristics.json"
 
 
 def points_for(rank, ranges=None):
+    """Points of a competition rank. Ranks past the table (more than 39 ranked venues) get beyond_points (-10)."""
+    if not isinstance(rank, int) or rank < 1:
+        raise ValueError(f"bank rank must be a positive integer: {rank!r}")
     for last, points in ranges or RULES["bank"]["ranges"]:
         if rank <= last:
             return points
-    raise ValueError(f"bank rank outside the table: {rank}")
+    return RULES["bank"]["beyond_points"]
+
+
+def rank_methods(counts, names):
+    """{method: {venue: {name, ratio, rank, points}}} from {venue: {winners, escape, makuri, sashi}}.
+    Venues without winners or with a missing count are not ranked (missing is not 0 %)."""
+    methods = {}
+    for method in METHODS:
+        ratios = {code: Fraction(row[method], row["winners"]) for code, row in counts.items()
+                  if row.get("winners") and row.get(method) is not None}
+        methods[method] = {
+            code: {"name": names.get(code), "ratio": f"{ratio.numerator}/{ratio.denominator}",
+                   "rank": (rank := 1 + sum(other > ratio for other in ratios.values())),
+                   "points": points_for(rank)}
+            for code, ratio in sorted(ratios.items())}
+    return methods
+
+
+def venue_names():
+    stored = json.loads((HERE / "banks" / "2026-12.json").read_text(encoding="utf-8"))
+    return {code: row["name"] for table in stored["methods"].values() for code, row in table.items()}
 
 
 def build(path=ROOT / EVIDENCE):
@@ -38,20 +61,8 @@ def build(path=ROOT / EVIDENCE):
         raise ValueError("bank evidence mixes observation periods")
     start, end, available = periods.pop()
     observed = [r for r in rows if r["winner_count"]]
-    methods = {}
-    for method in METHODS:
-        ratios = {}
-        for row in observed:
-            wins = row[f"{method}_wins"]
-            if wins is None:
-                continue  # missing is not 0 %
-            ratios[row["bank_code"]] = Fraction(wins, row["winner_count"])
-        methods[method] = {
-            code: {"name": next(r["bank_name"] for r in observed if r["bank_code"] == code),
-                   "ratio": f"{ratio.numerator}/{ratio.denominator}",
-                   "rank": (rank := 1 + sum(other > ratio for other in ratios.values())),
-                   "points": points_for(rank)}
-            for code, ratio in sorted(ratios.items())}
+    counts = {r["bank_code"]: {"winners": r["winner_count"], **{m: r[f"{m}_wins"] for m in METHODS}} for r in observed}
+    methods = rank_methods(counts, {r["bank_code"]: r["bank_name"] for r in observed})
     return {"version": "2026-12-men", "group": RULES["bank"]["group"], "period_start": start, "period_end": end,
             "available_at": available, "source": EVIDENCE, "source_sha256": sha256(raw).hexdigest(),
             "ranges": RULES["bank"]["ranges"], "methods": methods}

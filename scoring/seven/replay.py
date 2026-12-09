@@ -195,6 +195,8 @@ def main():
     pre.add_argument("--challenge-annotations", type=Path)
     for group in ("s", "a12", "challenge"):
         pre.add_argument(f"--{group}-bank-dir", type=Path, action="append", default=[])
+    pre.add_argument("--v30-bank-dir", type=Path, action="append", default=[],
+                     help="Additional Ver.3.0 bank versions (monthly versions from the administrator-only store)")
     pre.add_argument("--engine", choices=("3.0", "legacy"), default="3.0",
                      help="3.0: current scoring; legacy: preserved Ver.2.2/1.0 engines (restore and comparison)")
     pre.add_argument("--out", required=True, type=Path)
@@ -207,7 +209,8 @@ def main():
     if args.action == "freeze" and args.engine == "3.0":
         records = freeze_v30(args.archive, read(args.s_annotations),
                              read(args.a12_annotations) if args.a12_annotations else {},
-                             read(args.challenge_annotations) if args.challenge_annotations else {})
+                             read(args.challenge_annotations) if args.challenge_annotations else {},
+                             v30_banks([HERE.parent / "v30" / "banks", *args.v30_bank_dir]))
     elif args.action == "freeze":
         records = freeze(args.archive, read(args.s_annotations), load_registry([S_HOME/"banks", *args.s_bank_dir]),
                          a_notes=read(args.a12_annotations) if args.a12_annotations else None,

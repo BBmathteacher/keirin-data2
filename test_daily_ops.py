@@ -105,7 +105,7 @@ class ScheduleSafetyTest(unittest.TestCase):
     def test_daily_schedule_and_live_source_are_gated(self):
         text = self.workflow("kr-daily-ops.yml")
         self.assertIn("vars.KR_DAILY_SCHEDULE_ENABLED == 'true'", text)
-        for cron in ('"30 22 * * *"', '"0 3 * * *"', '"0 16 * * *"'):  # 07:30, 12:00, 01:00 JST
+        for cron in ('"37 21 * * *"', '"0 3 * * *"', '"0 16 * * *"'):  # 06:37 (+wait to 07:20), 12:00, 01:00 JST
             self.assertIn(cron, text)
         # netkeirin only; source pages never leave the runner (no artifacts, counts-only log).
         self.assertIn("python -m collection.netkeirin_collect", text)
@@ -114,8 +114,19 @@ class ScheduleSafetyTest(unittest.TestCase):
         self.assertIn("rm -rf raw out", text)
         # The key reaches only the write steps, and only for production runs.
         secret = "${{ steps.plan.outputs.production == 'true' && secrets.FIREBASE_SERVICE_ACCOUNT_JSON || '' }}"
-        self.assertEqual(text.count("secrets.FIREBASE_SERVICE_ACCOUNT_JSON"), 2)
-        self.assertEqual(text.count(secret), 2)
+        # Writes only in production runs; the monthly bank versions are read (never written) before scoring.
+        self.assertEqual(text.count("secrets.FIREBASE_SERVICE_ACCOUNT_JSON"), 4)
+        self.assertEqual(text.count(secret), 3)
+        self.assertIn("python -m daily_ops.bank_store fetch-versions --out banks-v30", text)
+        self.assertIn('if [ "$PRODUCTION" = true ]; then python -m daily_ops.bank_store put-counts', text)
+        self.assertIn("steps.plan.outputs.venue == ''", text)  # counts only from full-day collections
+        monthly = self.workflow("kr-v30-bank-monthly.yml")
+        self.assertIn("vars.KR_V30_BANK_MONTHLY_ENABLED == 'true'", monthly)
+        self.assertNotIn("KR_BANK_MONTHLY_ENABLED ==", monthly)  # the legacy Kdreams job stays off
+        self.assertNotIn("upload-artifact", monthly)
+        self.assertIn("rm -rf raw counts", monthly)
+        self.assertEqual(monthly.count("put-counts --keep-existing"), 2)  # stored data first in seed and backfill
+        self.assertIn("bank_store stored --date", monthly)
         self.assertIn("default: false", text)
 
 

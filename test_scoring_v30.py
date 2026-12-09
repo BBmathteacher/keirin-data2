@@ -318,8 +318,11 @@ class Banks(unittest.TestCase):
 
     def test_rank_table(self):
         for rank, points in ((1, 15), (3, 15), (4, 12), (6, 12), (7, 9), (9, 9), (10, 6), (12, 6), (13, 3), (15, 3),
-                             (16, 0), (29, 0), (30, -5), (34, -5), (35, -10), (39, -10)):
+                             (16, 0), (29, 0), (30, -5), (34, -5), (35, -10), (39, -10), (40, -10), (41, -10), (60, -10)):
             self.assertEqual(points_for(rank), points, rank)
+            self.assertEqual(oracle.bank_points(rank), points, rank)
+        for bad in (0, -1, 1.5):
+            self.assertRaises(ValueError, points_for, bad)
 
     def test_missing_venues_are_not_ranked_as_zero(self):
         rows = [r for r in json.loads((ROOT / EVIDENCE).read_text(encoding="utf-8")) if r["group"] == "men"]
