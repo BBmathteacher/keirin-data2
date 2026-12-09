@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 from scoring.v30.banks import METHODS, RULES, rank_methods, venue_names
 
 TOKYO = ZoneInfo("Asia/Tokyo")
+FIRST_MONTH = "2026-12"
 
 
 def period(month):
@@ -34,6 +35,10 @@ def days(start, end):
 
 def build_version(month, documents, available_at):
     """(version or None, summary). documents: {day: count document or None}."""
+    if month <= FIRST_MONTH:
+        # 2026-12 and earlier come from the repository (scoring/v30/banks): a second version for the same
+        # period would make the version choice ambiguous.
+        return None, {"month": month, "status": "repository_version"}
     start, end = period(month)
     wanted = days(start, end)
     missing = [d for d in wanted if documents.get(d) is None]

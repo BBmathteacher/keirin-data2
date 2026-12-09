@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from daily_ops import bank_counts, bank_store
+from daily_ops import bank_counts, bank_seed, bank_store
 from scoring.v30 import bank_monthly
 from scoring.v30.banks import load_registry, points_for
 
@@ -88,6 +88,15 @@ class Storage(unittest.TestCase):
         self.assertEqual(bank_store.put_counts(store, day_doc("2026-12-08", False)), "kept_complete")
         self.assertEqual(store.writes, 2)
 
+    def test_backfill_keeps_any_stored_complete_day(self):
+        store = FakeStore()
+        bank_store.put_counts(store, day_doc("2026-12-01", True, {"43": {"races": 1}}))
+        newer = day_doc("2026-12-01", True, {"43": {"races": 2}})
+        self.assertEqual(bank_store.put_counts(store, newer, keep_existing=True), "kept_complete")
+        self.assertEqual(json.loads(store.docs["kr_admin_v1/bank_counts/days/2026-12-01"])["venues"]["43"]["races"], 1)
+        self.assertEqual(bank_store.put_counts(store, day_doc("2026-12-02", False), keep_existing=True), "saved")
+        self.assertEqual(bank_store.put_counts(store, day_doc("2026-12-02", True), keep_existing=True), "saved")
+
     def test_versions_are_written_once(self):
         store = FakeStore()
         self.assertEqual(bank_store.put_version(store, {"month": "2027-03", "x": 1}), "saved")
@@ -97,7 +106,28 @@ class Storage(unittest.TestCase):
             self.assertEqual(bank_store.fetch_versions(store, Path(folder)), ["2027-03"])
 
 
+class Seed(unittest.TestCase):
+    def test_stored_ledger_days_match_the_counts_of_the_2026_12_version(self):
+        data = bank_seed.ledger()
+        october = [d for d in bank_monthly.days(*bank_monthly.period("2027-01")) if d < "2026-12-01"]
+        docs = [bank_seed.count(data, day) for day in october]
+        self.assertEqual(len(docs), 61)
+        self.assertTrue(all(d["complete"] and d["format"] == bank_counts.FORMAT for d in docs))
+        races = sum(v["races"] for d in docs for v in d["venues"].values())
+        cancelled = sum(d["excluded"].get("no_winner", 0) for d in docs)
+        ok = sum(1 for r in data["races"] if "2026-10-01" <= r["date"] <= "2026-11-30" and r["status"] == "ok")
+        self.assertEqual(races, ok)
+        self.assertEqual(sum(d["excluded"].get("girls", 0) for d in docs) + races + cancelled,
+                         sum(1 for r in data["races"] if "2026-10-01" <= r["date"] <= "2026-11-30"))
+        for day in ("2026-09-30", "2026-12-01"):  # September stays with the 2026-12 version; December is fetched
+            self.assertRaises(ValueError, bank_seed.count, data, day)
+
+
 class Monthly(unittest.TestCase):
+    def test_repository_months_are_never_rebuilt(self):
+        for month in ("2026-11", "2026-12"):
+            self.assertEqual(bank_monthly.build_version(month, {}, "x"), (None, {"month": month, "status": "repository_version"}))
+
     def documents(self, month, venues):
         start, end = bank_monthly.period(month)
         return {d: day_doc(d, venues=venues if d == start.isoformat() else {}) for d in bank_monthly.days(start, end)}

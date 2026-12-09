@@ -86,13 +86,14 @@ class Store:
                 return sorted(found)
 
 
-def put_counts(store, document):
-    """saved / unchanged / kept_complete (an incomplete rerun never replaces a complete day)."""
+def put_counts(store, document, keep_existing=False):
+    """saved / unchanged / kept_complete (an incomplete rerun never replaces a complete day; with
+    keep_existing, as in backfills, no stored complete day is replaced at all)."""
     path = f"{COUNTS}/{document['day']}"
     prior = store.read(path)
     if prior and packed(prior["payload"])[1] == packed(document)[1]:
         return "unchanged"
-    if prior and prior["payload"]["complete"] and not document["complete"]:
+    if prior and prior["payload"]["complete"] and (keep_existing or not document["complete"]):
         return "kept_complete"
     store.write(path, document, prior)
     return "saved"
@@ -122,13 +123,21 @@ def fetch_versions(store, out):
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     sub = cli.add_subparsers(dest="action", required=True)
-    sub.add_parser("put-counts").add_argument("--file", type=Path, required=True)
+    put = sub.add_parser("put-counts")
+    put.add_argument("--file", type=Path, required=True)
+    put.add_argument("--keep-existing", action="store_true", help="never replace a stored complete day")
+    sub.add_parser("stored").add_argument("--date", required=True)
     sub.add_parser("fetch-versions").add_argument("--out", type=Path, required=True)
     args = cli.parse_args(argv)
     try:
         store = Store()
         if args.action == "put-counts":
-            print(json.dumps({"bank_counts": put_counts(store, json.loads(args.file.read_text(encoding="utf-8")))}))
+            document = json.loads(args.file.read_text(encoding="utf-8"))
+            print(json.dumps({"bank_counts": put_counts(store, document, args.keep_existing)}))
+        elif args.action == "stored":
+            found = store.read(f"{COUNTS}/{args.date}")
+            print(json.dumps({"stored": "none" if not found else
+                              "complete" if found["payload"]["complete"] else "incomplete"}))
         else:
             print(json.dumps({"bank_versions": len(fetch_versions(store, args.out))}))
     except Exception as error:  # noqa: BLE001  kind only, never payload or key material

@@ -125,6 +125,8 @@ class ScheduleSafetyTest(unittest.TestCase):
         self.assertNotIn("KR_BANK_MONTHLY_ENABLED ==", monthly)  # the legacy Kdreams job stays off
         self.assertNotIn("upload-artifact", monthly)
         self.assertIn("rm -rf raw counts", monthly)
+        self.assertEqual(monthly.count("put-counts --keep-existing"), 2)  # stored data first in seed and backfill
+        self.assertIn("bank_store stored --date", monthly)
         self.assertIn("default: false", text)
 
 
