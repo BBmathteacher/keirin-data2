@@ -129,6 +129,10 @@ const title = label => "<h4>" + label + "</h4>";
 const list = (items, render, fallback = "データ未登録") => items.length
   ? '<ul class="race-list">' + items.map(item => "<li>" + render(item) + "</li>").join("") + "</ul>"
   : '<p class="muted">' + fallback + '</p>';
+// 決まり手 is published for the top finishers only (netkeirin: 1着 and 2着). A missing winner's label is
+// shown as 欠損; places without a published label show none.
+const technique = item => typeof item.technique === "string" && item.technique ? "　決まり手 " + text(item.technique)
+  : item.status === "placed" && item.place === 1 ? "　決まり手 欠損" : "";
 const carsText = cars => cars?.length ? cars.map(number).join("－") : "対象未確認";
 
 function renderHistoryRow(row) {
@@ -137,7 +141,7 @@ function renderHistoryRow(row) {
   const resultBody = result ? title("確定着順・決まり手") + list([...result.places].sort((a, b) =>
     (a.place ?? 99) - (b.place ?? 99) || a.car_number - b.car_number), item =>
       "<strong>" + (item.status === "placed" ? number(item.place) + "着" : places[item.status] ?? "欠損") +
-      "</strong>　" + number(item.car_number) + "番車　決まり手 " + text(item.technique)) +
+      "</strong>　" + number(item.car_number) + "番車" + technique(item)) +
     title("確定払戻金") + list(result.payouts, item => text(item.kind) + "　" + carsText(item.cars) +
       "　" + (item.status === "not_applicable" ? "未発売" :
         (item.status === "refund" ? "返還 " : "") + (Number.isFinite(item.yen) ? number(item.yen) + "円" : "欠損"))) : "";
