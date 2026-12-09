@@ -8,7 +8,8 @@ name: KR Analytics Ver.3.0 bank monthly update
 #   seed      manual: daily counts of 2026-10-01..2026-11-30 from the stored race ledger of the 2026-12
 #             evidence (no source access)
 #   backfill  manual: count winners of past days (result pages, low rate, at most 10 days per run)
-#   Both keep stored data first: a day already stored complete is never fetched again nor replaced.
+#   verify    manual, read-only: duplicates, missing / incomplete days, consistency, ledger equality
+#   Seed and backfill keep stored data first: a day already stored complete is never fetched again nor replaced.
 on:
   schedule:
     - cron: "17 0 1 * *"
@@ -16,13 +17,13 @@ on:
     inputs:
       mode:
         type: choice
-        options: [build, seed, backfill]
+        options: [build, seed, backfill, verify]
         default: build
       month:
         description: "build: version month YYYY-MM (default: current JST month)"
         type: string
       start:
-        description: "seed / backfill: first JST day YYYY-MM-DD"
+        description: "seed / backfill / verify: first JST day YYYY-MM-DD"
         type: string
       end:
         description: "seed / backfill: last JST day YYYY-MM-DD (backfill: at most 10 days)"
@@ -91,6 +92,16 @@ jobs:
             done
           fi
           exit $status
+
+      - name: Verify stored daily counts (read-only)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'verify' }}
+        env:
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+        shell: bash
+        run: |
+          [[ "$START" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$END" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "invalid dates"; exit 1; }
+          python -m daily_ops.bank_verify --start "$START" --end "$END"
 
       - name: Backfill daily counts
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'backfill' }}
