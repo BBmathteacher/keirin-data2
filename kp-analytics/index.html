@@ -193,12 +193,15 @@ async function refreshHistory(day) {
   render();
   try {
     const firestore = await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js');
-    const [pre, result] = await Promise.all([readDaily(app, day, firestore), readResults(app, day, firestore)]);
+    // Administrators also read the internal document, so races that were not approved show their venue and score.
+    const internalRead = admin ? readInternal(adminDb ?? firestore.getFirestore(app), day, adminDb ? adminSdk : firestore)
+      : Promise.resolve({state:'empty'});
+    const [pre, result, internal] = await Promise.all([readDaily(app, day, firestore), readResults(app, day, firestore), internalRead]);
     if (id !== historyRequest) return;
-    const problem = [pre, result].find(source => !['ready','empty'].includes(source.state));
+    const problem = [pre, result, internal].find(source => !['ready','empty'].includes(source.state));
     if (problem) historyState = ['denied','missing'].includes(problem.state) ? problem.state : 'network';
     else {
-      historyRows = joinHistory(day, pre.races ?? [], result.races ?? [], analysisEnabled);
+      historyRows = joinHistory(day, pre.races ?? [], result.races ?? [], analysisEnabled, internal.races ?? []);
       historyState = historyRows.length ? 'ready' : 'empty';
     }
   } catch {

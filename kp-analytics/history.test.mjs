@@ -76,3 +76,27 @@ test('administrator merge: internal rows, approved analysis kept, source detail 
     [[5,false,true],[6,true,false]]);
   assert.deepEqual(mergeAdmin(approved, {state:'empty'}, {state:'empty'}).races, approved.races);
 });
+
+test('administrators see unapproved races by venue and internal score, never judged or counted', () => {
+  const internal = [{venue_code:'28', venue_name:'立川', race_number:7, grade:'A1', model_id:'a12_makuri',
+      scheduled_start_at: day + 'T11:10:00+09:00', captured_at: captured,
+      scoring:{status:'internal_scored', score:61, rank:'ランク外', scored_at: captured}},
+    {venue_code:'28', venue_name:'立川', race_number:8, scheduled_start_at: day + 'T11:40:00+09:00',
+      scoring:{status:'unscored', reason:'race_type_unknown', missing:[]}},
+    {...race, scoring:{status:'internal_scored', score:1, rank:'B', scored_at: captured}}];
+  const results = [result, {...result, race_number:7}, {...result, race_number:8}];
+  const rows = joinHistory(day,[race],results,true,internal);
+  assert.deepEqual(rows.map(r => [r.id, r.state, r.internal, r.tickets.length]),
+    [['28/6','final',false,3], ['28/7','outside',true,0], ['28/8','outside',true,0]]);
+  assert.equal(rows[0].score.state, '正式採点済み');
+  assert.equal(statisticsFacts(rows).length, 3);
+  const html = historyView('ready', day, rows, {});
+  assert.match(html, /立川 7R<\/strong><span class="history-status">公開対象外/);
+  assert.match(html, /内部採点（未承認）：61/);
+  assert.match(html, /採用モデル a12_makuri/);
+  assert.match(html, /立川 8R[\s\S]*?<p>未採点<\/p>/);
+  assert.doesNotMatch(html, /場コード|照合不能/);
+  assert.equal(filterHistory(rows, {rank:'ランク外'}).length, 1);
+  // Viewers keep the previous behaviour: a result without an approved race stays unlinked.
+  assert.equal(joinHistory(day,[race],results,true).find(r => r.id === '28/7').state, 'unlinked');
+});
