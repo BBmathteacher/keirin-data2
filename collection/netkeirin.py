@@ -196,6 +196,10 @@ def riders(page, issues):
     return records
 
 
+# Labels the results document accepts (publish_results.py): 逃 escape, 捲 makuri, 差 sashi, マ mark.
+TECHNIQUES = ("逃", "捲", "差", "マ")
+
+
 def results(page, issues):
     finishes = []
     table = page.select_one("#All_Result_Table")
@@ -212,7 +216,15 @@ def results(page, issues):
                 if any(row["car"] == car for row in finishes):
                     issues.append(f"duplicate result car: {car}")
                     continue
-                finishes.append({"car": car, "place": place})
+                row = {"car": car, "place": place}
+                if "決" in indexes:
+                    # 決まり手 as published (netkeirin fills it for 1着 and 2着). Only the known labels
+                    # are stored; a blank cell or another label (e.g. ク, meaning not confirmed) is left
+                    # empty, never mapped to a guess. The page itself still parses normally.
+                    label = compact(cells.get(indexes["決"]))
+                    if label in TECHNIQUES:
+                        row["technique"] = label
+                finishes.append(row)
     return finishes
 
 

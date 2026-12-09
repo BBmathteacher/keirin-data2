@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {joinHistory, statisticsFacts, filterHistory, ticketOutcome} from './history.mjs';
+import {joinHistory, statisticsFacts, filterHistory, ticketOutcome, historyView} from './history.mjs';
 
 const day = '2026-12-05';
 const captured = day + 'T09:00:00+09:00';
@@ -54,4 +54,14 @@ test('results leave frozen scores unchanged, and statistics keep independent dim
   assert.ok(facts.every(f => !('yen' in f) && !('stake' in f)));
   assert.equal(filterHistory(rows,{venue:'28',grade:'A3',rank:'A',model:'test · 2.2'}).length,1);
   assert.equal(filterHistory(rows,{model:'test · 2.1'}).length,0);
+});
+
+test('winning technique: shown when published, 欠損 only for a winner without it', () => {
+  const places = [{car_number:1,place:1,status:'placed',technique:'捲'}, {car_number:2,place:2,status:'placed',technique:'マ'},
+    {car_number:3,place:3,status:'placed',technique:null}];
+  const html = historyView('ready', day, joinHistory(day,[race],[{...result, places}],true), {});
+  assert.ok(html.includes('1番車　決まり手 捲') && html.includes('2番車　決まり手 マ'));
+  assert.ok(html.includes('3番車</li>') && !html.includes('決まり手 欠損'));
+  const missing = historyView('ready', day, joinHistory(day,[race],[{...result, places:[{...places[0], technique:null}]}],true), {});
+  assert.ok(missing.includes('1番車　決まり手 欠損'));
 });

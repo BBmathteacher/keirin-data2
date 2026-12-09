@@ -28,7 +28,7 @@ SCHEMAS = {
            *(name for field in FIELDS for name in (field, field + "_status")))
     for kind in TYPES[:2]
 }
-SCHEMAS["official_result"] = (*META, "car_number", "place", "place_status", "published_place")
+SCHEMAS["official_result"] = (*META, "car_number", "place", "place_status", "published_place", "winning_technique")
 SCHEMAS["payout"] = (*META, "ticket_type", "detail_id", "combination", "combination_kind",
                      "yen", "status", "popularity", "published_text")
 COMPARE_FIELDS = ("race_id", "record_type", "car_number", "field", "legacy", "structured", "reason")
@@ -140,7 +140,8 @@ def structured(entry, key, html, page, tables):
             place = int(text) if text.isdecimal() else None
             status = "placed" if place is not None else statuses.get(text, "other_published_status")
             records["official_result"].append(dict(common, record_type="official_result",
-                car_number=int(row["car"]), place=place, place_status=status, published_place=text))
+                car_number=int(row["car"]), place=place, place_status=status, published_place=text,
+                winning_technique=row.get("technique")))
     for index, row in enumerate(payouts, 1):
         combination = row.get("combination")
         yen, popularity = row.get("yen"), row.get("popularity")
