@@ -1,0 +1,753 @@
+{
+ "version": "2026-12-men",
+ "group": "men",
+ "period_start": "2026-09-01",
+ "period_end": "2026-11-30",
+ "available_at": "2026-12-05T21:11:51+09:00",
+ "source": "scoring/seven/evidence/2026-12/bank_characteristics.json",
+ "source_sha256": "51f838693001f50f8d698b778024a510cd460a41169d2d8b0bc171df6fb9d18b",
+ "ranges": [
+  [
+   3,
+   15
+  ],
+  [
+   6,
+   12
+  ],
+  [
+   9,
+   9
+  ],
+  [
+   12,
+   6
+  ],
+  [
+   15,
+   3
+  ],
+  [
+   29,
+   0
+  ],
+  [
+   34,
+   -5
+  ],
+  [
+   39,
+   -10
+  ]
+ ],
+ "methods": {
+  "escape": {
+   "12": {
+    "name": "青森",
+    "ratio": "62/285",
+    "rank": 24,
+    "points": 0
+   },
+   "13": {
+    "name": "いわき平",
+    "ratio": "35/153",
+    "rank": 21,
+    "points": 0
+   },
+   "21": {
+    "name": "弥彦",
+    "ratio": "11/54",
+    "rank": 28,
+    "points": 0
+   },
+   "22": {
+    "name": "前橋",
+    "ratio": "47/132",
+    "rank": 2,
+    "points": 15
+   },
+   "23": {
+    "name": "取手",
+    "ratio": "8/27",
+    "rank": 6,
+    "points": 12
+   },
+   "24": {
+    "name": "宇都宮",
+    "ratio": "25/111",
+    "rank": 22,
+    "points": 0
+   },
+   "25": {
+    "name": "大宮",
+    "ratio": "11/74",
+    "rank": 37,
+    "points": -10
+   },
+   "26": {
+    "name": "西武園",
+    "ratio": "14/41",
+    "rank": 3,
+    "points": 15
+   },
+   "27": {
+    "name": "京王閣",
+    "ratio": "13/66",
+    "rank": 33,
+    "points": -5
+   },
+   "28": {
+    "name": "立川",
+    "ratio": "15/74",
+    "rank": 30,
+    "points": -5
+   },
+   "31": {
+    "name": "松戸",
+    "ratio": "53/135",
+    "rank": 1,
+    "points": 15
+   },
+   "34": {
+    "name": "川崎",
+    "ratio": "73/253",
+    "rank": 8,
+    "points": 9
+   },
+   "35": {
+    "name": "平塚",
+    "ratio": "36/109",
+    "rank": 4,
+    "points": 12
+   },
+   "36": {
+    "name": "小田原",
+    "ratio": "13/58",
+    "rank": 23,
+    "points": 0
+   },
+   "37": {
+    "name": "伊東",
+    "ratio": "8/31",
+    "rank": 17,
+    "points": 0
+   },
+   "38": {
+    "name": "静岡",
+    "ratio": "15/56",
+    "rank": 13,
+    "points": 3
+   },
+   "42": {
+    "name": "名古屋",
+    "ratio": "9/34",
+    "rank": 15,
+    "points": 3
+   },
+   "43": {
+    "name": "岐阜",
+    "ratio": "1/5",
+    "rank": 31,
+    "points": -5
+   },
+   "44": {
+    "name": "大垣",
+    "ratio": "46/173",
+    "rank": 14,
+    "points": 3
+   },
+   "45": {
+    "name": "豊橋",
+    "ratio": "30/143",
+    "rank": 27,
+    "points": 0
+   },
+   "46": {
+    "name": "富山",
+    "ratio": "67/242",
+    "rank": 12,
+    "points": 6
+   },
+   "47": {
+    "name": "松阪",
+    "ratio": "21/167",
+    "rank": 38,
+    "points": -10
+   },
+   "48": {
+    "name": "四日市",
+    "ratio": "13/76",
+    "rank": 35,
+    "points": -10
+   },
+   "51": {
+    "name": "福井",
+    "ratio": "21/100",
+    "rank": 26,
+    "points": 0
+   },
+   "53": {
+    "name": "奈良",
+    "ratio": "32/115",
+    "rank": 11,
+    "points": 6
+   },
+   "55": {
+    "name": "和歌山",
+    "ratio": "3/10",
+    "rank": 5,
+    "points": 12
+   },
+   "56": {
+    "name": "岸和田",
+    "ratio": "5/19",
+    "rank": 16,
+    "points": 0
+   },
+   "61": {
+    "name": "玉野",
+    "ratio": "1/4",
+    "rank": 18,
+    "points": 0
+   },
+   "62": {
+    "name": "広島",
+    "ratio": "29/98",
+    "rank": 7,
+    "points": 9
+   },
+   "63": {
+    "name": "防府",
+    "ratio": "1/5",
+    "rank": 31,
+    "points": -5
+   },
+   "73": {
+    "name": "小松島",
+    "ratio": "31/162",
+    "rank": 34,
+    "points": -5
+   },
+   "74": {
+    "name": "高知",
+    "ratio": "26/171",
+    "rank": 36,
+    "points": -10
+   },
+   "75": {
+    "name": "松山",
+    "ratio": "37/182",
+    "rank": 29,
+    "points": 0
+   },
+   "81": {
+    "name": "小倉",
+    "ratio": "18/157",
+    "rank": 39,
+    "points": -10
+   },
+   "83": {
+    "name": "久留米",
+    "ratio": "15/53",
+    "rank": 9,
+    "points": 9
+   },
+   "84": {
+    "name": "武雄",
+    "ratio": "68/293",
+    "rank": 20,
+    "points": 0
+   },
+   "85": {
+    "name": "佐世保",
+    "ratio": "20/71",
+    "rank": 10,
+    "points": 6
+   },
+   "86": {
+    "name": "別府",
+    "ratio": "41/171",
+    "rank": 19,
+    "points": 0
+   },
+   "87": {
+    "name": "熊本",
+    "ratio": "11/51",
+    "rank": 25,
+    "points": 0
+   }
+  },
+  "makuri": {
+   "12": {
+    "name": "青森",
+    "ratio": "77/285",
+    "rank": 24,
+    "points": 0
+   },
+   "13": {
+    "name": "いわき平",
+    "ratio": "11/51",
+    "rank": 36,
+    "points": -10
+   },
+   "21": {
+    "name": "弥彦",
+    "ratio": "5/18",
+    "rank": 19,
+    "points": 0
+   },
+   "22": {
+    "name": "前橋",
+    "ratio": "3/11",
+    "rank": 23,
+    "points": 0
+   },
+   "23": {
+    "name": "取手",
+    "ratio": "5/18",
+    "rank": 19,
+    "points": 0
+   },
+   "24": {
+    "name": "宇都宮",
+    "ratio": "20/111",
+    "rank": 38,
+    "points": -10
+   },
+   "25": {
+    "name": "大宮",
+    "ratio": "19/74",
+    "rank": 30,
+    "points": -5
+   },
+   "26": {
+    "name": "西武園",
+    "ratio": "31/123",
+    "rank": 33,
+    "points": -5
+   },
+   "27": {
+    "name": "京王閣",
+    "ratio": "37/132",
+    "rank": 18,
+    "points": 0
+   },
+   "28": {
+    "name": "立川",
+    "ratio": "15/74",
+    "rank": 37,
+    "points": -10
+   },
+   "31": {
+    "name": "松戸",
+    "ratio": "44/135",
+    "rank": 7,
+    "points": 9
+   },
+   "34": {
+    "name": "川崎",
+    "ratio": "71/253",
+    "rank": 17,
+    "points": 0
+   },
+   "35": {
+    "name": "平塚",
+    "ratio": "29/109",
+    "rank": 25,
+    "points": 0
+   },
+   "36": {
+    "name": "小田原",
+    "ratio": "39/116",
+    "rank": 6,
+    "points": 12
+   },
+   "37": {
+    "name": "伊東",
+    "ratio": "10/31",
+    "rank": 8,
+    "points": 9
+   },
+   "38": {
+    "name": "静岡",
+    "ratio": "43/168",
+    "rank": 31,
+    "points": -5
+   },
+   "42": {
+    "name": "名古屋",
+    "ratio": "31/102",
+    "rank": 13,
+    "points": 3
+   },
+   "43": {
+    "name": "岐阜",
+    "ratio": "41/155",
+    "rank": 26,
+    "points": 0
+   },
+   "44": {
+    "name": "大垣",
+    "ratio": "45/173",
+    "rank": 29,
+    "points": 0
+   },
+   "45": {
+    "name": "豊橋",
+    "ratio": "41/143",
+    "rank": 15,
+    "points": 3
+   },
+   "46": {
+    "name": "富山",
+    "ratio": "38/121",
+    "rank": 12,
+    "points": 6
+   },
+   "47": {
+    "name": "松阪",
+    "ratio": "46/167",
+    "rank": 21,
+    "points": 0
+   },
+   "48": {
+    "name": "四日市",
+    "ratio": "13/38",
+    "rank": 4,
+    "points": 12
+   },
+   "51": {
+    "name": "福井",
+    "ratio": "17/50",
+    "rank": 5,
+    "points": 12
+   },
+   "53": {
+    "name": "奈良",
+    "ratio": "109/345",
+    "rank": 9,
+    "points": 9
+   },
+   "55": {
+    "name": "和歌山",
+    "ratio": "7/20",
+    "rank": 3,
+    "points": 15
+   },
+   "56": {
+    "name": "岸和田",
+    "ratio": "14/57",
+    "rank": 34,
+    "points": -5
+   },
+   "61": {
+    "name": "玉野",
+    "ratio": "41/172",
+    "rank": 35,
+    "points": -10
+   },
+   "62": {
+    "name": "広島",
+    "ratio": "1/7",
+    "rank": 39,
+    "points": -10
+   },
+   "63": {
+    "name": "防府",
+    "ratio": "11/31",
+    "rank": 2,
+    "points": 15
+   },
+   "73": {
+    "name": "小松島",
+    "ratio": "17/54",
+    "rank": 11,
+    "points": 6
+   },
+   "74": {
+    "name": "高知",
+    "ratio": "5/19",
+    "rank": 28,
+    "points": 0
+   },
+   "75": {
+    "name": "松山",
+    "ratio": "24/91",
+    "rank": 27,
+    "points": 0
+   },
+   "81": {
+    "name": "小倉",
+    "ratio": "61/157",
+    "rank": 1,
+    "points": 15
+   },
+   "83": {
+    "name": "久留米",
+    "ratio": "16/53",
+    "rank": 14,
+    "points": 3
+   },
+   "84": {
+    "name": "武雄",
+    "ratio": "80/293",
+    "rank": 22,
+    "points": 0
+   },
+   "85": {
+    "name": "佐世保",
+    "ratio": "18/71",
+    "rank": 32,
+    "points": -5
+   },
+   "86": {
+    "name": "別府",
+    "ratio": "6/19",
+    "rank": 10,
+    "points": 6
+   },
+   "87": {
+    "name": "熊本",
+    "ratio": "43/153",
+    "rank": 16,
+    "points": 0
+   }
+  },
+  "sashi": {
+   "12": {
+    "name": "青森",
+    "ratio": "146/285",
+    "rank": 12,
+    "points": 6
+   },
+   "13": {
+    "name": "いわき平",
+    "ratio": "28/51",
+    "rank": 7,
+    "points": 9
+   },
+   "21": {
+    "name": "弥彦",
+    "ratio": "14/27",
+    "rank": 11,
+    "points": 6
+   },
+   "22": {
+    "name": "前橋",
+    "ratio": "49/132",
+    "rank": 37,
+    "points": -10
+   },
+   "23": {
+    "name": "取手",
+    "ratio": "23/54",
+    "rank": 30,
+    "points": -5
+   },
+   "24": {
+    "name": "宇都宮",
+    "ratio": "22/37",
+    "rank": 2,
+    "points": 15
+   },
+   "25": {
+    "name": "大宮",
+    "ratio": "22/37",
+    "rank": 2,
+    "points": 15
+   },
+   "26": {
+    "name": "西武園",
+    "ratio": "50/123",
+    "rank": 34,
+    "points": -5
+   },
+   "27": {
+    "name": "京王閣",
+    "ratio": "23/44",
+    "rank": 10,
+    "points": 6
+   },
+   "28": {
+    "name": "立川",
+    "ratio": "22/37",
+    "rank": 2,
+    "points": 15
+   },
+   "31": {
+    "name": "松戸",
+    "ratio": "38/135",
+    "rank": 39,
+    "points": -10
+   },
+   "34": {
+    "name": "川崎",
+    "ratio": "109/253",
+    "rank": 29,
+    "points": 0
+   },
+   "35": {
+    "name": "平塚",
+    "ratio": "44/109",
+    "rank": 36,
+    "points": -10
+   },
+   "36": {
+    "name": "小田原",
+    "ratio": "51/116",
+    "rank": 26,
+    "points": 0
+   },
+   "37": {
+    "name": "伊東",
+    "ratio": "13/31",
+    "rank": 31,
+    "points": -5
+   },
+   "38": {
+    "name": "静岡",
+    "ratio": "79/168",
+    "rank": 22,
+    "points": 0
+   },
+   "42": {
+    "name": "名古屋",
+    "ratio": "22/51",
+    "rank": 28,
+    "points": 0
+   },
+   "43": {
+    "name": "岐阜",
+    "ratio": "83/155",
+    "rank": 8,
+    "points": 9
+   },
+   "44": {
+    "name": "大垣",
+    "ratio": "82/173",
+    "rank": 21,
+    "points": 0
+   },
+   "45": {
+    "name": "豊橋",
+    "ratio": "72/143",
+    "rank": 14,
+    "points": 3
+   },
+   "46": {
+    "name": "富山",
+    "ratio": "9/22",
+    "rank": 33,
+    "points": -5
+   },
+   "47": {
+    "name": "松阪",
+    "ratio": "100/167",
+    "rank": 1,
+    "points": 15
+   },
+   "48": {
+    "name": "四日市",
+    "ratio": "55/114",
+    "rank": 20,
+    "points": 0
+   },
+   "51": {
+    "name": "福井",
+    "ratio": "9/20",
+    "rank": 24,
+    "points": 0
+   },
+   "53": {
+    "name": "奈良",
+    "ratio": "28/69",
+    "rank": 35,
+    "points": -10
+   },
+   "55": {
+    "name": "和歌山",
+    "ratio": "7/20",
+    "rank": 38,
+    "points": -10
+   },
+   "56": {
+    "name": "岸和田",
+    "ratio": "28/57",
+    "rank": 19,
+    "points": 0
+   },
+   "61": {
+    "name": "玉野",
+    "ratio": "22/43",
+    "rank": 13,
+    "points": 3
+   },
+   "62": {
+    "name": "広島",
+    "ratio": "55/98",
+    "rank": 6,
+    "points": 12
+   },
+   "63": {
+    "name": "防府",
+    "ratio": "68/155",
+    "rank": 27,
+    "points": 0
+   },
+   "73": {
+    "name": "小松島",
+    "ratio": "40/81",
+    "rank": 18,
+    "points": 0
+   },
+   "74": {
+    "name": "高知",
+    "ratio": "100/171",
+    "rank": 5,
+    "points": 12
+   },
+   "75": {
+    "name": "松山",
+    "ratio": "97/182",
+    "rank": 9,
+    "points": 9
+   },
+   "81": {
+    "name": "小倉",
+    "ratio": "78/157",
+    "rank": 16,
+    "points": 0
+   },
+   "83": {
+    "name": "久留米",
+    "ratio": "22/53",
+    "rank": 32,
+    "points": -5
+   },
+   "84": {
+    "name": "武雄",
+    "ratio": "145/293",
+    "rank": 17,
+    "points": 0
+   },
+   "85": {
+    "name": "佐世保",
+    "ratio": "33/71",
+    "rank": 23,
+    "points": 0
+   },
+   "86": {
+    "name": "別府",
+    "ratio": "4/9",
+    "rank": 25,
+    "points": 0
+   },
+   "87": {
+    "name": "熊本",
+    "ratio": "77/153",
+    "rank": 15,
+    "points": 3
+   }
+  }
+ }
+}

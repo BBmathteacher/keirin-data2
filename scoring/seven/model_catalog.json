@@ -4,48 +4,50 @@
   "models": [
     {
       "name": "a12_escape",
-      "version": "1.0",
+      "version": "3.0",
       "maximum": 115
     },
     {
       "name": "a12_makuri",
-      "version": "1.0",
-      "maximum": 115
+      "version": "3.0",
+      "maximum": 105
     },
     {
       "name": "a12_sashi",
-      "version": "1.0",
-      "maximum": 115
+      "version": "3.0",
+      "maximum": 110
     },
     {
       "name": "challenge",
-      "version": "2.2",
-      "maximum": 120
+      "version": "3.0",
+      "maximum": 115
     },
     {
       "name": "s_escape",
-      "version": "1.0",
+      "version": "3.0",
       "maximum": 115
     },
     {
       "name": "s_makuri",
-      "version": "1.0",
-      "maximum": 115
+      "version": "3.0",
+      "maximum": 105
     },
     {
       "name": "s_sashi",
-      "version": "1.0",
-      "maximum": 115
+      "version": "3.0",
+      "maximum": 110
     }
   ],
   "files": {
-    "scoring/a12/rules.json": "6bc5c673c9c1a522fbf233da285a88d427ee10b092a2cb25938b07c889f7f4f1",
-    "scoring/a12/engine.py": "9248118b2b8be6cf63c314c37d4820677a267d46efc5775a4dd2bbef6b3016fb",
-    "scoring/s_official/rules.json": "72dca023cbd76ef1d47bc94320f01b8ee8f6374b2a9b92056819434899e53ff1",
-    "scoring/s_official/engine.py": "af8a455d8d02cc9e1c3dcf72a03f8d703c5f50a18505fc13606981e93038381f",
-    "scoring/v22/official/rules.json": "7e94f20110755e4a13fde3ea7ec9ba3f7ef07cb4c484afc45e98dec1c52270db",
+    "scoring/v30/rules.json": "7abfb162976369b0ac84b428fc47e13a0c1c15cb340d81062570ef1bf24e1eb1",
+    "scoring/v30/engine.py": "8be5d735a8fb74ddd03639572ad2689ccbefb919d6f94a372fb48a9390f109c4",
+    "scoring/v30/oracle.py": "67e60211a5289030a27c85384c26de21ac50b0c639f8f490da82e9270c3fe277",
+    "scoring/v30/banks.py": "3635e7f89eb03527bd282e083b149b2f33ea01c186a05b3c4583f7ce6eef1674",
+    "scoring/v30/banks/2026-12.json": "307e7262438553bf473eb9c12d87c68ba6a3332c9b69f84161ae74b037255e52",
     "scoring/v22/official/engine.py": "e59a9396dc145ed7e52d14035470d420f5e602644b53c0d89a0edeba72ccf8c7",
-    "scoring/seven/replay.py": "bbdd8b5799128425bf853c660d611d043a187d61282c4a2d9cd2d3dbb3af3b40",
+    "scoring/formal.py": "b3ce45e82b93ee6cb65170a814992e70976f35e1d68f75f6e7905d92bf5e4805",
+    "scoring/seven/models.py": "a7b17991b3824078f70e1eaf4d66c09c44b6d6b00ceec4a12ea1292920dc2cda",
+    "scoring/seven/replay.py": "ca5eec7300713ef782dcd5bff1fd14e70b92e2353600dc5c5490236ffbd5ceb7",
     "scoring/seven/rank_policy.json": "a707f8e5f47937e4277ebaf047bcd3d48183a661b794bbfa9c28bf8adc9f816a",
     "scoring/seven/ranks.py": "62830e793be6bebac1a2951eaf397dabeabcbb15b24df3aa61e7b64a2e7f39c9"
   }

@@ -13,6 +13,9 @@ from scoring.s_official.engine import HERE as S_HOME, score_race
 from scoring.v22.official.banks import load_registry
 from scoring.seven.metrics import MODELS, GROUPS, normalize_score, display, summarize
 from scoring.seven import ranks as rank_policy
+from scoring.seven.models import maximum
+from scoring.v30 import engine as v30, oracle as v30_oracle
+from scoring.v30.banks import load_registry as v30_banks
 
 HERE = Path(__file__).parent
 EVIDENCE = HERE / "evidence"
@@ -47,6 +50,46 @@ def freeze(archives, s_notes, s_banks, a_notes=None, a_banks=None, challenge_not
     if not records or len({identity(r) for r in records}) != len(records):
         raise ValueError("expected nonempty, unique pre-race captures")
     return sorted(records, key=identity)
+
+
+def freeze_v30(archives, s_notes, a_notes, challenge_notes, registry=None, *, research_bank_cutoff=None):
+    """Ver.3.0 (current production scoring). Each scored race is checked against the independent
+    recalculation (scoring/v30/oracle.py) and against a reversed rider order before it is frozen."""
+    registry = v30_banks() if registry is None else registry
+    options = {"research_bank_cutoff": research_bank_cutoff}
+    records, seen = [], set()
+    for root in archives:
+        for path in sorted(root.rglob("pre_race_snapshot.json")):
+            rows = read(path)
+            active = [r for r in rows if not r["withdrawn"]]
+            grades = {feature(r, "grade") for r in active}
+            if not active:
+                continue
+            if grades == {"A3"}:
+                division, notes = "challenge", challenge_notes
+            elif grades <= {"A1", "A2"}:
+                division, notes = "a12", a_notes
+            elif grades <= {"S1", "S2", "SS"}:
+                division, notes = "s", s_notes
+            else:
+                continue
+            first = active[0]
+            day = first["race_date"], first["venue_code"], first["race_number"]
+            if day in seen:
+                raise ValueError(f"duplicate archived race {day}")
+            seen.add(day)
+            note = notes.get(first["capture_id"], {})
+            cutoff = first["captured_at"]
+            if division == "challenge":
+                score = lambda ordered: v30.score_challenge(ordered, cutoff, registry, note, **options)  # noqa: E731
+            else:
+                score = lambda ordered: v30.score_division(division, ordered, cutoff, registry, note, **options)  # noqa: E731
+            result = score(rows)
+            v30_oracle.compare(result, rows, division, note)
+            if encoded(result) != encoded(score(rows[::-1])):
+                raise ValueError(f"non-deterministic input order {day}")
+            records.append({"division": division, "audit": result})
+    return sorted(records, key=lambda r: (r["audit"]["race_date"], r["audit"]["venue_code"], r["audit"]["race_number"]))
 
 
 def entries(record):
@@ -112,8 +155,8 @@ def evaluate(records, official, payouts, directory):
     for row in all_rows:
         if row["group"] not in MODELS:
             continue
-        ratio = normalize_score(row["model_id"], row["score"])
-        normalized.append(row | dict(model_maximum=MODELS[row["model_id"]], normalized_exact=str(ratio) if ratio is not None else None,
+        ratio = normalize_score(row["model_id"], row["score"], row["model_version"])
+        normalized.append(row | dict(model_maximum=maximum(row["model_id"], row["model_version"]), normalized_exact=str(ratio) if ratio is not None else None,
                                      normalized_display=display(ratio), conversion_version="1.0"))
     directory.mkdir(parents=True, exist_ok=True)
     table(directory, "candidates", list(candidate_rows(records)))
@@ -152,6 +195,8 @@ def main():
     pre.add_argument("--challenge-annotations", type=Path)
     for group in ("s", "a12", "challenge"):
         pre.add_argument(f"--{group}-bank-dir", type=Path, action="append", default=[])
+    pre.add_argument("--engine", choices=("3.0", "legacy"), default="3.0",
+                     help="3.0: current scoring; legacy: preserved Ver.2.2/1.0 engines (restore and comparison)")
     pre.add_argument("--out", required=True, type=Path)
     result = sub.add_parser("evaluate")
     result.add_argument("--frozen", required=True, type=Path)
@@ -159,12 +204,17 @@ def main():
     result.add_argument("--outcome", action="append", required=True, type=Path)
     result.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
-    if args.action == "freeze":
+    if args.action == "freeze" and args.engine == "3.0":
+        records = freeze_v30(args.archive, read(args.s_annotations),
+                             read(args.a12_annotations) if args.a12_annotations else {},
+                             read(args.challenge_annotations) if args.challenge_annotations else {})
+    elif args.action == "freeze":
         records = freeze(args.archive, read(args.s_annotations), load_registry([S_HOME/"banks", *args.s_bank_dir]),
                          a_notes=read(args.a12_annotations) if args.a12_annotations else None,
                          a_banks=load_registry([HERE.parent/"a12/banks", *args.a12_bank_dir]),
                          challenge_notes=read(args.challenge_annotations) if args.challenge_annotations else None,
                          challenge_banks=load_registry([HERE.parent/"v22/official/banks", *args.challenge_bank_dir]))
+    if args.action == "freeze":
         payload = "".join(encoded(r) + "\n" for r in records).encode()
         with args.out.open("xb") as file:
             file.write(payload)

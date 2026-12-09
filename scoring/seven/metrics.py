@@ -10,18 +10,20 @@ from backtest.engine import join_outcome, key, result_index
 from provenance import timestamp
 
 METHODS = ("escape", "makuri", "sashi")
-MODELS = {"challenge": 120} | {f"{grade}_{method}": 115 for grade in ("a12", "s") for method in METHODS}
+from scoring.seven.models import CURRENT, maximum  # noqa: E402
+
+MODELS = {model: value for model, (_, value) in CURRENT.items()}  # current (Ver.3.0) maxima
 GROUPS = (*MODELS, "a12_integrated", "s_integrated", "all_final")
 TICKETS = {"wide": "ワイド", "quinella": "2車複", "exacta_forward": "2車単", "exacta_reverse": "2車単"}
 
 
-def normalize_score(model, score):
-    maximum = MODELS[model]
+def normalize_score(model, score, version=None):
+    top = maximum(model, version)
     if score is None:
         return None
-    if type(score) is not int or not 0 <= score <= maximum:
+    if type(score) is not int or not 0 <= score <= top:
         raise ValueError("official score outside its proven bounds")
-    return Fraction(100 * score, maximum)
+    return Fraction(100 * score, top)
 
 
 def display(score):
@@ -167,7 +169,7 @@ def summarize(predictions, official_rows, payout_rows):
             raise ValueError(f"duplicate group/race {identity}")
         seen.add(identity)
         outcome, tickets = match(row, official, payouts)
-        buckets[row["group"], band(normalize_score(row["model_id"], row["score"]))].append((outcome, tickets))
+        buckets[row["group"], band(normalize_score(row["model_id"], row["score"], row.get("model_version")))].append((outcome, tickets))
         audits.append(row | {"result": outcome, **{f"{ticket}_status": value[0]
                                                   for ticket, value in tickets.items()}})
     totals = {group: sum(len(buckets[group, i]) for i in range(20)) for group in GROUPS}
