@@ -276,3 +276,31 @@ def parse(page, key, source, captured_at):
     verified = bool(metadata["start_at"] and captured_at and captured_at < datetime.fromisoformat(metadata["start_at"])
                     and not finishes and not has_result)
     return metadata, cards, finishes, payouts, verified, problems
+
+
+# Finishing method of the winner (決 column of the result table), for the bank statistics.
+METHOD_LABELS = {"逃": "escape", "捲": "makuri", "差": "sashi"}
+
+
+def winners(page):
+    """[(car, method)] of the place-1 rows ("other" for any other published label, "" if unpublished)."""
+    table = page.select_one("#All_Result_Table")
+    if table is None:
+        return []
+    indexes, found = {}, []
+    for tr, cells in grid(table):
+        if tr.find("th", recursive=False):
+            indexes = {compact(cell): index for index, cell in cells.items()}
+        elif {"着", "車番", "決"} <= set(indexes):
+            if compact(cells.get(indexes["着"])).removesuffix("着") == "1":
+                label = compact(cells.get(indexes["決"]))
+                found.append((compact(cells.get(indexes["車番"])), METHOD_LABELS.get(label, "other" if label else "")))
+    return found
+
+
+def is_girls(page):
+    """True for a ガールズ (L級) race, False for a men's race, None when the race name is missing."""
+    name = compact(page.select_one(".Race_Name"))
+    if not name:
+        return None
+    return "ガールズ" in name or name.startswith("L級")

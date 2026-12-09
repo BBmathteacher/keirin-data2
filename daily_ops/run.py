@@ -162,6 +162,10 @@ def prerace(args, runner=subprocess.run):
     run.status["annotations_unconfirmed"] = (len(json.loads(unconfirmed.read_text(encoding="utf-8")))
                                              if unconfirmed.exists() else None)
     run.status["annotations_supplied"] = supplied
+    bank_dir = getattr(args, "v30_bank_dir", None)
+    if bank_dir and bank_dir.is_dir():
+        options += ["--v30-bank-dir", str(bank_dir)]
+        run.status["v30_bank_versions"] = len(list(bank_dir.glob("*.json")))
     entry = run.stage("freeze", ["-m", "scoring.seven.replay", "freeze", "--archive", str(norm),
                                  *options, "--out", str(frozen)], needs=[norm])
     if entry["state"] == "ok":
@@ -312,6 +316,7 @@ def main(argv=None):
         p.add_argument(f"--{group}-annotations", type=Path, help="Confirmed annotations for this day's captures")
     p.add_argument("--annotation-overrides", type=Path,
                    help="Administrator confirmations of auto-annotations, keyed by capture_id")
+    p.add_argument("--v30-bank-dir", type=Path, help="Additional Ver.3.0 bank versions (monthly, from Firestore)")
     p = sub.add_parser("publish")
     for name in ("scores", "snapshots", "reviewed", "out"):
         p.add_argument("--" + name, type=Path, required=True)

@@ -1,0 +1,140 @@
+"""Ver.3.0 monthly bank update: daily winner counts, storage rules and monthly versions (synthetic data)."""
+from fractions import Fraction
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from daily_ops import bank_counts, bank_store
+from scoring.v30 import bank_monthly
+from scoring.v30.banks import load_registry, points_for
+
+HEAD = "<tr><th>着</th><th>枠番</th><th>車番</th><th>選手名</th><th>着差</th><th>上り</th><th>決</th><th>SB</th></tr>"
+
+
+def page(name, rows):
+    body = "".join(f"<tr><td>{p}</td><td>1</td><td>{c}</td><td>x</td><td></td><td>11.0</td><td>{m}</td><td></td></tr>"
+                   for p, c, m in rows)
+    return (f'<html><span class="Race_Name">{name}</span><table id="All_Result_Table">{HEAD}{body}</table></html>').encode()
+
+
+def raw(folder, pages, status="ok"):
+    detail = Path(folder) / "detail_raw"
+    detail.mkdir(parents=True)
+    manifest = []
+    for n, (venue, content) in enumerate(pages, 1):
+        internal = f"{venue}20261208" + "01" + f"{n:02d}"
+        if content is None:
+            manifest.append({"race_id": internal, "record_type": "official_result", "status": "error"})
+            continue
+        (detail / f"{internal}.html").write_bytes(content)
+        manifest.append({"race_id": internal, "record_type": "official_result", "status": "raw_only_unverified"})
+    (detail / "manifest.json").write_text(json.dumps(manifest))
+    (Path(folder) / "collection_status.json").write_text(json.dumps({"result": status, "detail_failed": 0, "list_failed": 0}))
+    return Path(folder)
+
+
+class Counts(unittest.TestCase):
+    def test_men_only_dead_heat_and_missing_methods(self):
+        with tempfile.TemporaryDirectory() as folder:
+            doc = bank_counts.count(raw(folder, [
+                ("43", page("Ａ級 特予選", [("1着", 2, "捲"), ("2着", 1, "マ")])),
+                ("43", page("Ｓ級 決勝", [("1着", 3, "逃"), ("1着", 5, "差")])),   # dead heat: two winners
+                ("43", page("Ａ級チャレンジ 一般", [("1着", 4, "ク")])),             # other label
+                ("43", page("Ｌ級ガールズ 予選", [("1着", 1, "逃")])),               # excluded
+                ("24", page("Ａ級 一般", [])),                                       # no winner (cancelled)
+            ]), "2026-12-08")
+        self.assertEqual(doc["venues"], {"43": {"races": 3, "winners": 4, "escape": 1, "makuri": 1, "sashi": 1,
+                                                "other": 1}})
+        self.assertEqual(doc["excluded"], {"girls": 1, "no_winner": 1})
+        self.assertTrue(doc["complete"])
+
+    def test_unpublished_method_or_failed_fetch_is_incomplete_not_zero(self):
+        with tempfile.TemporaryDirectory() as folder:
+            doc = bank_counts.count(raw(folder, [("43", page("Ａ級 一般", [("1着", 2, "")])), ("43", None)]), "2026-12-08")
+        self.assertEqual(doc["venues"], {})
+        self.assertEqual(doc["excluded"], {"fetch_failed": 1, "method_unpublished": 1})
+        self.assertFalse(doc["complete"])
+
+
+class FakeStore:
+    def __init__(self):
+        self.docs, self.writes = {}, 0
+
+    def read(self, path):
+        found = self.docs.get(path)
+        return {"payload": json.loads(found), "updateTime": "t"} if found else None
+
+    def write(self, path, payload, prior):
+        if (prior is None) != (path not in self.docs):
+            raise RuntimeError("precondition failed")
+        self.docs[path], self.writes = json.dumps(payload), self.writes + 1
+
+    def names(self, collection):
+        return sorted(p.rsplit("/", 1)[-1] for p in self.docs if p.startswith(collection + "/"))
+
+
+def day_doc(day, complete=True, venues=None):
+    return {"format": "kr_bank_counts_v1", "day": day, "complete": complete, "excluded": {}, "collection": {},
+            "venues": venues if venues is not None else {}}
+
+
+class Storage(unittest.TestCase):
+    def test_day_is_replaced_only_by_an_equally_complete_document(self):
+        store = FakeStore()
+        self.assertEqual(bank_store.put_counts(store, day_doc("2026-12-08", False)), "saved")
+        self.assertEqual(bank_store.put_counts(store, day_doc("2026-12-08", True)), "saved")
+        self.assertEqual(bank_store.put_counts(store, day_doc("2026-12-08", True)), "unchanged")
+        self.assertEqual(bank_store.put_counts(store, day_doc("2026-12-08", False)), "kept_complete")
+        self.assertEqual(store.writes, 2)
+
+    def test_versions_are_written_once(self):
+        store = FakeStore()
+        self.assertEqual(bank_store.put_version(store, {"month": "2027-03", "x": 1}), "saved")
+        self.assertEqual(bank_store.put_version(store, {"month": "2027-03", "x": 2}), "exists")
+        self.assertEqual(json.loads(store.docs["kr_admin_v1/bank_versions/v30/2027-03"])["x"], 1)
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(bank_store.fetch_versions(store, Path(folder)), ["2027-03"])
+
+
+class Monthly(unittest.TestCase):
+    def documents(self, month, venues):
+        start, end = bank_monthly.period(month)
+        return {d: day_doc(d, venues=venues if d == start.isoformat() else {}) for d in bank_monthly.days(start, end)}
+
+    def test_period_is_the_three_previous_calendar_months(self):
+        self.assertEqual([d.isoformat() for d in bank_monthly.period("2027-01")], ["2026-10-01", "2026-12-31"])
+        self.assertEqual([d.isoformat() for d in bank_monthly.period("2027-03")], ["2026-12-01", "2027-02-28"])
+
+    def test_incomplete_coverage_builds_nothing(self):
+        docs = self.documents("2027-03", {})
+        docs["2027-01-15"] = None
+        version, summary = bank_monthly.build_version("2027-03", docs, "2027-03-01T09:17:00+09:00")
+        self.assertIsNone(version)
+        self.assertEqual((summary["status"], summary["missing_days"]), ("insufficient_coverage", 1))
+        docs["2027-01-15"] = day_doc("2027-01-15", complete=False)
+        self.assertEqual(bank_monthly.build_version("2027-03", docs, "x")[1]["incomplete_days"], 1)
+
+    def test_rankings_use_exact_ratios_and_load_as_a_registry_version(self):
+        venues = {f"{n:02d}": {"races": 40, "winners": 40, "escape": 40 - n, "makuri": n, "sashi": 0, "other": 0}
+                  for n in range(1, 39)}
+        venues["40"] = {"races": 3, "winners": 3, "escape": 1, "makuri": 1, "sashi": 1, "other": 0}
+        version, summary = bank_monthly.build_version("2027-03", self.documents("2027-03", venues),
+                                                      "2027-03-01T09:17:00+09:00")
+        self.assertEqual(summary["status"], "built")
+        escape = version["methods"]["escape"]
+        self.assertEqual((escape["01"]["rank"], escape["01"]["points"]), (1, 15))
+        self.assertEqual(Fraction(escape["40"]["ratio"]), Fraction(1, 3))
+        sashi = version["methods"]["sashi"]
+        self.assertEqual({r["rank"] for r in sashi.values()}, {1, 2})  # 39 venues tie at 0 (measured 0, not missing)
+        self.assertEqual(sashi["01"]["points"], points_for(2))
+        venues["41"] = dict(venues["40"])
+        refused = bank_monthly.build_version("2027-03", self.documents("2027-03", venues), "x")
+        self.assertEqual((refused[0], refused[1]["status"]), (None, "rank_table_exceeded"))
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "2027-03.json").write_text(json.dumps(version))
+            self.assertEqual(len(load_registry([folder])), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
