@@ -5,10 +5,11 @@
 import {readFileSync} from "node:fs";
 import {raceCards, raceDetail, raceKey} from "./race-cards.mjs";
 import {joinHistory, historyView} from "./history.mjs";
+import {mergeAdmin} from "./daily.mjs";
 import {collectStatistics, dateRange, periodKey} from "./statistics.mjs";
 import {statisticsView} from "./statistics-view.mjs";
 
-const {day, public: pub, internal, results} = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const {day, public: pub, internal, source_detail: detail, results} = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const config = JSON.parse(readFileSync(new URL("./auth-config.json", import.meta.url), "utf8"));
 const analysisEnabled = config.publicAnalysisContract === "official_analysis_v1";
 const policy = config.approvedVirtualPurchase ?? null;
@@ -24,15 +25,10 @@ function missingLabels(html) {
   return found;
 }
 
-// Administrator view: the same merge as refreshDaily in index.html (approved races keep their analysis).
+// Administrator view: the same merge as refreshDaily in index.html (approved races keep their analysis,
+// every other race comes from the internal document, source detail attached).
 const publicDaily = ready(pub);
-let admin = publicDaily;
-if (internal?.races?.length) {
-  const approved = new Map((publicDaily.races ?? []).map(r => [raceKey(r), r]));
-  const races = internal.races.map(r => approved.get(raceKey(r)) ?? r);
-  for (const [key, race] of approved) if (!races.some(r => raceKey(r) === key)) races.push(race);
-  admin = {state: "ready", races, updatedAt: publicDaily.updatedAt ?? internal.updated_at};
-}
+const admin = mergeAdmin(publicDaily, ready(internal), ready(detail));
 const report = {day};
 for (const [name, data, showAll] of [["viewer", publicDaily, false], ["admin", admin, true]]) {
   const cards = raceCards(data, "", analysisEnabled, showAll);
@@ -50,16 +46,19 @@ for (const [name, data, showAll] of [["viewer", publicDaily, false], ["admin", a
   report[name] = {...view, detail_sections: sections, detail_missing: detailMissing};
 }
 
-// Past data (結果・収支): approved races joined with the results document.
-const rows = joinHistory(day, publicDaily.races ?? [], results?.races ?? [], analysisEnabled);
-const history = historyView(rows.length ? "ready" : "empty", day, rows, {});
-report.history = {rows: rows.length, states: {}, outcomes: {},
+// Past data (結果・収支): approved races joined with the results document; administrators also see the
+// internal rows of races that were not approved.
+for (const [name, internalRaces] of [["history", []], ["history_admin", internal?.races ?? []]]) {
+  const rows = joinHistory(day, publicDaily.races ?? [], results?.races ?? [], analysisEnabled, internalRaces);
+  const history = historyView(rows.length ? "ready" : "empty", day, rows, {});
+  report[name] = {rows: rows.length, states: {}, outcomes: {},
                   missing_technique: count(history, "決まり手 欠損"),
                   missing_other: count(history, "欠損") - count(history, "決まり手 欠損"),
-                  without_analysis: rows.filter(r => !r.pre).length};
-for (const row of rows) {
-  report.history.states[row.state] = (report.history.states[row.state] ?? 0) + 1;
-  for (const t of row.tickets) report.history.outcomes[t.kind + ":" + t.outcome] = (report.history.outcomes[t.kind + ":" + t.outcome] ?? 0) + 1;
+                  venue_code_only: count(history, "場コード "), without_analysis: rows.filter(r => !r.pre).length};
+  for (const row of rows) {
+    report[name].states[row.state] = (report[name].states[row.state] ?? 0) + 1;
+    for (const t of row.tickets) report[name].outcomes[t.kind + ":" + t.outcome] = (report[name].outcomes[t.kind + ":" + t.outcome] ?? 0) + 1;
+  }
 }
 
 // Weekly and monthly statistics (統計データ), as refreshStatistics builds them.
