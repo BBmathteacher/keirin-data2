@@ -86,3 +86,28 @@ body > main {grid-area: main; margin: 0; min-width: 0}
 .admin-detail {margin:9px 0;padding:10px;border:1px solid #304765;border-radius:6px}
 .admin-detail summary {cursor:pointer;min-height:32px}
 @media(max-width:650px) { .admin-register label {width:100%} }
+
+/* Rank labels remain readable without color or image assets. */
+.rank-mark {display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:5px 10px;border:1px solid currentColor;border-radius:10px;min-height:48px;white-space:nowrap;background:#142237;color:#d6e1ef}
+.rank-mark strong {font-size:1.65rem;line-height:1;font-weight:900}
+.rank-mark .race-stamp {width:44px;height:44px;object-fit:contain}
+.rank-ss {color:#ffda77;background:#392b14}
+.rank-s {color:#ff9a9a;background:#391d28}
+.rank-a {color:#9bcbff;background:#192f4c}
+.rank-b {color:#8ce8ba;background:#15382f}
+.rank-outside,.rank-unscored {color:#c1cddd;background:#202c3c}
+.rank-outside strong,.rank-unscored strong {font-size:.9rem}
+.normalized-score {font-size:1.65rem;font-weight:900;font-variant-numeric:tabular-nums;color:#f4f7ff}
+.score-unit {font-size:.8rem;color:#aabdd7}
+.race-heading {flex-wrap:wrap}
+.race-facts dd {font-variant-numeric:tabular-nums}
+.race-open:focus-visible,.race-back:focus-visible {outline:2px solid #b8d9ff;outline-offset:3px}
+@media(max-width:650px) {
+  .race-cards {gap:10px;margin-top:10px}
+  .race-facts {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .rank-mark {padding:4px 8px}
+  .rank-mark .race-stamp {width:38px;height:38px}
+  .race-heading h3 {font-size:1.65rem}
+  .ranks,.stats {flex-wrap:wrap}
+  .ranks .metric,.stats .metric {min-width:65px}
+}
