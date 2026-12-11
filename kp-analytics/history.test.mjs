@@ -69,8 +69,8 @@ test('winning technique: shown when published, 欠損 only for a winner without 
 test('administrator merge: internal rows, approved analysis kept, source detail attached', async () => {
   const {mergeAdmin} = await import('./daily.mjs');
   const approved = {state:'ready', races:[{venue_code:'28', race_number:6, analysis:{x:1}}]};
-  const internal = {state:'ready', races:[{venue_code:'28', race_number:5}, {venue_code:'28', race_number:6}]};
-  const detail = {state:'ready', races:[{venue_code:'28', race_number:5, riders:[]}]};
+  const internal = {state:'ready', races:[{venue_code:'28', race_number:5, capture_id:'capture-5'}, {venue_code:'28', race_number:6}]};
+  const detail = {state:'ready', races:[{venue_code:'28', race_number:5, capture_id:'capture-5', riders:[]}]};
   const merged = mergeAdmin(approved, internal, detail);
   assert.deepEqual(merged.races.map(r => [r.race_number, Boolean(r.analysis), Boolean(r.source_detail)]),
     [[5,false,true],[6,true,false]]);

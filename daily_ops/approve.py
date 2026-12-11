@@ -284,7 +284,8 @@ def source_details(prerace, raw):
         details[(first["venue_code"], int(first["race_number"]), capture)] = {
             "riders": shown, "riders_status": reason or "ok",
             "lines": [{"cars": line} for line in lines] if lines else None,
-            "lines_status": "ok" if lines else "not_published",
+            "lines_status": ("ok" if lines else "source_unavailable"
+                             if first["source_sha256"] not in pages else "not_published"),
             "withdrawn": sorted(r["car_number"] for r in rows if r.get("withdrawn"))}
     return details
 

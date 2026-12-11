@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {isPublicRace, PUBLIC_RANKS} from "./daily.mjs";
+import {isPublicRace, mergeAdmin, PUBLIC_RANKS} from "./daily.mjs";
 import {raceCards, raceDetail} from "./race-cards.mjs";
 
 const start = "2026-12-20T03:00:00Z";
@@ -105,4 +105,17 @@ test("rank-outside internal rows show the engine breakdown; unscored rows show t
   assert.match(none, /記録なし/);
   assert.doesNotMatch(none, /配点内訳/);
   assert.doesNotMatch(raceDetail(day, "28/5", true, false), /配点内訳/);  // viewers never see internal rows
+});
+
+test("admin source detail requires proof of the same capture", () => {
+  const ready = races => ({state: "ready", races});
+  const official = race(1, scored("A"));
+  const internal = {...official, capture_id: "first"};
+  const detail = {venue_code: "28", race_number: 1, capture_id: "first"};
+  assert.equal(mergeAdmin(ready([official]), ready([internal]), ready([detail])).races[0].source_detail, detail);
+  assert.equal(mergeAdmin(ready([official]), ready([]), ready([detail])).races[0].source_detail, undefined);
+  for (const conflict of [{capture_id: "different"}, {captured_at: "2026-12-20T00:05:00Z"}]) {
+    assert.equal(mergeAdmin(ready([official]), ready([{...internal, ...conflict}]), ready([detail]))
+      .races[0].source_detail, undefined);
+  }
 });

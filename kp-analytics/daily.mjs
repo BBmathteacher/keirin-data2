@@ -60,7 +60,16 @@ export function mergeAdmin(approved, internal, detail) {
   }
   if (result.state === "ready" && detail?.state === "ready") {
     const details = new Map(detail.races.map(r => [key(r), r]));
-    result = {...result, races: result.races.map(r => details.has(key(r)) ? {...r, source_detail: details.get(key(r))} : r)};
+    const internalByKey = new Map((internal.races ?? []).map(r => [key(r), r]));
+    const races = result.races.map(race => {
+      const source = details.get(key(race));
+      const reference = internalByKey.get(key(race));
+      const captured = instant(race.captured_at);
+      if (!source?.capture_id || source.capture_id !== (race.capture_id ?? reference?.capture_id)) return race;
+      if (!race.capture_id && (!captured || captured.getTime() !== instant(reference?.captured_at)?.getTime())) return race;
+      return {...race, source_detail: source};
+    });
+    result = {...result, races};
   }
   return result;
 }
