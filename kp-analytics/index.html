@@ -218,7 +218,8 @@ async function refreshHistory(day) {
   render();
 }
 let daily = {state:'loading'}, request = 0, analysisEnabled = false;
-renderDaily = period => raceCards(daily, period, analysisEnabled, admin);
+let dailyRankFilter = 'all';
+renderDaily = period => raceCards(daily, period, analysisEnabled, admin, dailyRankFilter);
 renderRaceDetail = key => raceDetail(daily, key, analysisEnabled, admin);
 const content = document.getElementById('content');
 content.addEventListener('input', event => {
@@ -278,6 +279,16 @@ content.addEventListener('click', event => {
       '\n公開データには反映されません。')) {
       writeAdmin(()=>approveAdmin(adminDb,adminSdk,adminUser,adminButton.dataset.ledger,
         adminButton.dataset.adminApprove),'承認を記録しました。');
+    }
+    return;
+  }
+  const rankButton = event.target.closest('button[data-rank-filter]');
+  if (rankButton) {
+    const next = rankButton.dataset.rankFilter;
+    if (['all','SS','S','A','B',...(admin ? ['outside','unscored'] : [])].includes(next)) {
+      dailyRankFilter = next;
+      render();
+      [...content.querySelectorAll('[data-rank-filter]')].find(button => button.dataset.rankFilter === next)?.focus();
     }
     return;
   }
