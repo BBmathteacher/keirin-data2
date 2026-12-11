@@ -22,14 +22,17 @@ function approvedAnalysis(race, score, enabled) {
 }
 
 function stamp(rank) {
-  if (!rank || rank === "ランク外") return '<span class="muted">' + (rank || "—") + '</span>';
-  return '<img class="race-stamp" src="assets/rank-' + rank.toLowerCase() + '.png" alt="' +
-    rank + ' 評価スタンプ"><span>' + rank + '</span>';
+  const valid = ["SS", "S", "A", "B"].includes(rank);
+  const label = valid ? rank : rank === "ランク外" ? "ランク外" : "未採点";
+  const kind = valid ? rank.toLowerCase() : rank === "ランク外" ? "outside" : "unscored";
+  return '<span class="rank-mark rank-' + kind + '">' +
+    (valid ? '<img class="race-stamp" src="assets/rank-' + kind + '.png" alt="">' : '') +
+    '<strong>' + label + '</strong></span>';
 }
 
 function normalized(analysis) {
   const score = analysis.score_100;
-  return Number.isFinite(score) && score >= 0 && score <= 100 ? value(score) + ' / 100' : '欠損';
+  return Number.isFinite(score) && score >= 0 && score <= 100 ? '<strong class="normalized-score">' + value(score) + '</strong><span class="score-unit"> / 100</span>' : '欠損';
 }
 
 function model(analysis) {
