@@ -61,12 +61,25 @@ function publicationMeta(data) {
   return '<p class="muted publication-meta" role="status">データ状態：公開済み ／ 最終更新日時：' + updated + '</p>';
 }
 
-export function raceCards(data, period, enabled, showAll = false) {
+export function raceCards(data, period, enabled, showAll = false, rankFilter = "all") {
   if (data.state !== "ready") return empty(labels[data.state]);
   // Viewers see SS/S/A/B only; administrators also see rank-outside and unscored races.
-  const races = sortedRaces(data.races, period).filter(race => showAll || isPublicRace(race));
-  if (!races.length) return empty("該当する時間帯の登録データなし");
-  return publicationMeta(data) + '<div class="race-cards">' + races.map(race => {
+  const visible = sortedRaces(data.races, period).filter(race => showAll || isPublicRace(race));
+  const options = [["all","全件"],["SS","SS"],["S","S"],["A","A"],["B","B"],
+    ...(showAll ? [["outside","ランク外"],["unscored","未採点・欠損"]] : [])];
+  const category = race => {
+    const rank = officialScore(race).rank;
+    return rank === "ランク外" ? "outside" : rank || "unscored";
+  };
+  const selected = options.some(([key]) => key === rankFilter) ? rankFilter : "all";
+  const races = visible.filter(race => selected === "all" || category(race) === selected);
+  const controls = '<div class="rank-filters" role="group" aria-label="ランク別表示">' +
+    options.map(([key,label]) => '<button type="button" class="rank-filter rank-' + key.toLowerCase() +
+      '" data-rank-filter="' + key + '" aria-pressed="' + (selected === key) + '">' +
+      '<strong>' + label + '</strong><small>' + visible.filter(race => key === "all" || category(race) === key).length +
+      '件</small></button>').join("") + '</div><p class="muted" role="status">' + races.length + '件表示</p>';
+  if (!races.length) return publicationMeta(data) + controls + empty("該当するランクの登録データなし");
+  return publicationMeta(data) + controls + '<div class="race-cards">' + races.map(race => {
     const score = officialScore(race);
     const analysis = approvedAnalysis(race, score, enabled);
     return '<article class="race-card"><header class="race-heading"><div><p class="race-venue">' +
