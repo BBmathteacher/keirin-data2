@@ -35,7 +35,19 @@ export async function readAdmin(db, sdk, solo = false) {
         approval: approval.exists() ? approval.data() : exception?.exists() ? exception.data() : null};
     }))];
   }));
-  return {operations: ops.exists() ? ops.data() : null, ledgers: Object.fromEntries(ledgers)};
+  return {operations: ops.exists() ? operations(ops.data()) : null, ledgers: Object.fromEntries(ledgers)};
+}
+
+// Production run records (daily_ops.operations) are stored as JSON text with its digest; the isolated
+// Emulator rehearsal stores plain fields. A record that cannot be read is shown as unreadable.
+export function operations(data) {
+  if (typeof data?.payload !== "string") return data;
+  try {
+    const payload = JSON.parse(data.payload);
+    return payload?.schema === "operations_v1" && Array.isArray(payload.runs) ? payload : {schema: "unreadable"};
+  } catch {
+    return {schema: "unreadable"};
+  }
 }
 
 export async function registerAdmin(db, sdk, user, kind, values) {
@@ -79,7 +91,7 @@ export async function approveSolo(db, sdk, user, preview, reason, confirmation, 
   });
 }
 
-function ledger(kind, entries, uid, solo) {
+function ledger(kind, entries, uid, solo, writable = true) {
   const title = kind === "corrections" ? "結果訂正" : "仮想購入条件";
   const extra = kind === "corrections"
     ? '<label>直前版のSHA-256<input name="previous_sha256" required pattern="[a-f0-9]{64}"></label>'
@@ -99,17 +111,18 @@ function ledger(kind, entries, uid, solo) {
     kind === "policies" ? [entry.stakes?.wide, entry.stakes?.quinella, entry.stakes?.exacta].map(numeric).join(" / ") :
       (typeof entry.evidence_sha256 === "string" && /^[a-f0-9]{64}$/.test(entry.evidence_sha256)
         ? '<code>' + escape(entry.evidence_sha256.slice(0, 12)) + '</code>' : "未取得"),
-    !entry.approval && entry.submitted_by !== uid && /^[a-zA-Z0-9_-]{1,46}--\d{1,3}$/.test(entry.id) ?
+    !writable ? "—" : !entry.approval && entry.submitted_by !== uid && /^[a-zA-Z0-9_-]{1,46}--\d{1,3}$/.test(entry.id) ?
       '<button type="button" class="plain" data-admin-approve="' + escape(entry.id) + '" data-ledger="' + kind + '">承認</button>' :
       solo && !entry.approval && entry.submitted_by === uid && /^[a-zA-Z0-9_-]{1,46}--\d{1,3}$/.test(entry.id) ?
         '<button type="button" class="plain" data-admin-solo="' + escape(entry.id) +
         '" data-ledger="' + kind + '">例外承認を確認</button>' : "—",
   ]);
   return panel(title + "の登録・監査", '<p class="muted">最新50件。登録・承認は隔離環境のみ。公開反映は停止中。</p>' +
-    form + table(["対象", "版", "登録日時", "状態", "承認日時", kind === "policies" ? "条件（ワイド / 二車複 / 二車単）" : "資料ハッシュ（冒頭）", "審査"], rows));
+    (writable ? form : '<p class="muted">本番では閲覧のみです。</p>') + table(["対象", "版", "登録日時", "状態", "承認日時", kind === "policies" ? "条件（ワイド / 二車複 / 二車単）" : "資料ハッシュ（冒頭）", "審査"], rows));
 }
 
-export function dashboard(status, data, uid, message, solo = false) {
+export function dashboard(status, data, uid, message, solo = false, writable = true) {
+  if (status === "ready" && !data.operations?.stages) return productionDashboard(data, uid, message, solo, writable);
   const header = '<h1>管理者ダッシュボード</h1><p class="notice">本番実行は無効です。</p>';
   if (status !== "ready") return header + '<p role="status" class="empty">' +
     ({disabled:"管理領域は未接続です。",loading:"管理データの取得中です。",denied:"管理領域の読取権限がありません。",
@@ -142,4 +155,165 @@ export function dashboard(status, data, uid, message, solo = false) {
     panel("接続状況", table(["接続先", "状態"], [["Firestore Emulator", "接続済み"], ["本番Firebase", "保留"],
       ["採点モデル", state(ops?.connections?.scoring)], ["公開パイプライン", state(ops?.connections?.publication)]])) +
     ledger("corrections", data.ledgers.corrections, uid, solo) + ledger("policies", data.ledgers.policies, uid, solo);
+}
+
+// ---- Production run records (kr_admin_v1/operations, written by the daily-operations workflow) ----
+
+const runLabels = {morning: "朝（モーニング・デイ）", noon: "昼（ナイター・ミッドナイト）", night: "夜（結果取得）", manual: "手動"};
+const runStates = {ok: "成功", partial: "一部欠損", failed: "失敗", skipped: "未実行（入力なし）",
+  awaiting_approval: "承認待ち", success: "成功", failure: "失敗", cancelled: "中止"};
+const firebaseStates = {connected: "接続済み", failed: "接続失敗", not_attempted: "未実行", ok: "成功",
+  unavailable: "取得失敗"};
+const stageNames = {"collect": "収集", "prerace/normalize": "正規化", "prerace/annotate": "注記", "prerace/freeze": "凍結",
+  "prerace/score": "採点", "prerace/review_draft": "採点結果整理", "auto/auto_approve": "自動承認",
+  "auto/adapt": "公開形式変換", "auto/sign": "署名", "auto/publish_production": "承認済みデータ保存",
+  "auto/publish_dry_run": "承認済みデータ確認", "internal/internal_production": "内部データ保存",
+  "internal/internal_dry_run": "内部データ確認", "internal/source_detail_production": "選手詳細・ライン保存",
+  "internal/source_detail_dry_run": "選手詳細・ライン確認", "settle/normalize": "結果正規化",
+  "settle/export": "結果整形", "settle/results_production": "結果保存", "settle/results_dry_run": "結果確認",
+  "bank_versions_read": "月次バンク補正の読取", "workflow": "ワークフロー"};
+const errorKinds = {stage_failed: "処理失敗", stage_partial: "一部欠損", missing_input: "入力データなし",
+  firestore_read: "Firestore読取失敗", workflow_failure: "ワークフロー失敗", workflow_cancelled: "ワークフロー中止"};
+const RUN_RANKS = ["SS", "S", "A", "B", "ランク外"];
+const pick = (labels, key) => Object.hasOwn(labels, key) ? labels[key] : label(key);
+const duration = value => Number.isFinite(value) ? escape(value) + " 秒" : "未取得";
+const percent = value => Number.isFinite(value) ? escape((value * 100).toFixed(1)) + "%" : "未取得";
+const day = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? escape(value) : "未取得";
+const runsOf = ops => ops?.schema === "operations_v1" ? items(ops.runs) : [];
+
+// Latest run of each label (朝・昼・夜, and 手動 when there is one).
+export function latestRuns(ops) {
+  const latest = {};
+  for (const run of runsOf(ops)) if (Object.hasOwn(runLabels, run?.label) && !latest[run.label]) latest[run.label] = run;
+  return Object.keys(runLabels).filter(key => latest[key]).map(key => latest[key]);
+}
+
+function scheduleText(ops) {
+  const run = runsOf(ops)[0];
+  if (typeof run?.schedule_enabled !== "boolean") return "自動スケジュール：未取得（実行記録なし）";
+  return "自動スケジュール：" + (run.schedule_enabled ? "有効" : "無効") + "（最終実行記録 " + displayTime(run.finished_at) + "）";
+}
+
+function metricsTable(runs) {
+  const cell = (run, value) => value;
+  const rows = [
+    ["対象日", run => day(run.target_date)],
+    ["実行結果", run => pick(runStates, run.result)],
+    ["開始", run => displayTime(run.started_at)], ["終了", run => displayTime(run.finished_at)],
+    ["所要時間", run => duration(run.seconds)],
+    ["収集対象レース数", run => numeric(run.collection?.target_races)],
+    ["収集成功数", run => numeric(run.collection?.saved)], ["収集失敗数", run => numeric(run.collection?.failed)],
+    ["取得成功率", run => percent(run.collection?.success_rate)],
+    ["採点数", run => run.scoring ? numeric(run.scoring.scored) : "対象外"],
+    ["未採点数", run => run.scoring ? numeric(run.scoring.unscored) : "対象外"],
+    ...RUN_RANKS.map(rank => ["ランク別 " + rank, run => run.scoring ? numeric(run.scoring.ranks?.[rank]) : "対象外"]),
+    ["確定結果（保存対象）", run => run.results ? numeric(run.results.races) : "対象外"],
+    ["エラー件数", run => numeric(items(run.errors).length)],
+  ];
+  return table(["指標", ...runs.map(run => pick(runLabels, run.label))],
+    rows.map(([name, value]) => [name, ...runs.map(run => cell(run, value(run)))]));
+}
+
+export function stagesTable(run) {
+  return table(["処理", "状態", "開始", "終了", "所要時間"], items(run?.stages).map(stage => [
+    pick(stageNames, stage.stage), pick(runStates, stage.state), displayTime(stage.started_at ?? null),
+    displayTime(stage.finished_at ?? null), duration(stage.seconds)]));
+}
+
+export function historyTable(ops, limit = 30) {
+  return table(["区分", "対象日", "開始", "終了", "所要時間", "結果", "エラー"], runsOf(ops).slice(0, limit).map(run => [
+    pick(runLabels, run.label), day(run.target_date), displayTime(run.started_at), displayTime(run.finished_at),
+    duration(run.seconds), pick(runStates, run.result), numeric(items(run.errors).length)]));
+}
+
+function errorsTable(ops) {
+  const rows = runsOf(ops).flatMap(run => items(run.errors).map(error => [displayTime(run.started_at),
+    pick(runLabels, run.label), pick(stageNames, error.stage), pick(runStates, error.state), pick(errorKinds, error.kind)]));
+  return rows.length ? table(["実行開始", "区分", "処理", "状態", "内容"], rows) : '<p class="muted">該当なし</p>';
+}
+
+export function versionsOf(ops) {
+  const run = runsOf(ops).find(run => run.mode === "prerace" && run.versions) ?? runsOf(ops)[0];
+  const used = run?.versions?.bank_used;
+  return {
+    scoring: typeof run?.versions?.scoring === "string" ? "Ver." + label(run.versions.scoring) : "未取得",
+    bank: used && typeof used === "object" && Object.keys(used).length
+      ? Object.entries(used).map(([name, n]) => (name === "unavailable" ? "未取得" : label(name)) + "（" + numeric(n) + "件）").join("、")
+      : "未取得",
+    available: Array.isArray(run?.versions?.bank_available) && run.versions.bank_available.length
+      ? run.versions.bank_available.map(label).join("、") : "未取得",
+  };
+}
+
+function connectionRows(ops) {
+  const run = runsOf(ops)[0];
+  const versions = versionsOf(ops);
+  return [["Firebase（管理画面の読取）", "接続済み"],
+    ["Firebase（最新実行の書込）", run ? pick(firebaseStates, run.firebase?.status) : "未取得"],
+    ["月次バンク補正の読取（最新実行）", run ? pick(firebaseStates, run.firebase?.bank_versions_read) : "未取得"],
+    ["自動スケジュール", typeof run?.schedule_enabled === "boolean" ? (run.schedule_enabled ? "有効" : "無効") : "未取得"],
+    ["採点バージョン", versions.scoring], ["バンク補正バージョン（使用）", versions.bank],
+    ["バンク補正バージョン（取得済み）", versions.available]];
+}
+
+function productionDashboard(data, uid, message, solo, writable) {
+  const ops = data.operations;
+  const runs = runsOf(ops);
+  const header = '<h1>管理者ダッシュボード</h1><p class="notice">' + scheduleText(ops) + '</p>';
+  const unreadable = ops?.schema === "unreadable" || (ops && ops.schema !== "operations_v1");
+  return header + '<button type="button" class="plain" data-admin-refresh>更新</button>' +
+    (message ? '<p role="status" class="notice">' + message + '</p>' : '') +
+    (unreadable ? '<p role="status" class="notice">実行記録を読み取れません。</p>' : '') +
+    panel("最新の実行結果（朝・昼・夜）", '<p class="muted">最終更新 ' + displayTime(ops?.updated_at ?? null) + '</p>' +
+      (runs.length ? metricsTable(latestRuns(ops)) : '<p class="muted">実行記録なし（本番実行後に表示されます）</p>')) +
+    panel("処理進捗（最新の実行）", runs.length ? '<p class="muted">' + pick(runLabels, runs[0].label) + ' ｜ 対象日 ' +
+      day(runs[0].target_date) + '</p>' + stagesTable(runs[0]) : '<p class="muted">未取得</p>') +
+    panel("実行履歴", runs.length ? historyTable(ops) : '<p class="muted">未取得</p>') +
+    panel("エラー履歴", runs.length ? errorsTable(ops) : '<p class="muted">未取得</p>') +
+    panel("接続状況", table(["接続先", "状態"], connectionRows(ops))) +
+    ledger("corrections", data.ledgers.corrections, uid, solo, writable) +
+    ledger("policies", data.ledgers.policies, uid, solo, writable);
+}
+
+// Page layout shared with the other pages of index.html (title, notice, two panels and a wide panel).
+const page = (title, notice, a, b, c) => '<div class="page"><h1>' + title + '</h1><div class="notice">' + notice +
+  '</div><div class="grid">' + a + b + '<div class="wide">' + c + '</div></div></div>';
+const sitePanel = (title, body) => '<section class="panel"><h2>' + title + '</h2>' + body + '</section>';
+const waiting = {disabled: "管理領域は未接続です。", loading: "管理データの取得中です。",
+  denied: "管理領域の読取権限がありません。", failed: "管理データを取得できませんでした。"};
+const scheduleRows = [["morning", "07:20 モーニング・デイ データ収集・採点"], ["noon", "12:00 ナイター・ミッドナイト データ収集・採点"],
+  ["night", "01:00 結果取得・統計更新"]];
+
+// タスク管理: the schedule with the latest run of each slot, the latest run's stages and the run history.
+export function tasksView(status, data) {
+  if (status !== "ready") return page("タスク管理", waiting[status] ?? waiting.failed, "", "", "");
+  const ops = data.operations;
+  const latest = Object.fromEntries(latestRuns(ops).map(run => [run.label, run]));
+  const runs = runsOf(ops);
+  const plan = scheduleRows.map(([key, caption]) => '<div class="task">' + (latest[key]?.result === "ok" ? "■" : "□") +
+    ' <span>' + caption + '　<span class="muted">最終 ' + (latest[key] ? displayTime(latest[key].finished_at) + " " +
+      pick(runStates, latest[key].result) : "実行記録なし") + '</span></span></div>').join("");
+  return page("タスク管理", scheduleText(ops),
+    sitePanel("処理予定", plan),
+    sitePanel("実行状態（最新の実行）", runs.length ? stagesTable(runs[0]) : '<p class="muted">実行記録なし</p>'),
+    sitePanel("実行履歴", runs.length ? historyTable(ops) : '<p class="muted">実行記録なし</p>'));
+}
+
+// システム設定: read-only view of the settings in force (changes are made in the repository, by approval).
+export function settingsView(status, data, adminUid) {
+  if (status !== "ready") return page("システム設定", waiting[status] ?? waiting.failed, "", "", "");
+  const ops = data.operations;
+  const versions = versionsOf(ops);
+  const run = runsOf(ops)[0];
+  return page("システム設定", "閲覧のみ。設定の変更は承認制です。",
+    sitePanel("管理者設定", table(["項目", "状態"], [["管理者認証", "管理者（kr_admin）として認証済み"],
+      ["管理者UID", typeof adminUid === "string" && adminUid ? '<code>' + label(adminUid) + '</code>' : "未取得"],
+      ["Firebase（管理画面の読取）", "接続済み"]])),
+    sitePanel("採点設定", table(["項目", "値"], [["採点バージョン", versions.scoring],
+      ["バンク補正バージョン（使用）", versions.bank], ["バンク補正バージョン（取得済み）", versions.available]])),
+    sitePanel("連携設定", table(["項目", "状態"], [
+      ["自動スケジュール", typeof run?.schedule_enabled === "boolean" ? (run.schedule_enabled ? "有効" : "無効") : "未取得"],
+      ["Firebase（最新実行の書込）", run ? pick(firebaseStates, run.firebase?.status) : "未取得"],
+      ["月次バンク補正の読取", run ? pick(firebaseStates, run.firebase?.bank_versions_read) : "未取得"],
+      ["最新の実行", run ? pick(runLabels, run.label) + " " + displayTime(run.finished_at) + " " + pick(runStates, run.result) : "未取得"]])));
 }

@@ -115,8 +115,9 @@ class ScheduleSafetyTest(unittest.TestCase):
         # The key reaches only the write steps, and only for production runs.
         secret = "${{ steps.plan.outputs.production == 'true' && secrets.FIREBASE_SERVICE_ACCOUNT_JSON || '' }}"
         # Writes only in production runs; the monthly bank versions are read (never written) before scoring.
-        self.assertEqual(text.count("secrets.FIREBASE_SERVICE_ACCOUNT_JSON"), 4)
-        self.assertEqual(text.count(secret), 3)
+        # (gated: analysis, results, bank counts and the dashboard run record)
+        self.assertEqual(text.count("secrets.FIREBASE_SERVICE_ACCOUNT_JSON"), 5)
+        self.assertEqual(text.count(secret), 4)
         self.assertIn("python -m daily_ops.bank_store fetch-versions --out banks-v30", text)
         self.assertIn('if [ "$PRODUCTION" = true ]; then python -m daily_ops.bank_store put-counts', text)
         self.assertIn("steps.plan.outputs.venue == ''", text)  # counts only from full-day collections

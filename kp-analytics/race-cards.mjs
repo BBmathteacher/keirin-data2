@@ -98,29 +98,77 @@ function riders(analysis) {
     facts(riderFields.map(([key, label]) => [label, stat(rider, key)])));
 }
 
+const lines = items => list(items, line => {
+  const cars = Array.isArray(line) ? line : line?.cars;
+  return Array.isArray(cars) && cars.length && cars.every(carValid)
+    ? '<span class="car-group">' + cars.map(car).join("") + '</span>' : "欠損";
+});
+
+// Administrator only (decision 2A): rider figures and line forecasts from the source detail document.
+// A missing part is shown with its stored reason; nothing is filled in.
+const detailReasons = {missing_rider_feature: "選手情報の一部未掲載", not_published: "未掲載"};
+function sourceSections(detail) {
+  if (!detail) return "";
+  return section("ライン構成", detail.lines ? lines(detail.lines)
+      : '<p class="muted">' + (detailReasons[detail.lines_status] ?? "欠損") + '</p>') +
+    section("選手詳細成績", detail.riders ? riders({schema_version: "2", riders: detail.riders})
+      : '<p class="muted">' + (detailReasons[detail.riders_status] ?? "欠損") + '</p>');
+}
+
+const breakdownSections = analysis =>
+  section("配点内訳", list(analysis.breakdown, entry => facts([
+    ["項目", text(entry?.label)], ["配点", value(entry?.points)],
+  ]))) +
+  section("バンク補正・採用理由", facts([
+    ["バンク補正", value(analysis.bank_adjustment)], ["採用理由", text(analysis.selection_reason)],
+  ]));
+
+// Unscored races: the engine's reason and the items it recorded as missing (never a made-up breakdown).
+const unscoredReasons = {
+  race_type_unknown: "レース種別を判定できない", line_unknown: "ライン構成を判定できない",
+  grade_unknown: "級班を判定できない", class_unknown: "級班を判定できない", term_unknown: "期別を判定できない",
+  required_input_missing: "採点に必要な項目が欠損", direct_contest_unknown: "競りの有無を判定できない",
+  grade_or_meeting_unknown: "級班または開催区分を判定できない", outside_challenge: "チャレンジの対象外",
+  no_eligible_candidate: "条件を満たす候補なし", no_eligible_model: "条件を満たすモデルなし",
+  no_eligible_lead: "条件を満たす先頭なし", no_eligible_term: "対象期の選手なし",
+  model_comparison_incomplete: "モデル比較が未完了", candidate_comparison_incomplete: "候補比較が未完了",
+  top_models_have_different_pairs: "最高点モデルの組が異なる", same_pair_tie: "同点の組",
+};
+function unscoredSection(score) {
+  const reason = score?.reason;
+  const missing = Array.isArray(score?.missing) ? score.missing : [];
+  return section("未採点の理由", facts([
+    ["状態", text(score?.status === "excluded" ? "対象外" : score?.status === "missing_data" ? "欠損" : "未採点")],
+    ["理由", typeof reason === "string" && reason ? escape(unscoredReasons[reason] ?? reason) : "欠損"],
+    ["欠損項目", missing.length ? missing.map(escape).join("、") : '<span class="muted">記録なし</span>'],
+  ]));
+}
+
 export function raceDetail(data, key, enabled, showAll = false) {
   if (data.state !== "ready") return empty(labels[data.state]);
   const race = data.races.find(item => raceKey(item) === key && (showAll || isPublicRace(item)));
   if (!race) return empty("対象レースの登録データなし");
   const score = officialScore(race);
   const analysis = approvedAnalysis(race, score, enabled);
+  const detail = showAll ? race.source_detail : null;
+  const internal = showAll && !analysis && race.scoring?.status === "internal_scored" &&
+    Array.isArray(race.analysis?.breakdown) ? race.analysis : null;
+  let body;
+  if (analysis) {
+    body = section("券種・買い目", tickets(analysis)) +
+      (analysis.schema_version === "3" ? (detail ? sourceSections(detail) : section("出走車番", riders(analysis))) :
+        section("ライン構成", lines(analysis.lines)) + section("選手詳細成績", riders(analysis))) +
+      breakdownSections(analysis);
+  } else if (internal) {
+    body = '<p class="muted">内部採点（未承認）の内訳です。買い目は公開対象レースのみ作成されます。</p>' +
+      facts([["100点換算", normalized(internal)], ["採用モデル", model(internal)]]) +
+      sourceSections(detail) + breakdownSections(internal);
+  } else if (showAll && ["unscored", "excluded", "missing_data"].includes(race.scoring?.status)) {
+    body = unscoredSection(race.scoring) + sourceSections(detail);
+  } else {
+    body = '<p class="empty">公開用の詳細分析データ未登録</p>' + sourceSections(detail);
+  }
   return '<article class="race-detail"><header class="race-heading"><h1 tabindex="-1">' +
     text(race.venue_name) + ' ' + race.race_number + 'R 詳細分析</h1><div class="race-rank">' +
-    stamp(score.rank) + '</div></header>' + publicationMeta(data) + overview(race, score, analysis) +
-    (analysis ?
-      section("券種・買い目", tickets(analysis)) +
-      (analysis.schema_version === "3" ? section("出走車番", riders(analysis)) :
-      section("ライン構成", list(analysis.lines, line => {
-        const cars = Array.isArray(line) ? line : line?.cars;
-        return Array.isArray(cars) && cars.length && cars.every(carValid)
-          ? '<span class="car-group">' + cars.map(car).join("") + '</span>' : "欠損";
-      })) +
-      section("選手詳細成績", riders(analysis))) +
-      section("配点内訳", list(analysis.breakdown, entry => facts([
-        ["項目", text(entry?.label)], ["配点", value(entry?.points)],
-      ]))) +
-      section("バンク補正・採用理由", facts([
-        ["バンク補正", value(analysis.bank_adjustment)], ["採用理由", text(analysis.selection_reason)],
-      ]))
-      : '<p class="empty">公開用の詳細分析データ未登録</p>') + '</article>';
+    stamp(score.rank) + '</div></header>' + publicationMeta(data) + overview(race, score, analysis) + body + '</article>';
 }

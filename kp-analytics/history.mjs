@@ -1,7 +1,8 @@
 import {escape, officialScore, text, time} from "./daily.mjs";
 
 const COLLECTION = "kr_analytics_results_v1";
-const statuses = {final: "結果確定", pending: "未確定", cancelled: "開催中止", unlinked: "照合不能"};
+const statuses = {final: "結果確定", pending: "未確定", cancelled: "開催中止", unlinked: "照合不能",
+                  outside: "公開対象外"};
 const outcomes = {hit: "的中", miss: "不的中", refund: "返還", unknown: "判定保留", cancelled: "開催中止"};
 const places = {disqualified: "失格", withdrawn: "欠車", did_not_finish: "途中棄権・落車"};
 const dimensions = [["venue", "開催場"], ["grade", "級班"], ["rank", "ランク"], ["model", "採用モデル"]];
@@ -63,11 +64,14 @@ export function ticketOutcome(ticket, result, state) {
     rows.some(row => row.status === "ok" && Number.isFinite(row.yen)) ? "miss" : "unknown";
 }
 
-export function joinHistory(day, published, results, analysisEnabled) {
+// internal (administrators only): rows of the internal document for races that were not approved. They name
+// the venue and carry the engine score, but they are never judged against results nor counted in statistics.
+export function joinHistory(day, published, results, analysisEnabled, internal = []) {
   const combined = new Map();
+  for (const race of internal) combined.set(key(race), {pre: race, internal: true});
   for (const pre of published) combined.set(key(pre), {pre});
   for (const result of results) combined.set(key(result), {...combined.get(key(result)), result});
-  return [...combined].map(([id, {pre, result}]) => {
+  return [...combined].map(([id, {pre, result, internal: unapproved = false}]) => {
     const score = pre ? officialScore(pre) : null;
     const rawAnalysis = pre?.analysis;
     const analysis = analysisEnabled && score?.rank && ["1", "2", "3"].includes(rawAnalysis?.schema_version) &&
@@ -86,12 +90,13 @@ export function joinHistory(day, published, results, analysisEnabled) {
     if (result?.status === "cancelled") state = "cancelled";
     else if (!result) state = "pending";
     else if (result.status !== "final") state = "unlinked";
+    else if (unapproved) state = "outside";
     else state = validScore && captured >= start && !mismatchedCars ? "final" : "unlinked";
     const tickets = Array.isArray(analysis?.tickets) ? analysis.tickets
       .filter(ticket => evaluated.has(ticket?.kind))
       .map(ticket => ({kind: ticket.kind, cars: Array.isArray(ticket.cars) ? [...ticket.cars] : [],
                       outcome: ticketOutcome(ticket, result, state)})) : [];
-    return {day, id, pre, result, score, model, state, tickets};
+    return {day, id, pre, result, score, model, state, tickets, internal: unapproved};
   }).sort((a, b) => a.id.localeCompare(b.id, "ja", {numeric: true}));
 }
 
@@ -111,7 +116,8 @@ export function statisticsFacts(rows) {
 }
 
 function modelLabel(row) {
-  return row.model ? row.model.name + " · " + row.model.version : "";
+  if (row.model) return row.model.name + " · " + row.model.version;
+  return row.internal && typeof row.pre?.model_id === "string" ? row.pre.model_id : "";
 }
 
 function dimension(row, name) {
@@ -129,6 +135,10 @@ const title = label => "<h4>" + label + "</h4>";
 const list = (items, render, fallback = "データ未登録") => items.length
   ? '<ul class="race-list">' + items.map(item => "<li>" + render(item) + "</li>").join("") + "</ul>"
   : '<p class="muted">' + fallback + '</p>';
+// 決まり手 is published for the top finishers only (netkeirin: 1着 and 2着). A missing winner's label is
+// shown as 欠損; places without a published label show none.
+const technique = item => typeof item.technique === "string" && item.technique ? "　決まり手 " + text(item.technique)
+  : item.status === "placed" && item.place === 1 ? "　決まり手 欠損" : "";
 const carsText = cars => cars?.length ? cars.map(number).join("－") : "対象未確認";
 
 function renderHistoryRow(row) {
@@ -137,7 +147,7 @@ function renderHistoryRow(row) {
   const resultBody = result ? title("確定着順・決まり手") + list([...result.places].sort((a, b) =>
     (a.place ?? 99) - (b.place ?? 99) || a.car_number - b.car_number), item =>
       "<strong>" + (item.status === "placed" ? number(item.place) + "着" : places[item.status] ?? "欠損") +
-      "</strong>　" + number(item.car_number) + "番車　決まり手 " + text(item.technique)) +
+      "</strong>　" + number(item.car_number) + "番車" + technique(item)) +
     title("確定払戻金") + list(result.payouts, item => text(item.kind) + "　" + carsText(item.cars) +
       "　" + (item.status === "not_applicable" ? "未発売" :
         (item.status === "refund" ? "返還 " : "") + (Number.isFinite(item.yen) ? number(item.yen) + "円" : "欠損"))) : "";
@@ -146,7 +156,9 @@ function renderHistoryRow(row) {
     statuses[row.state] + '</span></summary><div class="history-info">' +
     '<p>級班 ' + text(row.pre?.grade) + ' ｜ ランク ' + text(row.score?.rank) +
     ' ｜ 採用モデル ' + text(modelLabel(row)) + '</p>' +
-    (row.pre ? '<p>発走前採点：' + number(row.score?.score) + ' ｜ 採点日時 ' + time(row.score?.scoredAt) + '</p>' : '') +
+    (row.internal ? '<p>' + (row.score?.state === "内部採点（未承認）" ? '内部採点（未承認）：' + number(row.score.score) +
+      ' ｜ 採点日時 ' + time(row.score.scoredAt) : '未採点') + '</p><p>公開承認されていないため、的中判定と統計の対象外です。</p>'
+    : row.pre ? '<p>発走前採点：' + number(row.score?.score) + ' ｜ 採点日時 ' + time(row.score?.scoredAt) + '</p>' : '') +
     (row.state === "unlinked" ? '<p>確定結果と発走前の正式採点を照合できません。</p>' : '') + resultBody +
     title("券種別の判定") + list(row.tickets, ticket =>
       text(ticket.kind) + "　" + carsText(ticket.cars) + "　<strong>" + outcomes[ticket.outcome] + "</strong>") +

@@ -41,9 +41,9 @@ def card(*, scores=("95.39", "89.89", "86.87"), extra=""):
         f'<div class="DeployYosoIn">並び予想 {line}</div>{extra}</body></html>', 'html.parser')
 
 
-RESULT = ('<table id="All_Result_Table"><tr><th>着</th><th>枠番</th><th>車番</th><th>選手名</th></tr>'
-          '<tr><td>1着</td><td>3</td><td>3</td><td>a</td></tr><tr><td>2着</td><td>1</td><td>1</td><td>b</td></tr>'
-          '<tr><td>3着</td><td>2</td><td>2</td><td>c</td></tr></table>'
+RESULT = ('<table id="All_Result_Table"><tr><th>着</th><th>枠番</th><th>車番</th><th>選手名</th><th>決</th></tr>'
+          '<tr><td>1着</td><td>3</td><td>3</td><td>a</td><td>捲</td></tr><tr><td>2着</td><td>1</td><td>1</td><td>b</td>'
+          '<td>マ</td></tr><tr><td>3着</td><td>2</td><td>2</td><td>c</td><td></td></tr></table>'
           '<table class="Payout_Detail_Table"><tr><th>２車複</th><td class="Result">1-3</td>'
           '<td class="Payout"><span>410円</span></td><td class="Ninki"><span>2人気</span></td></tr>'
           '<tr><th>２車単</th><td class="Result">3&gt;1</td><td class="Payout"><span>1,430円</span></td>'
@@ -96,10 +96,18 @@ class ParserTest(unittest.TestCase):
     def test_results_and_payouts_use_the_existing_combination_format(self):
         meta, cards, finishes, payouts, verified, _ = netkeirin.parse(card(extra=RESULT), KEY, "u", BEFORE)
         self.assertFalse(verified)
-        self.assertEqual(finishes[0], {"car": "3", "place": "1"})
+        self.assertEqual(finishes, [{"car": "3", "place": "1", "technique": "捲"},
+                                    {"car": "1", "place": "2", "technique": "マ"}, {"car": "2", "place": "3"}])
         self.assertEqual([(p["ticket"], p["combination"], p["yen"], p["status"]) for p in payouts], [
             ("2車複", "1=3", "410", "ok"), ("2車単", "3-1", "1430", "ok"),
             ("ワイド", "1=3", "170", "ok"), ("ワイド", "2=3", "150", "ok")])
+
+    def test_unknown_technique_label_is_not_stored_or_guessed(self):
+        issues = []
+        page = BeautifulSoup(RESULT.replace("<td>捲</td>", "<td>ク</td>"), "html.parser")
+        finishes = netkeirin.results(page, issues)
+        self.assertNotIn("technique", finishes[0])
+        self.assertEqual(issues, [])
 
 
 class Response:
@@ -179,8 +187,8 @@ class ResultsExportTest(unittest.TestCase):
             race = Path(folder) / "2026-12-07" / "43" / "09"
             race.mkdir(parents=True)
             (race / "official_result.json").write_text(json.dumps([
-                common | dict(car_number=3, place=1, place_status="placed"),
-                common | dict(car_number=1, place=2, place_status="placed")]))
+                common | dict(car_number=3, place=1, place_status="placed", winning_technique="捲"),
+                common | dict(car_number=1, place=2, place_status="placed", winning_technique=None)]))
             (race / "payout.json").write_text(json.dumps([
                 common | dict(ticket_type="2車複", combination="1=3", status="ok", yen=410),
                 common | dict(ticket_type="ワイド", combination="1=3", status="ok", yen=170),
@@ -192,6 +200,7 @@ class ResultsExportTest(unittest.TestCase):
         self.assertEqual(len(export["races"]), 1)
         self.assertEqual(export["races"][0]["complete_ticket_types"], ["2車複"])
         self.assertEqual(len(export["races"][0]["payout"]), 2)
+        self.assertEqual([r["winning_technique"] for r in export["races"][0]["official_result"]], ["捲", None])
 
 
 if __name__ == "__main__":

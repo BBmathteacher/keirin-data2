@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {isPublicRace, PUBLIC_RANKS} from "./daily.mjs";
+import {isPublicRace, mergeAdmin, PUBLIC_RANKS} from "./daily.mjs";
 import {raceCards, raceDetail} from "./race-cards.mjs";
 
 const start = "2026-12-20T03:00:00Z";
@@ -59,4 +59,63 @@ test("schema 3 (invitation-only) shows own analysis and car numbers, no source d
   assert.match(html, /出走車番/);
   assert.match(html, /理由/);
   assert.doesNotMatch(html, /選手詳細成績|ライン構成/);
+});
+
+const schema3 = {schema_version: "3", publication_status: "approved_official_analysis_v1",
+  model: {name: "a12_makuri", version: "3.0"}, tickets: [{kind: "ワイド", cars: [1, 2]}],
+  riders: [{car_number: 1}, {car_number: 2}], breakdown: [{label: "x", points: 1}],
+  bank_adjustment: 3, selection_reason: "理由", score_100: 61.9};
+const statKeys = "term score score_rank escape makuri sashi mark first second third other win top2 top3 S H B".split(" ");
+const detail = {venue_code: "28", race_number: 1, lines: [{cars: [1, 2]}], lines_status: "ok", riders_status: "ok",
+  riders: [1, 2].map(n => ({car_number: n, name: "選手" + n, grade: "A1",
+    stats: Object.fromEntries(statKeys.map(k => [k, 5]))}))};
+
+test("2A: the administrator sees rider figures and lines of an approved race; a viewer does not", () => {
+  const day = {state: "ready", races: [{...race(1, scored("A")), analysis: schema3, source_detail: detail}]};
+  const admin = raceDetail(day, "28/1", true, true);
+  assert.match(admin, /ライン構成/);
+  assert.match(admin, /選手詳細成績/);
+  assert.match(admin, /選手1/);
+  assert.doesNotMatch(admin, /出走車番/);
+  const viewer = raceDetail(day, "28/1", true, false);
+  assert.doesNotMatch(viewer, /選手詳細成績|選手1/);
+});
+
+test("a source detail gap shows its stored reason, never a value", () => {
+  const gap = {...detail, riders: null, riders_status: "missing_rider_feature", lines: null, lines_status: "not_published"};
+  const html = raceDetail({state: "ready", races: [{...race(1, scored("A")), analysis: schema3, source_detail: gap}]},
+    "28/1", true, true);
+  assert.match(html, /選手情報の一部未掲載/);
+  assert.match(html, /<h2>ライン構成<\/h2><p class="muted">未掲載<\/p>/);
+});
+
+test("rank-outside internal rows show the engine breakdown; unscored rows show the reason only", () => {
+  const internal = {...race(5, {status: "internal_scored", score: 52, rank: "ランク外", scored_at: "2026-12-20T00:10:00Z"}),
+    analysis: {model: {name: "a12_sashi", version: "3.0"}, score_100: 47.27, bank_adjustment: 0,
+               breakdown: [{label: "バンク補正", points: 0}, {label: "先頭", points: 52}]}};
+  const unscored = {...race(6, {status: "unscored", reason: "race_type_unknown", missing: []})};
+  const day = {state: "ready", races: [internal, unscored]};
+  const outside = raceDetail(day, "28/5", true, true);
+  assert.match(outside, /内部採点（未承認）の内訳/);
+  assert.match(outside, /配点内訳/);
+  assert.match(outside, /47.27 \/ 100/);
+  const none = raceDetail(day, "28/6", true, true);
+  assert.match(none, /未採点の理由/);
+  assert.match(none, /レース種別を判定できない/);
+  assert.match(none, /記録なし/);
+  assert.doesNotMatch(none, /配点内訳/);
+  assert.doesNotMatch(raceDetail(day, "28/5", true, false), /配点内訳/);  // viewers never see internal rows
+});
+
+test("admin source detail requires proof of the same capture", () => {
+  const ready = races => ({state: "ready", races});
+  const official = race(1, scored("A"));
+  const internal = {...official, capture_id: "first"};
+  const detail = {venue_code: "28", race_number: 1, capture_id: "first"};
+  assert.equal(mergeAdmin(ready([official]), ready([internal]), ready([detail])).races[0].source_detail, detail);
+  assert.equal(mergeAdmin(ready([official]), ready([]), ready([detail])).races[0].source_detail, undefined);
+  for (const conflict of [{capture_id: "different"}, {captured_at: "2026-12-20T00:05:00Z"}]) {
+    assert.equal(mergeAdmin(ready([official]), ready([{...internal, ...conflict}]), ready([detail]))
+      .races[0].source_detail, undefined);
+  }
 });

@@ -1,4 +1,9 @@
 # 0.91
+## KR Analytics Ver.3.0 接続整備
+
+- 確定着順に掲載決まり手を接続。管理者専用の選手成績・ライン、採点内訳、過去データ、日次運用記録の表示を整備。
+- 独立検証と復旧手順は [接続検証・引き継ぎ](docs/kr-v3-connections.md) を参照。
+
 Added seven provisional model configurations and pipeline model identifiers. Existing challenge settings retained; differences from PDF remain unresolved. A/S F1 eligibility is not confirmed when meeting metadata is absent. No final scores are computed. Existing descriptive analysis retained. GitHub and Firebase not deployed.
 
 ## 0.92

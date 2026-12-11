@@ -258,6 +258,65 @@ def race_facts(prerace, raw):
     return facts
 
 
+def page_lines(rows, pages):
+    """Line forecast of the captured page ([[car, ...], ...]) or None when the page has none."""
+    page = pages.get(rows[0]["source_sha256"]) if rows else None
+    if page is None:
+        return None
+    parsed = BeautifulSoup(page.read_bytes(), "html.parser", from_encoding="utf-8")
+    netkeirin_page = urlsplit(rows[0]["source_url"]).netloc == netkeirin.HOST
+    lines = netkeirin.line_groups(parsed) if netkeirin_page else line_groups(parsed)
+    return lines or None
+
+
+def source_details(prerace, raw):
+    """Administrator-only source detail of every captured race: rider figures (the approval's display
+    riders, with missing-value reasons) and the line forecast. {(venue, race_number, capture_id): row}.
+    A race whose rider figures cannot be shown keeps riders None with the reason; nothing is filled in."""
+    pages, details = originals(raw), {}
+    for capture, rows in snapshots(Path(prerace) / "normalized").items():
+        first, active = rows[0], [r for r in rows if not r.get("withdrawn")]
+        try:
+            shown, reason = riders(active), None
+        except ValueError as error:
+            shown, reason = None, str(error).split(":")[0]
+        lines = page_lines(rows, pages)
+        details[(first["venue_code"], int(first["race_number"]), capture)] = {
+            "riders": shown, "riders_status": reason or "ok",
+            "lines": [{"cars": line} for line in lines] if lines else None,
+            "lines_status": ("ok" if lines else "source_unavailable"
+                             if first["source_sha256"] not in pages else "not_published"),
+            "withdrawn": sorted(r["car_number"] for r in rows if r.get("withdrawn"))}
+    return details
+
+
+def internal_scoring(prerace):
+    """Engine evidence for the internal document. Scored races (any rank): the adopted model's breakdown,
+    bank adjustment and 100-point value, from the same candidate row approval uses. Unscored races: the
+    items the engine recorded as missing. Nothing is derived for a race the engine did not score.
+    ({(venue, race_number, capture_id, model_id): analysis}, {(venue, race_number, capture_id): [missing]})"""
+    report = Path(prerace) / "scores" / "report"
+    finals = {(r["venue_code"], int(r["race_number"]), r["capture_id"], r["model_id"]): r
+              for r in (read_csv(report / "final_races.csv") if (report / "final_races.csv").exists() else [])
+              if r["group"] == "all_final" and r["status"] == "scored"}
+    normalized = {(r["venue_code"], int(r["race_number"]), r["capture_id"], r["model_id"]): r
+                  for r in read_csv(report / "normalized.csv")} if (report / "normalized.csv").exists() else {}
+    analysis, missing = {}, {}
+    for row in read_csv(report / "candidates.csv") if (report / "candidates.csv").exists() else []:
+        key = (row["venue_code"], int(row["race_number"]), row["capture_id"], row["model_id"])
+        for item in json.loads(row.get("missing") or "[]"):
+            missing.setdefault(key[:3], set()).add(str(item))
+        final = finals.get(key)
+        if final and row["status"] == "scored" and (row["lead"], row["partner"]) == (final["lead"], final["partner"]):
+            entries, bank = breakdown(row)
+            norm = normalized.get(key, {})
+            analysis[key] = {"model": {"name": final["model_id"], "version": final["model_version"]},
+                             "breakdown": entries, "bank_adjustment": bank,
+                             "pair": [int(final["lead"]), int(final["partner"])],
+                             "score_100": number(norm["normalized_display"]) if norm.get("normalized_display") else None}
+    return analysis, {key: sorted(items) for key, items in missing.items()}
+
+
 def approve(prerace, raw, now):
     draft = json.loads((prerace / "review" / "review-draft.json").read_text(encoding="utf-8"))
     report = prerace / "scores" / "report"
