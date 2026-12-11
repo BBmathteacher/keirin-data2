@@ -111,3 +111,14 @@ body > main {grid-area: main; margin: 0; min-width: 0}
   .ranks,.stats {flex-wrap:wrap}
   .ranks .metric,.stats .metric {min-width:65px}
 }
+
+.rank-filters {display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 6px}
+.rank-filter {flex:1 1 56px;min-height:52px;display:grid;place-items:center;gap:3px;padding:6px 8px;border:1px solid #405878;border-radius:8px;background:#182941;color:#e4edf8}
+.rank-filter strong {font-size:1rem}
+.rank-filter small {font-size:.75rem;color:#c1cddd}
+.rank-filter.rank-ss {color:#ffda77}
+.rank-filter.rank-s {color:#ff9a9a}
+.rank-filter.rank-a {color:#9bcbff}
+.rank-filter.rank-b {color:#8ce8ba}
+.rank-filter[aria-pressed="true"] {border:2px solid currentColor;background:#304765;padding:5px 7px}
+.rank-filter:focus-visible {outline:2px solid #fff;outline-offset:2px}
