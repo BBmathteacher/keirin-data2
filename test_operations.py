@@ -18,7 +18,7 @@ def args(root, **extra):
     base = dict(raw_dir=root / "raw", out_dir=root / "out", bank_dir=root / "banks", label="morning", mode="prerace",
                 target_date="2026-12-10", slot="day", venue="", trigger="schedule", production=True,
                 schedule_enabled=False, run_id="42", run_attempt="1", started_at="2026-12-09T22:20:00Z",
-                bank_fetch="ok", job_status="success")
+                bank_fetch="ok", job_status="success", bank_log=None, scheduled_for="2026-12-10T06:37:00+09:00")
     return argparse.Namespace(**(base | extra))
 
 
@@ -102,6 +102,38 @@ class Build(unittest.TestCase):
         self.assertIsNone(run["scoring"])
         self.assertEqual(run["firebase"]["status"], "not_attempted")
 
+    def test_saved_and_duplicate_skips_come_from_the_store_reports(self):
+        write(self.root / "out" / "internal" / "internal-report.json", {"rows": [
+            {"reason": "saved"}, {"reason": "saved"}, {"reason": "already_saved"}, {"reason": "conflicting_existing_row"}]})
+        write(self.root / "out" / "auto" / "publish-report.json", {"rows": [{"reason": "saved"}]})
+        (self.root / "out" / "settle" / "logs").mkdir(parents=True)
+        (self.root / "out" / "settle" / "logs" / "results_production.out").write_text(
+            json.dumps({"rows": [{"reason": "already_saved"}, {"reason": "saved"}]}))
+        run = operations.build(args(self.root), CLOCK)
+        self.assertEqual(run["storage"], {
+            "approved": {"saved": 1, "skipped_duplicate": 0, "planned": 0, "other": 0},
+            "internal": {"saved": 2, "skipped_duplicate": 1, "planned": 0, "other": 1},
+            "results": {"saved": 1, "skipped_duplicate": 1, "planned": 0, "other": 0}})
+        self.assertEqual((run["scheduled_for"], run["actions_run"]), ("2026-12-10T06:37:00+09:00", "42"))
+        self.assertEqual(run["schedule_variable"], "KR_DAILY_SCHEDULE_ENABLED")
+
+    def test_monthly_and_backfill_runs_are_recorded_from_their_outcome_lines(self):
+        log = self.root / "bank-ops.jsonl"
+        log.write_text("\n".join(json.dumps(x) for x in [
+            {"day": "2026-12-09", "outcome": "saved"}, {"day": "2026-12-10", "outcome": "skipped_stored"},
+            {"day": "2026-12-11", "outcome": "failed"}]))
+        empty = self.root / "none"
+        run = operations.build(args(empty, mode="bank_backfill", label="backfill", bank_log=log, scheduled_for=""), CLOCK)
+        self.assertEqual(run["bank"], {"days": 3, "saved": 1, "skipped_duplicate": 1, "planned": 0, "failed": 1, "build": None})
+        self.assertEqual((run["result"], run["firebase"]["status"]), ("failed", "failed"))
+        self.assertEqual(run["schedule_variable"], "KR_V30_BANK_MONTHLY_ENABLED")
+        self.assertIsNone(run["scheduled_for"])
+        log.write_text(json.dumps({"build": "insufficient_coverage", "month": "2027-01", "stored": None}))
+        run = operations.build(args(empty, mode="bank_build", label="monthly", bank_log=log), CLOCK)
+        self.assertEqual(run["bank"]["build"], {"build": "insufficient_coverage", "month": "2027-01", "stored": None})
+        self.assertEqual(run["result"], "ok")  # the latest stored version stays in use; nothing failed
+        self.assertIsNone(run["collection"])
+
 
 class FakeStore:
     def __init__(self, payload=None, conflicts=0):
@@ -143,6 +175,15 @@ class Put(unittest.TestCase):
 
 
 class Workflow(unittest.TestCase):
+    def test_bank_workflow_records_monthly_and_backfill_runs(self):
+        text = (Path(__file__).parent / ".github" / "workflows" / "kr-v30-bank-monthly.yml").read_text(encoding="utf-8")
+        step = text.split("- name: Record the run for the administrator dashboard")[1].split("- name:")[0]
+        self.assertIn("inputs.mode != 'verify'", step)
+        self.assertIn("python -m daily_ops.operations put", step)
+        self.assertIn("SCHEDULE_ENABLED: ${{ vars.KR_V30_BANK_MONTHLY_ENABLED == 'true' }}", step)
+        self.assertNotIn("KR_BANK_MONTHLY_ENABLED", text.replace("KR_V30_BANK_MONTHLY_ENABLED", ""))
+        self.assertIn("bank-ops.jsonl operations-run.json", text.split("Remove source data from the runner")[1])
+
     def test_run_record_step_is_production_only_and_counts_only(self):
         text = (Path(__file__).parent / ".github" / "workflows" / "kr-daily-ops.yml").read_text(encoding="utf-8")
         step = text.split("- name: Record the run for the administrator dashboard")[1].split("- name:")[0]

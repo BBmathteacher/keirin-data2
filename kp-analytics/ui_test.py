@@ -377,7 +377,7 @@ class UI(unittest.TestCase):
         nav = page.locator("#nav")
         nav.get_by_role("button", name="データ管理").click()
         content = page.locator("#content")
-        expect(content).to_contain_text("自動スケジュール：無効")
+        expect(content).to_contain_text("自動スケジュール：日次 無効")
         expect(content.locator("tr", has_text="収集対象レース数")).to_contain_text("20")
         expect(content.locator("tr", has_text="ランク別 ランク外")).to_contain_text("14")
         expect(content.locator("form.admin-register")).to_have_count(0)
@@ -387,7 +387,7 @@ class UI(unittest.TestCase):
         expect(content).not_to_contain_text("データ未接続")
         nav.get_by_role("button", name="システム設定").click()
         expect(content.locator("tr", has_text="採点バージョン")).to_contain_text("Ver.3.0")
-        expect(content.locator("tr", has_text="自動スケジュール")).to_contain_text("無効")
+        expect(content.locator("tr", has_text="KR_DAILY_SCHEDULE_ENABLED")).to_contain_text("無効")
         self.assertIn("kr_admin_v1/operations", reads)
         self.assertEqual(writes, [])
 

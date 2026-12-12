@@ -1,0 +1,73 @@
+name: KR Analytics stored-data corrections
+
+# Correction candidates for data stored before the current code:
+#   results   決まり手 of a stored results day, re-read from the official result pages of that day
+#             (netkeirin, low rate; only the venue given). Filled only where everything else agrees.
+#   internal  venue name and period of internal rows (venue code table; approved race of the same venue
+#             and day). Grade and capture time are not restorable and stay missing.
+# "candidates" is read-only and prints counts and race numbers only. "apply" writes production after the
+# administrator's approval: the stored document is copied unchanged to kr_admin_v1/*_revisions first.
+# The push trigger (branch ops/corrections-check) runs the read-only candidates for 2026-12-09, venue 45.
+on:
+  push:
+    branches: [ops/corrections-check]
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [candidates, apply]
+        default: candidates
+      day:
+        description: "JST day (YYYY-MM-DD)"
+        type: string
+        required: true
+      venue:
+        description: "Venue code (two digits) for the results re-read"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kr-daily-ops
+  cancel-in-progress: false
+
+jobs:
+  corrections:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TZ: Asia/Tokyo
+      FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+      ACTION: ${{ inputs.action || 'candidates' }}
+      DAY: ${{ inputs.day || '2026-12-09' }}
+      VENUE: ${{ inputs.venue || '45' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -q -r requirements.txt google-auth
+      - name: Check inputs
+        shell: bash
+        run: |
+          [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$VENUE" =~ ^[0-9]{2}$ ]] || { echo "invalid inputs"; exit 1; }
+          [[ "$ACTION" = candidates || "$ACTION" = apply ]] || { echo "invalid action"; exit 1; }
+      - name: Re-read the official results of the venue (counts only)
+        run: python -m collection.netkeirin_collect --date "$DAY" --mode result --venue "$VENUE" --out raw
+      - name: Normalize and export (no write)
+        shell: bash
+        run: |
+          python -m collection.replay --raw-dir raw --out normalized > /dev/null || [ $? -eq 1 ]
+          python -m daily_ops.results_export --normalized normalized --out results-export.json
+      - name: Results (決まり手)
+        run: python -m daily_ops.result_corrections "$ACTION" --day "$DAY" --export results-export.json --venue "$VENUE"
+      - name: Internal rows (venue name, period)
+        if: always()
+        run: python -m daily_ops.internal_corrections "$ACTION" --day "$DAY"
+      - name: Remove source data from the runner
+        if: always()
+        run: rm -rf raw normalized results-export.json

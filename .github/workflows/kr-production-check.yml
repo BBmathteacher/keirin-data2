@@ -39,7 +39,7 @@ jobs:
           DAY: ${{ inputs.day }}
           EXPECT: ${{ inputs.expect_rules || 'deny_all' }}
           KR_DAILY_SCHEDULE_ENABLED: ${{ vars.KR_DAILY_SCHEDULE_ENABLED }}
-          KR_BANK_MONTHLY_ENABLED: ${{ vars.KR_BANK_MONTHLY_ENABLED }}
+          KR_V30_BANK_MONTHLY_ENABLED: ${{ vars.KR_V30_BANK_MONTHLY_ENABLED }}
         shell: bash
         run: |
           if [ -n "$DAY" ]; then

@@ -240,7 +240,7 @@ def main():
             report["security_review"] = {"error": type(error).__name__}
     # Repository variables (not secrets): reported as set value or "unset".
     report["variables"] = {name: os.environ.get(name) or "unset"
-                           for name in ("KR_DAILY_SCHEDULE_ENABLED", "KR_BANK_MONTHLY_ENABLED")}
+                           for name in ("KR_DAILY_SCHEDULE_ENABLED", "KR_V30_BANK_MONTHLY_ENABLED")}
     if token:
         try:
             report["rules_release"] = released_rules(project, info)
@@ -258,13 +258,22 @@ def main():
     if args.expect_rules == "admin_only":
         # Anonymous denial looks the same for invitation-only and administrator-only rules; the released
         # rules must equal the administrator-only file of this commit.
-        checks["released_rules_match_repository"] = report.get("rules_release", {}).get("matches_repository") is True
+        release = report.get("rules_release", {})
+        if release.get("status") == 403 and release.get("matches_repository") is None:
+            # kr-publisher may not read the released rules (firebaserules.releases.get). This is a limit of
+            # the service account, not a failure of the rules: it stays unverified here and is checked by
+            # the administrator in the Firebase console. The account is not widened for the audit.
+            report.setdefault("unverified", {})["released_rules_match_repository"] = \
+                "service_account_cannot_read_released_rules"
+        else:
+            checks["released_rules_match_repository"] = release.get("matches_repository") is True
     checks["client_listing_denied"] = report["client_listing"] == 403
     checks["client_internal_denied"] = report["client_internal_day"] == 403
-    report["result"] = "ok" if all(checks.values()) else "failed"
+    report["result"] = ("failed" if not all(checks.values()) else
+                        "ok_with_unverified" if report.get("unverified") else "ok")
     args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    return 0 if report["result"] == "ok" else 1
+    return 0 if report["result"] in ("ok", "ok_with_unverified") else 1
 
 
 def guarded():

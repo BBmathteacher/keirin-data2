@@ -48,7 +48,8 @@ python -m daily_ops.run publish --scores out/scores/report --snapshots out/norma
 | --- | --- | --- |
 | `KR_DAILY_SCHEDULE_ENABLED` | `true` で定時実行を有効化 | 未設定（手動実行のみ） |
 | `KR_LIVE_SOURCE_APPROVED` | `true` でライブ収集を許可。取得元の利用条件の確認後に設定 | 未設定（既存の収集成果物 `raw_run_id` の再処理のみ） |
-| `KR_BANK_MONTHLY_ENABLED` | `true` で月次バンク更新の定時実行を有効化 | 未設定 |
+| `KR_V30_BANK_MONTHLY_ENABLED` | `true` で Ver.3.0 月次バンク補正（`kr-v30-bank-monthly.yml`）の定時実行を有効化 | 未設定 |
+| `KR_BANK_MONTHLY_ENABLED` | 旧 `kr-v22-bank-monthly.yml` 用。Ver.3.0 の運用では使用しない | 未設定 |
 
 既存のChatGPT定期タスク（同時刻帯に収集）は、新システムの正常稼働を確認するまで停止しない。両方を有効にすると取得元へのアクセスが重複するため、`KR_LIVE_SOURCE_APPROVED` を有効にする時点で、重複を許容するか、どちらか一方に寄せるかを決める。
 

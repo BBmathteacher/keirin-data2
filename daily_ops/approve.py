@@ -274,6 +274,11 @@ def source_details(prerace, raw):
     riders, with missing-value reasons) and the line forecast. {(venue, race_number, capture_id): row}.
     A race whose rider figures cannot be shown keeps riders None with the reason; nothing is filled in."""
     pages, details = originals(raw), {}
+    notes = {}
+    for group in GROUPS:
+        path = Path(prerace) / "annotations" / f"{group}.json"
+        if path.exists():
+            notes.update(json.loads(path.read_text(encoding="utf-8")))
     for capture, rows in snapshots(Path(prerace) / "normalized").items():
         first, active = rows[0], [r for r in rows if not r.get("withdrawn")]
         try:
@@ -286,8 +291,20 @@ def source_details(prerace, raw):
             "lines": [{"cars": line} for line in lines] if lines else None,
             "lines_status": ("ok" if lines else "source_unavailable"
                              if first["source_sha256"] not in pages else "not_published"),
-            "withdrawn": sorted(r["car_number"] for r in rows if r.get("withdrawn"))}
+            "withdrawn": sorted(r["car_number"] for r in rows if r.get("withdrawn")),
+            # ジカ競り from the same capture's annotation (pre-race line forecast and rider comments):
+            # True only for explicit wording, False when every line and comment was read without it,
+            # None (unconfirmed) otherwise, with the annotation's basis.
+            **contest(notes.get(capture))}
     return details
+
+
+def contest(note):
+    if not note or note.get("contest") not in (True, False, None):
+        return {"contest": None, "contest_basis": None}
+    evidence = note.get("evidence") or ""
+    return {"contest": note.get("contest"),
+            "contest_basis": evidence.split("ジカ競り=", 1)[1] if "ジカ競り=" in evidence else None}
 
 
 def internal_scoring(prerace):
@@ -311,6 +328,7 @@ def internal_scoring(prerace):
             entries, bank = breakdown(row)
             norm = normalized.get(key, {})
             analysis[key] = {"model": {"name": final["model_id"], "version": final["model_version"]},
+                             "maximum": number(model_maximum(final["model_id"], final["model_version"])),
                              "breakdown": entries, "bank_adjustment": bank,
                              "pair": [int(final["lead"]), int(final["partner"])],
                              "score_100": number(norm["normalized_display"]) if norm.get("normalized_display") else None}

@@ -23,7 +23,8 @@ import sys
 PATH = "kr_admin_v1/operations"
 SCHEMA = "operations_v1"
 KEEP = 120
-LABELS = ("morning", "noon", "night", "manual")
+LABELS = ("morning", "noon", "night", "manual", "monthly", "backfill")
+MODES = ("prerace", "results", "bank_build", "bank_backfill")
 RANKS = ("SS", "S", "A", "B", "ランク外")
 # Stages whose success means the production Firestore was written.
 PRODUCTION_STAGES = ("publish_production", "internal_production", "source_detail_production", "results_production")
@@ -111,6 +112,31 @@ def results(out_dir):
             "cancelled": sum(r.get("status") == "cancelled" for r in races)}
 
 
+# Store reports of the write stages: (area, report file or stage stdout) -> counts by outcome.
+STORE_REPORTS = (("approved", "auto/publish-report.json"), ("internal", "internal/internal-report.json"),
+                 ("source_detail", "internal/source-detail-report.json"),
+                 ("results", "settle/logs/results_production.out"), ("results", "settle/logs/results_dry_run.out"))
+SAVED = {"saved"}
+SKIPPED = {"already_saved", "unchanged", "kept_complete", "exists"}
+PLANNED = {"would_save", "would_store", "would_publish"}
+
+
+def storage(out_dir):
+    """Rows saved, skipped by the duplicate guard, planned (dry run) and refused, per stored area."""
+    found = {}
+    for area, name in STORE_REPORTS:
+        report = load(Path(out_dir) / name)
+        if not isinstance(report, dict) or not isinstance(report.get("rows"), list):
+            continue
+        reasons = Counter(str(row.get("reason")) for row in report["rows"] if isinstance(row, dict))
+        counts = found.setdefault(area, {"saved": 0, "skipped_duplicate": 0, "planned": 0, "other": 0})
+        for reason, n in reasons.items():
+            kind = ("saved" if reason in SAVED else "skipped_duplicate" if reason in SKIPPED else
+                    "planned" if reason in PLANNED else "other")
+            counts[kind] += n
+    return found or None
+
+
 def stages(out_dir, collected):
     found = [collected] if collected else []
     records = []
@@ -136,6 +162,22 @@ def errors(found, extra):
     return rows + extra
 
 
+def bank(log):
+    """Monthly bank update and past-day backfill (kr-v30-bank-monthly.yml): the JSON lines the steps wrote
+    (one per day: saved / skipped because stored complete / planned / failed; one per monthly build)."""
+    try:
+        lines = [json.loads(line) for line in Path(log).read_text(encoding="utf-8").splitlines() if line.strip()]
+    except (OSError, ValueError, TypeError):
+        return None
+    days = [line for line in lines if isinstance(line, dict) and "day" in line]
+    outcome = Counter(str(line.get("outcome")) for line in days)
+    built = next((line for line in lines if isinstance(line, dict) and "build" in line), None)
+    return {"days": len(days), "saved": outcome["saved"],
+            "skipped_duplicate": outcome["skipped_stored"] + outcome["kept_complete"] + outcome["unchanged"],
+            "planned": outcome["would_save"], "failed": outcome["failed"],
+            "build": {k: built.get(k) for k in ("build", "month", "stored")} if built else None}
+
+
 def build(args, clock=lambda: datetime.now(timezone.utc)):
     collected, collect_stage = collection(args.raw_dir)
     found = stages(args.out_dir, collect_stage)
@@ -153,6 +195,16 @@ def build(args, clock=lambda: datetime.now(timezone.utc)):
     else:
         firebase = "connected" if writes or args.bank_fetch == "ok" else "not_attempted"
     states = [s["state"] for s in found] + [e["state"] for e in extra]
+    banked = bank(args.bank_log) if args.mode.startswith("bank_") and args.bank_log else None
+    if args.mode.startswith("bank_"):
+        # The bank workflow has no stage records: its outcome lines and the job status decide.
+        failed = banked is None or banked["failed"] or any(s in ("failed", "cancelled", "failure") for s in states)
+        result = "failed" if failed else "ok"
+        if args.production:
+            firebase = "failed" if banked is None or banked["failed"] else "connected"
+    else:
+        result = ("failed" if not found or any(s in ("failed", "skipped", "cancelled", "failure") for s in states) else
+                  "partial" if "partial" in states else "ok")
     from scoring.seven.models import CURRENT_VERSION
     return {
         "run_id": f"{args.run_id}-{args.run_attempt}", "label": args.label, "mode": args.mode,
@@ -160,17 +212,19 @@ def build(args, clock=lambda: datetime.now(timezone.utc)):
         "trigger": args.trigger, "production": args.production,
         "started_at": args.started_at, "finished_at": iso(finished),
         "seconds": seconds(args.started_at, iso(finished)),
-        "result": ("failed" if not found or any(s in ("failed", "skipped", "cancelled", "failure") for s in states) else
-                   "partial" if "partial" in states else "ok"),
+        "result": result,
         "collection": collected, "scoring": scoring(args.out_dir) if args.mode == "prerace" else None,
         "results": results(args.out_dir) if args.mode == "results" else None,
-        "stages": found, "errors": errors(found, extra),
+        "bank": banked,
+        "stages": found, "errors": errors(found, extra), "storage": storage(args.out_dir),
+        "scheduled_for": args.scheduled_for or None, "actions_run": args.run_id,
         "firebase": {"status": firebase, "bank_versions_read": args.bank_fetch, "writes": writes},
         "versions": {"scoring": CURRENT_VERSION,
                      "bank_used": bank_versions(args.out_dir) if args.mode == "prerace" else None,
                      "bank_available": sorted(p.stem for p in Path(args.bank_dir).glob("*.json"))
                      if args.bank_dir and Path(args.bank_dir).is_dir() else None},
         "schedule_enabled": args.schedule_enabled,
+        "schedule_variable": "KR_V30_BANK_MONTHLY_ENABLED" if args.mode.startswith("bank_") else "KR_DAILY_SCHEDULE_ENABLED",
     }
 
 
@@ -214,7 +268,8 @@ def main(argv=None):
     b.add_argument("--bank-dir", type=Path)
     b.add_argument("--report", type=Path, required=True)
     b.add_argument("--label", choices=LABELS, required=True)
-    b.add_argument("--mode", choices=("prerace", "results"), required=True)
+    b.add_argument("--mode", choices=MODES, required=True)
+    b.add_argument("--bank-log", type=Path, help="bank workflow outcomes (JSON lines)")
     b.add_argument("--target-date", required=True)
     b.add_argument("--slot", default="all")
     b.add_argument("--venue", default="")
@@ -226,6 +281,7 @@ def main(argv=None):
     b.add_argument("--started-at", required=True)
     b.add_argument("--bank-fetch", choices=("ok", "unavailable", "not_attempted"), default="not_attempted")
     b.add_argument("--job-status", default="")
+    b.add_argument("--scheduled-for", default="", help="JST time the cron of this run was set for")
     p = sub.add_parser("put")
     p.add_argument("--report", type=Path, required=True)
     args = cli.parse_args(argv)

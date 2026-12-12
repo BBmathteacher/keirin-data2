@@ -67,7 +67,10 @@ export function mergeAdmin(approved, internal, detail) {
       const captured = instant(race.captured_at);
       if (!source?.capture_id || source.capture_id !== (race.capture_id ?? reference?.capture_id)) return race;
       if (!race.capture_id && (!captured || captured.getTime() !== instant(reference?.captured_at)?.getTime())) return race;
-      return {...race, source_detail: source};
+      // An approved race keeps its public tickets (sorted pair); the scored line comes from the internal row
+      // of the same capture, whose pair keeps the lead first.
+      const pair = reference?.capture_id === source.capture_id ? reference?.analysis?.pair : null;
+      return {...race, source_detail: source, ...(Array.isArray(pair) ? {scored_pair: pair} : {})};
     });
     result = {...result, races};
   }

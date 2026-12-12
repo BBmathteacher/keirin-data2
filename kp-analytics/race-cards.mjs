@@ -133,13 +133,30 @@ const lines = items => list(items, line => {
     ? '<span class="car-group">' + cars.map(car).join("") + '</span>' : "欠損";
 });
 
+// Administrator source detail: the order inside a forecast line gives 先頭・番手・後位; a line of one is 単騎.
+// The scored line is the one holding the adopted pair's first car (internal or approved analysis).
+const positionLabel = index => index === 0 ? "先頭" : index === 1 ? "番手" : "後位";
+const contestText = {true: "あり（明示記載）", false: "なし", null: "未確認"};
+function forecastLines(items, pair) {
+  const lead = Array.isArray(pair) ? pair[0] : null;
+  return list(items, line => {
+    const cars = Array.isArray(line) ? line : line?.cars;
+    if (!Array.isArray(cars) || !cars.length || !cars.every(carValid)) return "欠損";
+    return '<span class="car-group">' + cars.map(car).join("") + '</span> ' +
+      (cars.length === 1 ? "単騎" : cars.map((c, i) => positionLabel(i) + " " + escape(c) + "番").join("・")) +
+      (lead !== null && cars.includes(lead) ? ' <strong>（採点対象ライン）</strong>' : "");
+  });
+}
+
 // Administrator only (decision 2A): rider figures and line forecasts from the source detail document.
 // A missing part is shown with its stored reason; nothing is filled in.
 const detailReasons = {missing_rider_feature: "選手情報の一部未掲載", not_published: "未掲載"};
-function sourceSections(detail) {
+function sourceSections(detail, pair) {
   if (!detail) return "";
-  return section("ライン構成", detail.lines ? lines(detail.lines)
-      : '<p class="muted">' + (detailReasons[detail.lines_status] ?? "欠損") + '</p>') +
+  const contest = Object.hasOwn(detail, "contest") ? facts([["ジカ競り", contestText[String(detail.contest)] ?? "未確認"],
+    ["判定根拠", text(detail.contest_basis)]]) : "";
+  return section("ライン構成", (detail.lines ? forecastLines(detail.lines, pair)
+      : '<p class="muted">' + (detailReasons[detail.lines_status] ?? "欠損") + '</p>') + contest) +
     section("選手詳細成績", detail.riders ? riders({schema_version: "2", riders: detail.riders})
       : '<p class="muted">' + (detailReasons[detail.riders_status] ?? "欠損") + '</p>');
 }
@@ -149,8 +166,17 @@ const breakdownSections = analysis =>
     ["項目", text(entry?.label)], ["配点", Number.isFinite(entry?.points) ? '<strong class="points-' + (entry.points < 0 ? "minus" : "plus") + '">' + (entry.points > 0 ? "+" : "") + value(entry.points) + "</strong>" : "欠損"],
   ]))) +
   section("バンク補正・採用理由", facts([
-    ["バンク補正", value(analysis.bank_adjustment)], ["採用理由", text(analysis.selection_reason)],
+    ["バンク補正", value(analysis.bank_adjustment)],
+    // Internal (unapproved) rows have no written reason: the plus and minus items come from the stored breakdown.
+    ["採用理由", analysis.selection_reason === undefined && Array.isArray(analysis.breakdown)
+      ? '<span class="muted">内部採点のため未作成</span>' : text(analysis.selection_reason)],
+    ...(analysis.selection_reason === undefined && Array.isArray(analysis.breakdown) ? [
+      ["加点項目", signed(analysis.breakdown, 1)], ["減点項目", signed(analysis.breakdown, -1)]] : []),
   ]));
+const signed = (entries, sign) => {
+  const picked = entries.filter(e => Number.isFinite(e?.points) && Math.sign(e.points) === sign);
+  return picked.length ? picked.map(e => text(e.label) + (e.points > 0 ? " +" : " ") + value(e.points)).join("、") : "なし";
+};
 
 // Unscored races: the engine's reason and the items it recorded as missing (never a made-up breakdown).
 const unscoredReasons = {
@@ -161,15 +187,16 @@ const unscoredReasons = {
   no_eligible_candidate: "条件を満たす候補なし", no_eligible_model: "条件を満たすモデルなし",
   no_eligible_lead: "条件を満たす先頭なし", no_eligible_term: "対象期の選手なし",
   model_comparison_incomplete: "モデル比較が未完了", candidate_comparison_incomplete: "候補比較が未完了",
-  top_models_have_different_pairs: "最高点モデルの組が異なる", same_pair_tie: "同点の組",
+  top_models_have_different_pairs: "最高点モデルの組が異なる", same_pair_tie: "同点の組", direct_contest_confirmed: "ジカ競りあり（採点対象外）",
 };
-function unscoredSection(score) {
+function unscoredSection(score, captured) {
   const reason = score?.reason;
   const missing = Array.isArray(score?.missing) ? score.missing : [];
   return section("未採点の理由", facts([
     ["状態", text(score?.status === "excluded" ? "対象外" : score?.status === "missing_data" ? "欠損" : "未採点")],
     ["理由", typeof reason === "string" && reason ? escape(unscoredReasons[reason] ?? reason) : "欠損"],
     ["欠損項目", missing.length ? missing.map(escape).join("、") : '<span class="muted">記録なし</span>'],
+    ["データ取得状況", captured ? "取得済み（" + time(captured) + "）" : '<span class="muted">取得記録なし</span>'],
   ]));
 }
 
@@ -185,15 +212,17 @@ export function raceDetail(data, key, enabled, showAll = false) {
   let body;
   if (analysis) {
     body = section("券種・買い目", tickets(analysis)) +
-      (analysis.schema_version === "3" ? (detail ? sourceSections(detail) : section("出走車番", riders(analysis))) :
+      (analysis.schema_version === "3" ? (detail ? sourceSections(detail, race.scored_pair) : section("出走車番", riders(analysis))) :
         section("ライン構成", lines(analysis.lines)) + section("選手詳細成績", riders(analysis))) +
       breakdownSections(analysis);
   } else if (internal) {
     body = '<p class="muted">内部採点（未承認）の内訳です。買い目は公開対象レースのみ作成されます。</p>' +
-      facts([["100点換算", normalized(internal)], ["採用モデル", model(internal)]]) +
-      sourceSections(detail) + breakdownSections(internal);
+      facts([["100点換算", normalized(internal)], ["採用モデル", model(internal)],
+        ["最大点", Number.isFinite(internal.maximum) ? value(internal.maximum) : "欠損"],
+        ["採点バージョン", text(internal.model?.version)]]) +
+      sourceSections(detail, internal.pair ?? race.scored_pair) + breakdownSections(internal);
   } else if (showAll && ["unscored", "excluded", "missing_data"].includes(race.scoring?.status)) {
-    body = unscoredSection(race.scoring) + sourceSections(detail);
+    body = unscoredSection(race.scoring, race.captured_at) + sourceSections(detail);
   } else {
     body = '<p class="empty">公開用の詳細分析データ未登録</p>' + sourceSections(detail);
   }
