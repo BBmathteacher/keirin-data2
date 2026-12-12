@@ -280,11 +280,23 @@ def run(store, start, end, monthly=(), reference=None):
     return report
 
 
+def flat(value, path=""):
+    """path<TAB>value lines (the Actions log masks braces, the secret being JSON)."""
+    if isinstance(value, dict):
+        return [line for key, item in value.items() for line in flat(item, f"{path}.{key}" if path else str(key))] \
+            or [f"{path}\t(empty)"]
+    if isinstance(value, list):
+        return [line for index, item in enumerate(value) for line in flat(item, f"{path}[{index}]")] \
+            or [f"{path}\t(empty)"]
+    return [f"{path}\t{json.dumps(value, ensure_ascii=False, default=str)}"]
+
+
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--start", required=True)
     cli.add_argument("--end", required=True)
     cli.add_argument("--out", type=Path)
+    cli.add_argument("--flat", action="store_true", help="print path<TAB>value lines")
     args = cli.parse_args(argv)
     from daily_ops.bank_store import Store, VERSIONS
     try:
@@ -297,7 +309,7 @@ def main(argv=None):
     text = json.dumps(report, ensure_ascii=False, default=str)
     if args.out:
         args.out.write_text(text, encoding="utf-8")
-    print(text)
+    print("\n".join(flat(json.loads(text))) if args.flat else text)
     return 0
 
 

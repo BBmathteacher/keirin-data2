@@ -88,6 +88,10 @@ class StoredBacktest(unittest.TestCase):
         self.assertEqual(report["performance"]["policy"], {})
         json.dumps(report, ensure_ascii=False, default=str)
 
+    def test_flat_lines_have_no_braces(self):
+        lines = bt.flat({"a": {"b": [1, {"c": "x"}]}, "e": {}})
+        self.assertEqual(lines, ["a.b[0]\t1", "a.b[1].c\t\"x\"", "e\t(empty)"])
+
 
 if __name__ == "__main__":
     unittest.main()
