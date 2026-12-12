@@ -95,6 +95,7 @@ test('administrators see unapproved races by venue and internal score, never jud
   assert.match(html, /内部採点（未承認）：61/);
   assert.match(html, /採用モデル a12_makuri/);
   assert.match(html, /立川 8R[\s\S]*?<p>未採点<\/p>/);
+  assert.match(html, /立川 8R[\s\S]*?ランク 未採点 ｜ 採用モデル 未採点/);
   assert.doesNotMatch(html, /場コード|照合不能/);
   assert.equal(filterHistory(rows, {rank:'ランク外'}).length, 1);
   // Viewers keep the previous behaviour: a result without an approved race stays unlinked.

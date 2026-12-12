@@ -119,3 +119,34 @@ test("admin source detail requires proof of the same capture", () => {
       .races[0].source_detail, undefined);
   }
 });
+
+test("admin detail: line positions, 単騎, ジカ競り, scored line, maximum, version and plus/minus items", () => {
+  const detail = {capture_id: "c5", riders: null, riders_status: "missing_rider_feature",
+    lines: [{cars: [3, 1, 7]}, {cars: [5]}, {cars: [2, 4]}], lines_status: "ok", withdrawn: [],
+    contest: null, contest_basis: "明示ではない記載「競り」のため未確認"};
+  const internal = {...race(5, {status: "internal_scored", score: 52, rank: "ランク外", scored_at: "2026-12-20T00:10:00Z"}),
+    capture_id: "c5", source_detail: detail,
+    analysis: {model: {name: "a12_sashi", version: "3.0"}, maximum: 110, score_100: 47.27, bank_adjustment: -10,
+               pair: [1, 3], breakdown: [{label: "バンク補正", points: -10}, {label: "先頭", points: 62}, {label: "番手", points: 0}]}};
+  const html = raceDetail({state: "ready", races: [internal]}, "28/5", true, true);
+  assert.match(html, /先頭 3番・番手 1番・後位 7番 <strong>（採点対象ライン）<\/strong>/);
+  assert.match(html, /5<\/span><\/span> 単騎/);
+  assert.doesNotMatch(html, /先頭 2番・番手 4番 <strong>/);
+  assert.match(html, /<dt>ジカ競り<\/dt><dd>未確認<\/dd>/);
+  assert.match(html, /<dt>判定根拠<\/dt><dd>明示ではない記載「競り」のため未確認<\/dd>/);
+  assert.match(html, /<dt>最大点<\/dt><dd>110<\/dd>/);
+  assert.match(html, /<dt>採点バージョン<\/dt><dd>3.0<\/dd>/);
+  assert.match(html, /<dt>加点項目<\/dt><dd>先頭 \+62<\/dd>/);
+  assert.match(html, /<dt>減点項目<\/dt><dd>バンク補正 -10<\/dd>/);
+  assert.match(html, /内部採点のため未作成/);
+  // Rows stored before the contest field show no contest line (nothing is guessed).
+  const old = {...internal, source_detail: {...detail, contest: undefined, contest_basis: undefined}};
+  delete old.source_detail.contest; delete old.source_detail.contest_basis;
+  assert.doesNotMatch(raceDetail({state: "ready", races: [old]}, "28/5", true, true), /ジカ競り/);
+  // Unscored: the excluded condition and the capture status.
+  const excluded = {...race(6, {status: "excluded", reason: "direct_contest_confirmed", missing: []})};
+  const none = raceDetail({state: "ready", races: [excluded]}, "28/6", true, true);
+  assert.match(none, /<dt>状態<\/dt><dd>対象外<\/dd>/);
+  assert.match(none, /ジカ競りあり（採点対象外）/);
+  assert.match(none, /<dt>データ取得状況<\/dt><dd>取得済み（/);
+});

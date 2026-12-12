@@ -17,6 +17,8 @@ from validate_publication import TOKYO
 STATUS = "source_detail_v1"
 FIELDS = {"venue_code", "race_number", "capture_id", "scheduled_start_at", "riders", "riders_status",
           "lines", "lines_status", "withdrawn"}
+# ジカ競り (added 2026-12-12): rows stored before carry no contest fields and stay valid.
+CONTEST = {"contest", "contest_basis"}
 
 
 def validate(document):
@@ -26,7 +28,7 @@ def validate(document):
     keys = set()
     for row in document["races"]:
         key = (row["venue_code"], row["race_number"])
-        if key in keys or set(row) != FIELDS:
+        if key in keys or set(row) not in (FIELDS, FIELDS | CONTEST) or row.get("contest") not in (True, False, None):
             raise ValueError("duplicate or invalid source detail race")
         keys.add(key)
         for line in row["lines"] or []:

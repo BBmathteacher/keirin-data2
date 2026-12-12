@@ -141,6 +141,10 @@ const technique = item => typeof item.technique === "string" && item.technique ?
   : item.status === "placed" && item.place === 1 ? "　決まり手 欠損" : "";
 const carsText = cars => cars?.length ? cars.map(number).join("－") : "対象未確認";
 
+// An internal race the engine did not score has no rank or model by definition: it is labelled, not 欠損.
+const unscoredLabel = row => row.internal && !row.score?.rank
+  ? ({excluded: "採点対象外", unscored: "未採点", missing_data: "未採点（欠損）"})[row.pre?.scoring?.status] ?? null : null;
+
 function renderHistoryRow(row) {
   const [venue, race] = row.id.split("/");
   const result = row.result;
@@ -154,8 +158,8 @@ function renderHistoryRow(row) {
   return '<details class="race-card history-race"><summary><strong>' +
     (row.pre ? text(row.pre.venue_name) : '場コード ' + venue) + " " + race + 'R</strong><span class="history-status">' +
     statuses[row.state] + '</span></summary><div class="history-info">' +
-    '<p>級班 ' + text(row.pre?.grade) + ' ｜ ランク ' + text(row.score?.rank) +
-    ' ｜ 採用モデル ' + text(modelLabel(row)) + '</p>' +
+    '<p>級班 ' + text(row.pre?.grade) + ' ｜ ランク ' + (unscoredLabel(row) ?? text(row.score?.rank)) +
+    ' ｜ 採用モデル ' + (unscoredLabel(row) && !modelLabel(row) ? unscoredLabel(row) : text(modelLabel(row))) + '</p>' +
     (row.internal ? '<p>' + (row.score?.state === "内部採点（未承認）" ? '内部採点（未承認）：' + number(row.score.score) +
       ' ｜ 採点日時 ' + time(row.score.scoredAt) : '未採点') + '</p><p>公開承認されていないため、的中判定と統計の対象外です。</p>'
     : row.pre ? '<p>発走前採点：' + number(row.score?.score) + ' ｜ 採点日時 ' + time(row.score?.scoredAt) + '</p>' : '') +

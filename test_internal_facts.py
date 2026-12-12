@@ -65,6 +65,19 @@ class Facts(unittest.TestCase):
         self.assertIsNone(six["internal_analysis"])
         self.assertEqual(seven["missing_items"], [])
 
+    def test_source_detail_carries_the_same_capture_contest_annotation(self):
+        from daily_ops.approve import source_details
+        notes = {"c6": {"capture_id": "c6", "contest": True,
+                        "evidence": "v: 発走前原本から自動抽出。ジカ競り=明示記載「ジカ」"},
+                 "other": {"capture_id": "other", "contest": False, "evidence": "ジカ競り=記載なし"}}
+        (self.prerace / "annotations").mkdir()
+        (self.prerace / "annotations" / "a12.json").write_text(json.dumps(notes, ensure_ascii=False))
+        details = source_details(self.prerace, self.raw)
+        self.assertEqual((details[("45", 6, "c6")]["contest"], details[("45", 6, "c6")]["contest_basis"]),
+                         (True, "明示記載「ジカ」"))
+        # No annotation of this capture: unconfirmed, never borrowed from another capture.
+        self.assertEqual((details[("45", 7, "c7")]["contest"], details[("45", 7, "c7")]["contest_basis"]), (None, None))
+
 
 class InternalRows(unittest.TestCase):
     def test_rows_carry_engine_breakdown_or_reason(self):
@@ -92,7 +105,9 @@ class InternalRows(unittest.TestCase):
         document = {"schema_version": "1", "publication_status": "source_detail_v1", "race_date": "2026-12-10",
                     "races": [row], "race_keys": []}
         validate(document)
-        for bad in ([row, row], [row | {"lines": [[1, 2]]}], [row | {"extra": 1}]):
+        validate(document | {"races": [row | {"contest": False, "contest_basis": "記載なし"}]})
+        for bad in ([row, row], [row | {"lines": [[1, 2]]}], [row | {"extra": 1}],
+                    [row | {"contest": "yes", "contest_basis": None}], [row | {"contest": True}]):
             self.assertRaises((ValueError, TypeError, KeyError), validate, document | {"races": bad})
 
 

@@ -159,7 +159,10 @@ export function dashboard(status, data, uid, message, solo = false, writable = t
 
 // ---- Production run records (kr_admin_v1/operations, written by the daily-operations workflow) ----
 
-const runLabels = {morning: "朝（モーニング・デイ）", noon: "昼（ナイター・ミッドナイト）", night: "夜（結果取得）", manual: "手動"};
+const runLabels = {morning: "朝（モーニング・デイ）", noon: "昼（ナイター・ミッドナイト）", night: "夜（結果取得）",
+  monthly: "月次バンク補正更新", backfill: "過去データ補完", manual: "手動"};
+// Daily runs (kr-daily-ops.yml) and bank runs (kr-v30-bank-monthly.yml) have their own schedule variable.
+const isBank = run => run?.mode === "bank_build" || run?.mode === "bank_backfill";
 const runStates = {ok: "成功", partial: "一部欠損", failed: "失敗", skipped: "未実行（入力なし）",
   awaiting_approval: "承認待ち", success: "成功", failure: "失敗", cancelled: "中止"};
 const firebaseStates = {connected: "接続済み", failed: "接続失敗", not_attempted: "未実行", ok: "成功",
@@ -178,7 +181,16 @@ const RUN_RANKS = ["SS", "S", "A", "B", "ランク外"];
 const pick = (labels, key) => Object.hasOwn(labels, key) ? labels[key] : label(key);
 const duration = value => Number.isFinite(value) ? escape(value) + " 秒" : "未取得";
 const percent = value => Number.isFinite(value) ? escape((value * 100).toFixed(1)) + "%" : "未取得";
-const day = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? escape(value) : "未取得";
+const day = value => typeof value === "string" && /^\d{4}-\d{2}(-\d{2})?$/.test(value) ? escape(value) : "未取得";
+const runId = run => typeof run?.actions_run === "string" && /^\d{1,20}$/.test(run.actions_run)
+  ? '<a href="https://github.com/BBmathteacher/keirin-data2/actions/runs/' + run.actions_run + '" rel="noopener">' +
+    run.actions_run + '</a>' : "未取得";
+const sum = (run, key) => {
+  const areas = run?.storage && typeof run.storage === "object" ? Object.values(run.storage) : null;
+  const bank = run?.bank && Number.isFinite(run.bank[key]) ? run.bank[key] : 0;
+  if (!areas && !run?.bank) return "未取得";
+  return numeric((areas ?? []).reduce((total, area) => total + (Number.isFinite(area?.[key]) ? area[key] : 0), 0) + bank);
+};
 const runsOf = ops => ops?.schema === "operations_v1" ? items(ops.runs) : [];
 
 // Latest run of each label (朝・昼・夜, and 手動 when there is one).
@@ -188,10 +200,14 @@ export function latestRuns(ops) {
   return Object.keys(runLabels).filter(key => latest[key]).map(key => latest[key]);
 }
 
+// The variable state as the latest run of each workflow recorded it (the browser never reads repository settings).
+function scheduleState(ops, bank) {
+  const run = runsOf(ops).find(item => isBank(item) === bank);
+  return typeof run?.schedule_enabled === "boolean" ? (run.schedule_enabled ? "有効" : "無効") +
+    "（" + displayTime(run.finished_at) + " の実行時点）" : "未取得";
+}
 function scheduleText(ops) {
-  const run = runsOf(ops)[0];
-  if (typeof run?.schedule_enabled !== "boolean") return "自動スケジュール：未取得（実行記録なし）";
-  return "自動スケジュール：" + (run.schedule_enabled ? "有効" : "無効") + "（最終実行記録 " + displayTime(run.finished_at) + "）";
+  return "自動スケジュール：日次 " + scheduleState(ops, false) + " ／ 月次 " + scheduleState(ops, true);
 }
 
 function runBadge(status) {
@@ -214,7 +230,14 @@ function metricsTable(runs) {
     ["採点数", run => run.scoring ? numeric(run.scoring.scored) : "対象外"],
     ["未採点数", run => run.scoring ? numeric(run.scoring.unscored) : "対象外"],
     ...RUN_RANKS.map(rank => ["ランク別 " + rank, run => run.scoring ? numeric(run.scoring.ranks?.[rank]) : "対象外"]),
+    ["発走済み除外数", run => numeric(run.collection?.skipped_started)],
     ["確定結果（保存対象）", run => run.results ? numeric(run.results.races) : "対象外"],
+    ["補完・集計日数", run => run.bank ? numeric(run.bank.days) : "対象外"],
+    ["月次版の作成", run => run.bank?.build ? label(run.bank.build.build) + "（" + label(run.bank.build.stored) + "）" : "対象外"],
+    ["Firebase保存件数", run => sum(run, "saved")],
+    ["重複防止スキップ件数", run => sum(run, "skipped_duplicate")],
+    ["予定時刻", run => run.scheduled_for ? displayTime(run.scheduled_for) : "手動"],
+    ["Actions実行ID", run => runId(run)],
     ["エラー件数", run => numeric(items(run.errors).length)],
   ];
   return table(["指標", ...runs.map(run => pick(runLabels, run.label))],
@@ -228,9 +251,12 @@ export function stagesTable(run) {
 }
 
 export function historyTable(ops, limit = 30) {
-  return table(["区分", "対象日", "開始", "終了", "所要時間", "結果", "エラー"], runsOf(ops).slice(0, limit).map(run => [
-    pick(runLabels, run.label), day(run.target_date), displayTime(run.started_at), displayTime(run.finished_at),
-    duration(run.seconds), runBadge(run.result), numeric(items(run.errors).length)]));
+  return table(["区分", "対象日", "予定時刻", "開始", "終了", "所要時間", "結果", "保存", "スキップ", "エラー", "実行ID"],
+    runsOf(ops).slice(0, limit).map(run => [
+    pick(runLabels, run.label), day(run.target_date), run.scheduled_for ? displayTime(run.scheduled_for) : "手動",
+    displayTime(run.started_at), displayTime(run.finished_at), duration(run.seconds), runBadge(run.result),
+    sum(run, "saved"), sum(run, "skipped_duplicate"),
+    items(run.errors).length ? items(run.errors).map(e => pick(errorKinds, e.kind)).join("、") : "なし", runId(run)]));
 }
 
 function errorsTable(ops) {
@@ -258,7 +284,7 @@ function connectionRows(ops) {
   return [["Firebase（管理画面の読取）", "接続済み"],
     ["Firebase（最新実行の書込）", run ? pick(firebaseStates, run.firebase?.status) : "未取得"],
     ["月次バンク補正の読取（最新実行）", run ? pick(firebaseStates, run.firebase?.bank_versions_read) : "未取得"],
-    ["自動スケジュール", typeof run?.schedule_enabled === "boolean" ? (run.schedule_enabled ? "有効" : "無効") : "未取得"],
+    ["自動スケジュール（日次）", scheduleState(ops, false)], ["自動スケジュール（月次）", scheduleState(ops, true)],
     ["採点バージョン", versions.scoring], ["バンク補正バージョン（使用）", versions.bank],
     ["バンク補正バージョン（取得済み）", versions.available]];
 }
@@ -271,7 +297,7 @@ function productionDashboard(data, uid, message, solo, writable) {
   return header + '<button type="button" class="plain" data-admin-refresh>更新</button>' +
     (message ? '<p role="status" class="notice">' + message + '</p>' : '') +
     (unreadable ? '<p role="status" class="notice">実行記録を読み取れません。</p>' : '') +
-    panel("最新の実行結果（朝・昼・夜）", '<p class="muted">最終更新 ' + displayTime(ops?.updated_at ?? null) + '</p>' +
+    panel("最新の実行結果（朝・昼・夜・月次・補完）", '<p class="muted">最終更新 ' + displayTime(ops?.updated_at ?? null) + '</p>' +
       (runs.length ? metricsTable(latestRuns(ops)) : '<p class="muted">実行記録なし（本番実行後に表示されます）</p>')) +
     panel("処理進捗（最新の実行）", runs.length ? '<p class="muted">' + pick(runLabels, runs[0].label) + ' ｜ 対象日 ' +
       day(runs[0].target_date) + '</p>' + stagesTable(runs[0]) : '<p class="muted">未取得</p>') +
@@ -288,8 +314,10 @@ const page = (title, notice, a, b, c) => '<div class="page"><h1>' + title + '</h
 const sitePanel = (title, body) => '<section class="panel"><h2>' + title + '</h2>' + body + '</section>';
 const waiting = {disabled: "管理領域は未接続です。", loading: "管理データの取得中です。",
   denied: "管理領域の読取権限がありません。", failed: "管理データを取得できませんでした。"};
-const scheduleRows = [["morning", "07:20 モーニング・デイ データ収集・採点"], ["noon", "12:00 ナイター・ミッドナイト データ収集・採点"],
-  ["night", "01:00 結果取得・統計更新"]];
+// Configured times (workflow cron, JST). GitHub Actions starts scheduled runs late; the actual times are in the history.
+const scheduleRows = [["morning", "06:37 起動・07:20 収集開始 モーニング・デイ データ収集・採点"],
+  ["noon", "12:00 ナイター・ミッドナイト データ収集・採点"], ["night", "01:00 結果取得・統計更新"],
+  ["monthly", "毎月1日 09:17 月次バンク補正更新"], ["backfill", "手動 過去データ補完"]];
 
 // タスク管理: the schedule with the latest run of each slot, the latest run's stages and the run history.
 export function tasksView(status, data) {
@@ -319,7 +347,8 @@ export function settingsView(status, data, adminUid) {
     sitePanel("採点設定", table(["項目", "値"], [["採点バージョン", versions.scoring],
       ["バンク補正バージョン（使用）", versions.bank], ["バンク補正バージョン（取得済み）", versions.available]])),
     sitePanel("連携設定", table(["項目", "状態"], [
-      ["自動スケジュール", typeof run?.schedule_enabled === "boolean" ? (run.schedule_enabled ? "有効" : "無効") : "未取得"],
+      ["自動スケジュール（日次 KR_DAILY_SCHEDULE_ENABLED）", scheduleState(ops, false)],
+      ["自動スケジュール（月次 KR_V30_BANK_MONTHLY_ENABLED）", scheduleState(ops, true)],
       ["Firebase（最新実行の書込）", run ? pick(firebaseStates, run.firebase?.status) : "未取得"],
       ["月次バンク補正の読取", run ? pick(firebaseStates, run.firebase?.bank_versions_read) : "未取得"],
       ["最新の実行", run ? pick(runLabels, run.label) + " " + displayTime(run.finished_at) + " " + pick(runStates, run.result) : "未取得"]])));
