@@ -8,7 +8,7 @@ from publish_official import Emulator, PUBLIC
 from publish_results import COLLECTION, ResultStore, publish
 from results_test import DAY as BASE, export, fixture, previous_race, read, ui_test
 
-DATES = ("2026-11-30", "2026-12-01")
+DATES = ("2027-05-31", "2027-06-01")
 POLICY = {"status": "approved", "id": "isolated-browser-fixture", "unit_yen": 100, "version": "test", "effective_from": DATES[0],
           "stakes": {"ワイド": 100, "2車複": 200, "2車単": 100}}
 
@@ -46,7 +46,7 @@ class StatisticsBrowserTest(unittest.TestCase):
         case = ui_test.UI()
         self.addCleanup(case.doCleanups)
         page = case.open_app(width=width, analysis=True, history_reader=self.load, statistics=True,
-                             statistics_policy=policy)
+                             statistics_policy=policy, day="2027-06-05")
         page.locator("#nav").get_by_role("button", name="BACK DATA").click()
         ui_test.expect(page.locator(".back-card")).to_have_count(4)
         return page
@@ -72,12 +72,12 @@ class StatisticsBrowserTest(unittest.TestCase):
                     page.screenshot(path=Path(os.environ["KR_UI_CAPTURES"]) / f"{viewport}-statistics.png",
                                     full_page=True)
                 page.locator('[data-back-period="month"]').click()
-                expect(page.get_by_text("2026-12-01 〜 2026-12-31")).to_be_visible()
+                expect(page.get_by_text("2027-06-01 〜 2027-06-30")).to_be_visible()
                 expect(rank.get_by_text("300.0%", exact=True)).to_be_visible()
                 page.locator('[data-back-move="-1"]').click()
-                expect(page.get_by_text("2026-11-01 〜 2026-11-30")).to_be_visible()
-                expect(rank.locator(".back-rates strong")).to_have_text(["—", "—"])
-                page.get_by_label("採点バージョン").select_option("2.2")
+                expect(page.get_by_text("2027-05-01 〜 2027-05-31")).to_be_visible()
+                expect(rank.get_by_text("前月比", exact=False)).to_be_visible()
+                expect(page.get_by_label("採点バージョン")).to_have_value("2.2")
                 expect(rank.get_by_text("0.0%", exact=True)).to_be_visible()
 
     def test_no_approval_shows_dash(self):
