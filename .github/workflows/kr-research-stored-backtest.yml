@@ -1,0 +1,49 @@
+name: KR Analytics research backtest of stored Ver.3.0 data (read-only)
+
+# Research only. Reads the stored analyses, results, rider details, bank counts and purchase policies of a
+# date range from the administrator-only production Firestore (kr-publisher account, GET requests only)
+# and prints counts, rates and yen totals. No collection, no write, no artifact. Separate from the daily
+# operations (own concurrency group), so the automatic runs are not delayed.
+# The push trigger (branch research/december-v30-stored) runs 2026-12-01..2026-12-12.
+on:
+  push:
+    branches: [research/december-v30-stored]
+  workflow_dispatch:
+    inputs:
+      start:
+        type: string
+        required: true
+      end:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kr-research-stored-backtest
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      START: ${{ inputs.start || '2026-12-01' }}
+      END: ${{ inputs.end || '2026-12-12' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -q -r requirements.txt google-auth
+      - name: Stored Ver.3.0 backtest (read-only, aggregates only)
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        shell: bash
+        run: |
+          [[ "$START" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$END" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "invalid range"; exit 1; }
+          python -m backtest.stored_v30 --start "$START" --end "$END"
