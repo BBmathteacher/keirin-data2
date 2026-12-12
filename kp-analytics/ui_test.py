@@ -209,7 +209,7 @@ class UI(unittest.TestCase):
                 expect(page.get_by_text("該当する時間帯の登録データなし")).to_be_visible()
 
     def test_rank_sort_and_back_preserve_filters(self):
-        slower = CARD | {"race_number": 8, "scheduled_start_at": "2026-12-05T12:00:00+09:00",
+        slower = CARD | {"venue_code": "45", "venue_name": "アテスト場", "race_number": 8, "scheduled_start_at": "2026-12-05T12:00:00+09:00",
                          "analysis": ANALYSIS | {"score_100": 91}}
         night = CARD | {"race_number": 9, "period": "night",
                         "scoring": FORMAL["scoring"] | {"rank":"B"}}
@@ -218,6 +218,9 @@ class UI(unittest.TestCase):
         expect(page.locator('[data-rank-filter="A"]')).to_contain_text("2件")
         expect(page.locator('[data-rank-filter="B"]')).to_contain_text("0件")
         page.locator('[data-rank-filter="A"]').click()
+        expect(page.locator(".race-card").first).to_contain_text("6R")
+        page.locator('[data-race-order]').select_option("venue")
+        expect(page.locator(".race-card").first).to_contain_text("8R")
         page.locator('[data-race-order]').select_option("score")
         expect(page.locator(".race-card").first).to_contain_text("8R")
         page.locator("[data-race]").first.click()

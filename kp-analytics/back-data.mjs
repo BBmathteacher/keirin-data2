@@ -40,10 +40,10 @@ export function backDataView(state, anchor, period, facts, version, policy, upda
     (current.end >= today ? " disabled" : "") + '>翌' + label + '</button></div></div>';
   const status = {disabled: "集計に必要なデータ接続は未設定です。", idle: "集計データを取得中",
     loading: "集計データを取得中", denied: "集計データの読み取り権限がありません。",
-    missing: "集計データの形式を確認できません。", failed: "集計データの取得に失敗しました。"};
+    missing: "集計データの形式を確認できません。", network: "集計データの通信エラーです。", failed: "集計データの取得に失敗しました。"};
   const shell = html => '<section class="panel back-panel">' + controls + html + '</section>';
   if (state !== "ready") return shell('<p class="empty" role="status">' + status[state] + '</p>' +
-    (["failed","denied","missing"].includes(state) ? '<button class="plain" data-back-retry>再試行</button>' : ""));
+    (["failed","denied","missing","network"].includes(state) ? '<button class="plain" data-back-retry>再試行</button>' : ""));
 
   const versions = [...new Set(facts.filter(row => RANKS.includes(row.rank)).map(row => row.model_version).filter(Boolean))];
   const within = range => facts.filter(row => row.race_date >= range.start && row.race_date <= range.end);

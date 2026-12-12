@@ -151,15 +151,20 @@ function readStatisticsDay(day, firestore) {
   const entry = statisticsCache.get(day);
   if (entry && Date.now() - entry.at < 300000) return entry.data;
   const data = Promise.all([readDaily(app, day, firestore),
-    readResults(app, day, firestore, {revisionAware:true})]);
+    readResults(app, day, firestore, {revisionAware:true})]).then(([pre,result]) => {
+    const problem = [pre,result].find(source => !['ready','empty'].includes(source.state));
+    if (problem) return {problem: problem.state};
+    const timestamps = [pre,result].map(source =>
+      source.updatedAt?.toMillis?.() ?? Date.parse(source.updatedAt)).filter(Number.isFinite);
+    return {facts: collectStatistics(day,pre.races??[],result.races??[],analysisEnabled), timestamps};
+  });
   const next = {at: Date.now(), data};
   statisticsCache.set(day, next);
   if (statisticsCache.size > 93) statisticsCache.delete(statisticsCache.keys().next().value);
-  data.then(sources => {
-    if (statisticsCache.get(day) === next && sources.some(source => !['ready','empty'].includes(source.state))) {
-      statisticsCache.delete(day);
-    }
-  });
+  const discard = () => {
+    if (statisticsCache.get(day) === next) statisticsCache.delete(day);
+  };
+  data.then(entry => { if (entry.problem) discard(); }, discard);
   return data;
 }
 
@@ -173,21 +178,16 @@ async function refreshStatistics() {
     const days = backDays(backAnchor, backMode, today());
     const facts = [], timestamps = [];
     for (let start=0; start<days.length; start+=8) {
-      const batch = await Promise.all(days.slice(start,start+8).map(async day =>
-        [day, await readStatisticsDay(day, firestore)]));
+      const batch = await Promise.all(days.slice(start,start+8).map(day => readStatisticsDay(day, firestore)));
       if (id !== statisticsRequest || !member) return;
-      for (const [day, sources] of batch) {
-        const problem = sources.find(source => !['ready','empty'].includes(source.state));
-        if (problem) {
-          statisticsState = ['denied','missing'].includes(problem.state) ? problem.state : 'failed';
+      for (const entry of batch) {
+        if (entry.problem) {
+          statisticsState = ['denied','missing','network'].includes(entry.problem) ? entry.problem : 'failed';
           if (backVisible()) render();
           return;
         }
-        facts.push(...collectStatistics(day,sources[0].races??[],sources[1].races??[],analysisEnabled));
-        for (const source of sources) {
-          const at = source.updatedAt?.toMillis?.() ?? Date.parse(source.updatedAt);
-          if (Number.isFinite(at)) timestamps.push(at);
-        }
+        facts.push(...entry.facts);
+        timestamps.push(...entry.timestamps);
       }
     }
     const versions = [...new Set(facts.filter(row => ['SS','S','A','B'].includes(row.rank))

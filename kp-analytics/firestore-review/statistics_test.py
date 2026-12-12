@@ -75,6 +75,8 @@ class StatisticsBrowserTest(unittest.TestCase):
                 expect(rank.get_by_text("300.0%", exact=True)).to_be_visible()
                 page.locator('[data-back-move="-1"]').click()
                 expect(page.get_by_text("2026-11-01 〜 2026-11-30")).to_be_visible()
+                expect(rank.locator(".back-rates strong")).to_have_text(["—", "—"])
+                page.get_by_label("採点バージョン").select_option("2.2")
                 expect(rank.get_by_text("0.0%", exact=True)).to_be_visible()
 
     def test_no_approval_shows_dash(self):
