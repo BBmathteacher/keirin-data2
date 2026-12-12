@@ -215,7 +215,9 @@ def week_of(day):
 
 # ---------------------------------------------------------------- run
 
-def run(store, start, end, monthly=(), reference=None):
+def run(store, start, end, monthly=(), reference=None, configured=None):
+    """configured: the site's approved purchase setting (kp-analytics/auth-config.json approvedVirtualPurchase),
+    used when no approved policy is stored in Firestore."""
     from scoring.v30 import oracle
     reference = reference or oracle.bank_reference(CSV)
     report = {"range": [start, end], "inventory": [], "recalculation": Counter(), "strict": Counter(),
@@ -224,9 +226,10 @@ def run(store, start, end, monthly=(), reference=None):
     report["policies"] = [{k: p.get(k) for k in ("id", "version", "status", "unit_yen", "effective_from", "stakes",
                                                   "rank_stakes")} for p in policies]
     approved = [p for p in policies if p.get("status") == "approved"]
-    current = max(approved, key=lambda p: p.get("effective_from") or "") if approved else None
+    current = max(approved, key=lambda p: p.get("effective_from") or "") if approved else configured
     report["current_policy"] = None if current is None else {k: current.get(k) for k in (
-        "id", "version", "effective_from", "stakes", "rank_stakes")}
+        "id", "version", "effective_from", "stakes", "rank_stakes")} | {
+        "source": "firestore" if approved else "auth-config.json"}
     tallies = {name: defaultdict(Tally) for name in ("flat_100", "policy")}
     no_bank = defaultdict(Tally)
     for day in days(start, end):
@@ -302,7 +305,8 @@ def main(argv=None):
     try:
         store = Store()
         monthly = [store.read(f"{VERSIONS}/{name}")["payload"] for name in store.names(VERSIONS)]
-        report = run(store, args.start, args.end, monthly=monthly)
+        config = json.loads((Path(__file__).resolve().parents[1] / "kp-analytics/auth-config.json").read_text("utf-8"))
+        report = run(store, args.start, args.end, monthly=monthly, configured=config.get("approvedVirtualPurchase"))
     except Exception as error:  # noqa: BLE001  kind only, never payload or key material
         print(json.dumps({"error": type(error).__name__}))
         return 1

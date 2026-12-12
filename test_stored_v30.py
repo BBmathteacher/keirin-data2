@@ -70,6 +70,15 @@ class StoredBacktest(unittest.TestCase):
         self.assertEqual(report["performance_no_bank_flat_100"]["rank:B"]["races"], 1)
         self.assertEqual(report["inventory"][0]["internal_status"], {"internal_scored": 2, "unscored": 1})
         self.assertEqual(report["current_policy"]["stakes"], {"wide": 300, "quinella": 100})
+        self.assertEqual(report["current_policy"]["source"], "firestore")
+
+    def test_the_site_setting_by_rank_is_used_when_firestore_has_none(self):
+        configured = {"id": "c", "version": "2.0", "status": "approved", "unit_yen": 100,
+                      "effective_from": "2026-12-08", "rank_stakes": {"SS": 2000, "S": 2000, "A": 1000, "B": 500}}
+        report = bt.run(FakeStore(DOCS), DAY, DAY, configured=configured)
+        self.assertEqual(report["current_policy"]["source"], "auth-config.json")
+        ss = report["performance"]["policy"]["rank:SS"]
+        self.assertEqual(ss["total"], {"wager": 4000, "returned": 15000, "profit": 11000, "return_rate": 375.0})
 
     def test_a_stored_mismatch_is_counted_not_corrected(self):
         wrong = dict(SS, scoring=dict(SS["scoring"], rank="S"))
