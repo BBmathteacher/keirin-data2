@@ -68,6 +68,7 @@ class StatisticsBrowserTest(unittest.TestCase):
                 expect(rank.get_by_text("二車複", exact=True)).to_be_visible()
                 self.assertTrue(page.evaluate("document.documentElement.scrollWidth === innerWidth"))
                 if os.environ.get("KR_UI_CAPTURES"):
+                    page.evaluate("window.scrollTo(0, 0)")
                     page.screenshot(path=Path(os.environ["KR_UI_CAPTURES"]) / f"{viewport}-statistics.png",
                                     full_page=True)
                 page.locator('[data-back-period="month"]').click()
