@@ -315,7 +315,7 @@ const sitePanel = (title, body) => '<section class="panel"><h2>' + title + '</h2
 const waiting = {disabled: "管理領域は未接続です。", loading: "管理データの取得中です。",
   denied: "管理領域の読取権限がありません。", failed: "管理データを取得できませんでした。"};
 // Configured times (workflow cron, JST). GitHub Actions starts scheduled runs late; the actual times are in the history.
-const scheduleRows = [["morning", "06:37 起動・07:20 収集開始 モーニング・デイ データ収集・採点"],
+const scheduleRows = [["morning", "05:37 起動・07:20 収集開始 モーニング・デイ データ収集・採点"],
   ["noon", "12:00 ナイター・ミッドナイト データ収集・採点"], ["night", "01:00 結果取得・統計更新"],
   ["monthly", "毎月1日 09:17 月次バンク補正更新"], ["backfill", "手動 過去データ補完"]];
 

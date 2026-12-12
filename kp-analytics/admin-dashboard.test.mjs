@@ -57,7 +57,7 @@ test('without a run record nothing is invented', () => {
 test('task and settings pages are connected to the stored runs, read only', () => {
   const tasks = tasksView('ready', data);
   assert.match(tasks, /<h1>タスク管理<\/h1>/);
-  assert.match(tasks, /06:37 起動・07:20 収集開始 モーニング・デイ データ収集・採点　<span class="muted">最終 .+ 成功/);
+  assert.match(tasks, /05:37 起動・07:20 収集開始 モーニング・デイ データ収集・採点　<span class="muted">最終 .+ 成功/);
   assert.match(tasks, /12:00 ナイター・ミッドナイト データ収集・採点　<span class="muted">最終 実行記録なし/);
   assert.match(tasks, /<td>夜（結果取得）<\/td><td>2026-12-09<\/td>/);
   assert.equal((tasks.match(/<tr><td>(朝|夜)/g) ?? []).length, 3);
