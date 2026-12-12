@@ -127,6 +127,8 @@ function measures(rows, policy) {
   }
   return {
     eligible, hits, refunds, excluded,
+    wager: incomplete || !eligible ? null : wager,
+    returned: incomplete || !eligible ? null : returned,
     hitRate: eligible ? 100 * hits / eligible : null,
     averageScore: scores.size ? [...scores.values()].reduce((sum, score) => sum + score, 0) / scores.size : null,
     returnRate: incomplete || wager === 0n ? null : 100 * Number(returned) / Number(wager),
@@ -153,5 +155,23 @@ export function summarize(facts, days, period, {model = "", version = ""} = {}, 
       key, overall: measures(rows.overall, policy).returnRate, exacta: measures(rows.exacta, policy).returnRate,
     })),
     exclusions: measures(selected, policy).excluded,
+  };
+}
+
+
+export function backDataSummary(facts, policy, version) {
+  const selected = facts.filter(row => ranked(row) && row.model_version === version);
+  const summarizeGroup = (rows, kind) => ({
+    races: new Set(rows.map(row => row.race_date + "/" + row.race_key)).size,
+    ...measures(rows.filter(kind ? row => row.ticket_type === kind : overall), policy),
+  });
+  return {
+    ranks: RANKS.map(rank => {
+      const rows = selected.filter(row => row.rank === rank);
+      return {rank, ...summarizeGroup(rows), tickets: TICKETS.slice(0, 2).map(kind =>
+        ({kind, ...summarizeGroup(rows.filter(row => row.ticket_type === kind), kind)}))};
+    }),
+    models: Object.fromEntries([...new Set(selected.map(row => row.model_id).filter(Boolean))].map(id =>
+      [id, summarizeGroup(selected.filter(row => row.model_id === id))])),
   };
 }

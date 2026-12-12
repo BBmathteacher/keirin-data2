@@ -194,11 +194,18 @@ function scheduleText(ops) {
   return "自動スケジュール：" + (run.schedule_enabled ? "有効" : "無効") + "（最終実行記録 " + displayTime(run.finished_at) + "）";
 }
 
+function runBadge(status) {
+  const tone = status === "ok" || status === "success" ? "good"
+    : ["failure","failed","cancelled"].includes(status) ? "bad"
+      : status === "partial" || status === "awaiting_approval" ? "waiting" : "neutral";
+  return '<span class="run-badge run-' + tone + '">' + pick(runStates, status) + '</span>';
+}
+
 function metricsTable(runs) {
   const cell = (run, value) => value;
   const rows = [
     ["対象日", run => day(run.target_date)],
-    ["実行結果", run => pick(runStates, run.result)],
+    ["実行結果", run => runBadge(run.result)],
     ["開始", run => displayTime(run.started_at)], ["終了", run => displayTime(run.finished_at)],
     ["所要時間", run => duration(run.seconds)],
     ["収集対象レース数", run => numeric(run.collection?.target_races)],
@@ -216,14 +223,14 @@ function metricsTable(runs) {
 
 export function stagesTable(run) {
   return table(["処理", "状態", "開始", "終了", "所要時間"], items(run?.stages).map(stage => [
-    pick(stageNames, stage.stage), pick(runStates, stage.state), displayTime(stage.started_at ?? null),
+    pick(stageNames, stage.stage), runBadge(stage.state), displayTime(stage.started_at ?? null),
     displayTime(stage.finished_at ?? null), duration(stage.seconds)]));
 }
 
 export function historyTable(ops, limit = 30) {
   return table(["区分", "対象日", "開始", "終了", "所要時間", "結果", "エラー"], runsOf(ops).slice(0, limit).map(run => [
     pick(runLabels, run.label), day(run.target_date), displayTime(run.started_at), displayTime(run.finished_at),
-    duration(run.seconds), pick(runStates, run.result), numeric(items(run.errors).length)]));
+    duration(run.seconds), runBadge(run.result), numeric(items(run.errors).length)]));
 }
 
 function errorsTable(ops) {

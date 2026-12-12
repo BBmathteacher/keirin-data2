@@ -98,7 +98,7 @@ test("rank-outside internal rows show the engine breakdown; unscored rows show t
   const outside = raceDetail(day, "28/5", true, true);
   assert.match(outside, /内部採点（未承認）の内訳/);
   assert.match(outside, /配点内訳/);
-  assert.match(outside, /47.27 \/ 100/);
+  assert.match(outside, /47\.27<.*> \/ 100/);
   const none = raceDetail(day, "28/6", true, true);
   assert.match(none, /未採点の理由/);
   assert.match(none, /レース種別を判定できない/);

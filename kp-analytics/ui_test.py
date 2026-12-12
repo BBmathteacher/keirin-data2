@@ -176,7 +176,7 @@ class UI(unittest.TestCase):
         return page
 
     def test_display_desktop_and_mobile(self):
-        for width, name in [(1280, "desktop"), (390, "mobile")]:
+        for width, name in [(1280, "desktop"), (768, "tablet"), (390, "mobile")]:
             with self.subTest(width=width):
                 page = self.open_app([CARD], width=width, analysis=True)
                 row = page.locator(".race-card")
@@ -190,7 +190,7 @@ class UI(unittest.TestCase):
                 self.assertTrue(page.evaluate("document.documentElement.scrollWidth === innerWidth"))
                 if os.environ.get("KR_UI_CAPTURES"):
                     page.screenshot(path=Path(os.environ["KR_UI_CAPTURES"]) / f"{name}-fixture.png", full_page=True)
-                expect(row.get_by_text("73.5 / 100", exact=True)).to_be_visible()
+                expect(row.locator(".normalized-score").get_by_text("73.5", exact=True)).to_be_visible()
                 expect(row.get_by_text("3連単", exact=True)).to_be_visible()
                 row.get_by_role("button", name="詳細分析").click()
                 detail = page.locator(".race-detail")
@@ -207,6 +207,55 @@ class UI(unittest.TestCase):
                 expect(row.get_by_role("button", name="詳細分析")).to_be_focused()
                 page.get_by_role("button", name="ナイター", exact=True).click()
                 expect(page.get_by_text("該当する時間帯の登録データなし")).to_be_visible()
+
+    def test_rank_sort_and_back_preserve_filters(self):
+        slower = CARD | {"race_number": 8, "scheduled_start_at": "2026-12-05T12:00:00+09:00",
+                         "analysis": ANALYSIS | {"score_100": 91}}
+        night = CARD | {"race_number": 9, "period": "night",
+                        "scoring": FORMAL["scoring"] | {"rank":"B"}}
+        page = self.open_app([CARD, slower, night], width=390, analysis=True)
+        page.locator('[data-period-index="1"]').click()
+        expect(page.locator('[data-rank-filter="A"]')).to_contain_text("2件")
+        expect(page.locator('[data-rank-filter="B"]')).to_contain_text("0件")
+        page.locator('[data-rank-filter="A"]').click()
+        page.locator('[data-race-order]').select_option("score")
+        expect(page.locator(".race-card").first).to_contain_text("8R")
+        page.locator("[data-race]").first.click()
+        page.locator("[data-race-back]").click()
+        expect(page.locator('[data-rank-filter="A"]')).to_have_attribute("aria-pressed", "true")
+        expect(page.locator('[data-race-order]')).to_have_value("score")
+        expect(page.locator(".race-card").first).to_contain_text("8R")
+        expect(page.locator('[data-rank-filter="unscored"]')).to_have_count(0)
+
+    def test_back_data_period_navigation_and_access(self):
+        for width, name in [(1280, "desktop"), (768, "tablet"), (390, "mobile")]:
+            calls = []
+            def read(collection, day):
+                calls.append((collection, day))
+                if collection == "kr_analytics_daily_v1" and day == "2026-12-05":
+                    model = {"name":"challenge", "version":"3.0"}
+                    card = CARD | {"analysis":ANALYSIS | {"model":model,
+                        "tickets":[{"kind":"ワイド","cars":[1,3]}]}}
+                    return dict(schema_version="1", publication_status="approved_official_v1",
+                                race_date=day, races=[card])
+                return None
+            page = self.open_app(width=width, analysis=True, statistics=True, history_reader=read)
+            expect(page.locator('#nav').get_by_text("個別レース検証")).to_have_count(0)
+            page.locator('#nav').get_by_text("BACK DATA").click()
+            expect(page.locator(".back-card")).to_have_count(4)
+            expect(page.locator(".back-card.rank-a")).to_contain_text("対象レース数1")
+            self.assertTrue(page.evaluate("document.documentElement.scrollWidth === innerWidth"))
+            if os.environ.get("KR_UI_CAPTURES"):
+                page.screenshot(path=Path(os.environ["KR_UI_CAPTURES"]) / f"{name}-back-data-fixture.png",
+                                full_page=True)
+            page.locator('[data-back-move="-1"]').click()
+            expect(page.get_by_text("この期間の対象データなし")).to_be_visible()
+            page.locator('[data-back-move="1"]').click()
+            expect(page.locator(".back-card.rank-a")).to_contain_text("対象レース数1")
+            self.assertEqual(calls.count(("kr_analytics_results_v1", "2026-12-05")), 1)
+            page.locator('[data-back-period="month"]').click()
+            expect(page.get_by_text("2026-12-01 〜 2026-12-31")).to_be_visible()
+            expect(page.locator(".back-card")).to_have_count(4)
 
     def test_read_states(self):
         for races, code, message in [

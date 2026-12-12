@@ -123,8 +123,9 @@ class Results(unittest.TestCase):
                 with self.subTest(width=width):
                     case = ui_test.UI()
                     try:
-                        page = case.open_app(analysis=True, width=width, history_reader=load)
-                        page.locator("#nav").get_by_role("button", name="過去データ").click()
+                        page = case.open_app(analysis=True, width=width, history_reader=load, user="test-admin",
+                                             production_admin=lambda path, body: None)
+                        page.locator("#nav").get_by_role("button", name="個別レース検証").click()
                         page.get_by_label("開催日").fill(DAY)
                         page.get_by_role("button", name="検索", exact=True).click()
                         rows = page.locator(".history-race")
@@ -142,6 +143,10 @@ class Results(unittest.TestCase):
                         if os.environ.get("KR_UI_CAPTURES"):
                             page.screenshot(path=Path(os.environ["KR_UI_CAPTURES"]) / f"{name}-history.png",
                                             full_page=True)
+                        rows.first.get_by_role("button", name="詳細分析").click()
+                        ui_test.expect(page.locator(".race-detail")).to_contain_text("配点内訳")
+                        page.locator("[data-race-back]").click()
+                        ui_test.expect(rows).to_have_count(4)
                         for label, value in [("開催場", "28"), ("級班", "A3"), ("ランク", "A"),
                                              ("採用モデル", "テストモデル · 2.2")]:
                             page.get_by_label(label).select_option(value)

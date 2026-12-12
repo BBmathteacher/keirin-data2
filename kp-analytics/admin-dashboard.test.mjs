@@ -40,7 +40,7 @@ test('dashboard shows the measured counts of the latest morning, noon and night 
   assert.match(html, /<td>採点バージョン<\/td><td>Ver.3.0<\/td>/);
   assert.match(html, /2026-12-men（15件）/);
   assert.match(html, /<td>Firebase（最新実行の書込）<\/td><td>接続済み<\/td>/);
-  assert.match(html, /<td>収集<\/td><td>成功<\/td>[^]*?<td>150 秒<\/td>/);
+  assert.match(html, /<td>収集<\/td><td><span class="run-badge run-good">成功<\/span><\/td>[^]*?<td>150 秒<\/td>/);
   // Production is read only: no registration form, no approval buttons.
   assert.doesNotMatch(html, /admin-register|data-admin-approve/);
   assert.match(html, /本番では閲覧のみです。/);

@@ -122,3 +122,44 @@ body > main {grid-area: main; margin: 0; min-width: 0}
 .rank-filter.rank-b {color:#8ce8ba}
 .rank-filter[aria-pressed="true"] {border:2px solid currentColor;background:#304765;padding:5px 7px}
 .rank-filter:focus-visible {outline:2px solid #fff;outline-offset:2px}
+
+/* Back data uses the same rank colors as today's cards. */
+body > main {width: 100%}
+nav button {border-bottom-color: #2b405e; min-height: 44px}
+nav button.active, .action {background: #20446d; border-color: #719ac7; box-shadow: none}
+.actions {grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); margin: 0 0 12px; gap: 8px}
+.action {padding: 12px; font-size: 1rem}
+.action small {color: #c7dcf4}
+.empty {padding: 18px 10px; border-color: #405878; color: #bfcee1}
+.tabs button[aria-pressed="true"] {background: #2a4e79; border-color: #8fc3ff}
+.race-order {display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 4px 0}
+.race-order select {background: #14243a; border-color: #527499; min-height: 44px}
+.points-plus {color: #9ce7c0}
+.points-minus {color: #ffb0b0}
+.back-head h1 {margin: 0; font-size: clamp(1.5rem,4vw,2.3rem); letter-spacing: .06em}
+.back-head p {margin: 2px 0 0; color: #becee3}
+.back-controls {display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px}
+.back-dates {display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-variant-numeric: tabular-nums}
+.back-cards {display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,235px),1fr)); gap: 12px; margin: 12px 0 20px}
+.back-card {border: 1px solid #647994; border-top: 3px solid currentColor; border-radius: 10px; padding: 12px}
+.back-card h2 {margin: 0 0 8px; font-size: 1.25rem}
+.back-rates, .back-counts {display: grid; grid-template-columns: 1fr 1fr; gap: 8px}
+.back-rates strong {display: block; font-size: clamp(1.5rem,4vw,2.2rem); font-variant-numeric: tabular-nums}
+.back-counts {color: #f0f4fa; margin: 10px 0}
+.back-counts dt {font-size: .83rem; color: #d0dded}
+.back-counts dd {margin: 2px 0 0; font-weight: 700}
+.back-card summary {cursor: pointer; padding: 8px 0; min-height: 44px}
+.back-panel th {color: #bce0ff}
+.back-panel td, .back-panel th {border-color: #3d5371; padding: 9px}
+@media(max-width: 650px) {
+  .back-controls > *, .back-dates {width: 100%}
+  .back-dates {display: grid; grid-template-columns: auto minmax(0,1fr) auto; text-align: center}
+  .back-dates strong {font-size: .82rem}
+  .back-controls button {min-height: 44px}
+}
+.rank-unscored {background: #171e29; border-style: dashed}
+.run-badge {display: inline-block; border: 1px solid currentColor; border-radius: 6px; padding: 2px 7px; font-weight: 700}
+.run-good {color: #91e2b5}
+.run-bad {color: #ffaaaa}
+.run-waiting {color: #ffe09e}
+.run-neutral {color: #c2cde0}
