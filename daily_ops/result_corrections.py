@@ -5,14 +5,14 @@ re-read of the same official result page can fill it, but only when everything e
 same race, same status, same finishing order and accident codes, same payouts and settlement coverage.
 Any other difference is reported and never corrected here.
 
-  compare  read-only: the stored results document vs a fresh results export (daily_ops.results_export);
+  candidates  read-only: the stored results document vs a fresh results export (daily_ops.results_export);
            prints counts and race numbers by class only (no riders, places or amounts)
   apply    production write, after the administrator's approval: fills the 決まり手 of the races that
            differ by it only. The stored document is first copied unchanged to
            kr_admin_v1/result_revisions/days/{day}--{sha12} (server only; clients cannot read it), then
            the results document is replaced conditionally on its stored version.
 
-  python -m daily_ops.result_corrections compare --day 2026-12-09 --export results-export.json [--venue 45]
+  python -m daily_ops.result_corrections candidates --day 2026-12-09 --export results-export.json [--venue 45]
   python -m daily_ops.result_corrections apply   --day 2026-12-09 --export results-export.json --venue 45
 """
 import argparse
@@ -115,7 +115,7 @@ def apply(results_store, archive, day, fresh, venue, now):
 
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("compare", "apply"))
+    cli.add_argument("action", choices=("candidates", "apply"))
     cli.add_argument("--day", required=True)
     cli.add_argument("--export", type=Path, required=True)
     cli.add_argument("--venue")
@@ -125,7 +125,7 @@ def main(argv=None):
         from daily_ops.bank_store import Store
         from daily_ops.v30_check import document
         store = Store()
-        if args.action == "compare":
+        if args.action == "candidates":
             print(json.dumps(compare(document(store, f"kr_analytics_results_v1/{args.day}"), fresh, args.venue),
                              ensure_ascii=False))
             return 0
