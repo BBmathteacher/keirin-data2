@@ -22,14 +22,17 @@ function approvedAnalysis(race, score, enabled) {
 }
 
 function stamp(rank) {
-  if (!rank || rank === "ランク外") return '<span class="muted">' + (rank || "—") + '</span>';
-  return '<img class="race-stamp" src="assets/rank-' + rank.toLowerCase() + '.png" alt="' +
-    rank + ' 評価スタンプ"><span>' + rank + '</span>';
+  const valid = ["SS", "S", "A", "B"].includes(rank);
+  const label = valid ? rank : rank === "ランク外" ? "ランク外" : "未採点";
+  const kind = valid ? rank.toLowerCase() : rank === "ランク外" ? "outside" : "unscored";
+  return '<span class="rank-mark rank-' + kind + '">' +
+    (valid ? '<img class="race-stamp" src="assets/rank-' + kind + '.png" alt="' + rank + ' 評価スタンプ">' : '') +
+    '<strong>' + label + '</strong></span>';
 }
 
 function normalized(analysis) {
   const score = analysis.score_100;
-  return Number.isFinite(score) && score >= 0 && score <= 100 ? value(score) + ' / 100' : '欠損';
+  return Number.isFinite(score) && score >= 0 && score <= 100 ? '<strong class="normalized-score">' + value(score) + '</strong><span class="score-unit"> / 100</span>' : '欠損';
 }
 
 function model(analysis) {
@@ -58,12 +61,38 @@ function publicationMeta(data) {
   return '<p class="muted publication-meta" role="status">データ状態：公開済み ／ 最終更新日時：' + updated + '</p>';
 }
 
-export function raceCards(data, period, enabled, showAll = false) {
+export function raceCards(data, period, enabled, showAll = false, rankFilter = "all", order = "start") {
   if (data.state !== "ready") return empty(labels[data.state]);
   // Viewers see SS/S/A/B only; administrators also see rank-outside and unscored races.
-  const races = sortedRaces(data.races, period).filter(race => showAll || isPublicRace(race));
-  if (!races.length) return empty("該当する時間帯の登録データなし");
-  return publicationMeta(data) + '<div class="race-cards">' + races.map(race => {
+  const visible = sortedRaces(data.races, period).filter(race => showAll || isPublicRace(race));
+  const options = [["all","全件"],["SS","SS"],["S","S"],["A","A"],["B","B"],
+    ...(showAll ? [["outside","ランク外"],["unscored","未採点・欠損"]] : [])];
+  const category = race => {
+    const rank = officialScore(race).rank;
+    return rank === "ランク外" ? "outside" : rank || "unscored";
+  };
+  const selected = options.some(([key]) => key === rankFilter) ? rankFilter : "all";
+  const races = visible.filter(race => selected === "all" || category(race) === selected);
+  const converted = race => {
+    const analysis = approvedAnalysis(race, officialScore(race), enabled) ?? (showAll ? race.analysis : null);
+    const score = analysis?.score_100;
+    return Number.isFinite(score) && score >= 0 && score <= 100 ? score : -Infinity;
+  };
+  if (order === "score") races.sort((a, b) => converted(b) - converted(a));
+  if (order === "venue") races.sort((a, b) =>
+    (a.venue_name ?? "").localeCompare(b.venue_name ?? "", "ja") ||
+    a.venue_code.localeCompare(b.venue_code) || a.race_number - b.race_number);
+  const sorting = '<label class="race-order">並び替え<select data-race-order>' +
+    [["start","発走順"],["score","100点換算スコア順"],["venue","開催場順"]].map(([key,label]) =>
+      '<option value="' + key + '"' + (order === key ? ' selected' : '') + '>' + label + '</option>').join("") +
+    '</select></label>';
+  const controls = '<div class="rank-filters" role="group" aria-label="ランク別表示">' +
+    options.map(([key,label]) => '<button type="button" class="rank-filter rank-' + key.toLowerCase() +
+      '" data-rank-filter="' + key + '" aria-pressed="' + (selected === key) + '">' +
+      '<strong>' + label + '</strong><small>' + visible.filter(race => key === "all" || category(race) === key).length +
+      '件</small></button>').join("") + '</div><p class="muted" role="status">' + races.length + '件表示</p>';
+  if (!races.length) return publicationMeta(data) + controls + sorting + empty(!visible.length ? "該当する時間帯の登録データなし" : "該当するランクの登録データなし");
+  return publicationMeta(data) + controls + sorting + '<div class="race-cards">' + races.map(race => {
     const score = officialScore(race);
     const analysis = approvedAnalysis(race, score, enabled);
     return '<article class="race-card"><header class="race-heading"><div><p class="race-venue">' +
@@ -117,7 +146,7 @@ function sourceSections(detail) {
 
 const breakdownSections = analysis =>
   section("配点内訳", list(analysis.breakdown, entry => facts([
-    ["項目", text(entry?.label)], ["配点", value(entry?.points)],
+    ["項目", text(entry?.label)], ["配点", Number.isFinite(entry?.points) ? '<strong class="points-' + (entry.points < 0 ? "minus" : "plus") + '">' + (entry.points > 0 ? "+" : "") + value(entry.points) + "</strong>" : "欠損"],
   ]))) +
   section("バンク補正・採用理由", facts([
     ["バンク補正", value(analysis.bank_adjustment)], ["採用理由", text(analysis.selection_reason)],

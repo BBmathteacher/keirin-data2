@@ -162,7 +162,8 @@ function renderHistoryRow(row) {
     (row.state === "unlinked" ? '<p>確定結果と発走前の正式採点を照合できません。</p>' : '') + resultBody +
     title("券種別の判定") + list(row.tickets, ticket =>
       text(ticket.kind) + "　" + carsText(ticket.cars) + "　<strong>" + outcomes[ticket.outcome] + "</strong>") +
-    '</div></details>';
+    (row.pre ? '<button type="button" class="plain" data-race="' + escape(venue + "/" + race) +
+      '">詳細分析</button>' : '') + '</div></details>';
 }
 
 export function historyView(state, day, rows, filters) {
@@ -178,7 +179,7 @@ export function historyView(state, day, rows, filters) {
     empty: "この日の登録データはありません。", denied: "過去データの読み取り権限がありません。",
     network: "過去データの通信エラーです。", missing: "過去データに欠損があります。"};
   const matching = filterHistory(rows, filters);
-  return '<section class="panel history-panel"><h1>過去データ</h1><form id="history-search" class="filters"><label>開催日' +
+  return '<section class="panel history-panel"><h1>個別レース検証</h1><form id="history-search" class="filters"><label>開催日' +
     '<input type="date" name="race_date" value="' + escape(day) + '" required></label>' + inputs +
     '<button type="submit" class="race-open">検索</button></form>' +
     (state === "ready" ? '<p role="status">' + matching.length + '件</p>' +
