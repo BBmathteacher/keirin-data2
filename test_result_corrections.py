@@ -20,7 +20,13 @@ def row(number, techniques=(None, None, None), yen=320, status="final"):
 
 
 STORED = {"schema_version": "1", "race_date": "2026-12-09", "publication_status": "approved_official_results_v1",
-          "races": [row(1, (..., ..., ...)), row(2), row(3), row(4, ("逃", None, None))], "race_keys": []}
+          "races": [row(1, (..., ..., ...)), row(2), row(3), row(4, ("逃", None, None))]}
+
+
+def keyed(document):
+    """The stored form: race_keys are {venue_code, race_number} maps in race order."""
+    return document | {"race_keys": [{"venue_code": r["venue_code"], "race_number": r["race_number"]}
+                                      for r in document["races"]]}
 
 
 class Classify(unittest.TestCase):
@@ -72,7 +78,7 @@ class FakeArchive:
 
 class Apply(unittest.TestCase):
     def test_previous_document_is_archived_before_the_conditional_replace(self):
-        stored = STORED | {"races": STORED["races"][:2]}
+        stored = keyed(STORED | {"races": STORED["races"][:2]})
         results, archive = FakeResults(stored), FakeArchive()
         fresh = {("45", 1): row(1, ("捲", "マ", None)), ("45", 2): row(2)}
         self.assertEqual(rc.apply(results, archive, "2026-12-09", fresh, "45", "now"), "saved")
@@ -81,19 +87,33 @@ class Apply(unittest.TestCase):
         self.assertEqual(saved["previous"], unwire({"mapValue": {"fields": results.prior["fields"]}}))
         self.assertEqual([p.get("technique") for p in results.commits[0]["races"][0]["places"]], ["捲", "マ", None])
         self.assertNotIn("updated_at", results.commits[0])
+        self.assertEqual(results.commits[0]["race_keys"], stored["race_keys"])  # the store's key format
+        self.assertEqual(saved["reason"], "winning_technique_fill")
 
     def test_any_other_difference_refuses_the_whole_day(self):
-        stored = STORED | {"races": STORED["races"][:3]}
+        stored = keyed(STORED | {"races": STORED["races"][:3]})
         results, archive = FakeResults(stored), FakeArchive()
         fresh = {("45", 1): row(1, ("捲", None, None)), ("45", 2): row(2), ("45", 3): row(3, yen=999)}
         self.assertEqual(rc.apply(results, archive, "2026-12-09", fresh, "45", "now"), "refused_other_difference")
         self.assertEqual((archive.docs, results.commits), ({}, []))
 
     def test_nothing_to_fill_is_unchanged(self):
-        stored = STORED | {"races": [row(2)]}
+        stored = keyed(STORED | {"races": [row(2)]})
         results, archive = FakeResults(stored), FakeArchive()
         self.assertEqual(rc.apply(results, archive, "2026-12-09", {("45", 2): row(2)}, "45", "now"), "unchanged")
         self.assertEqual(results.commits, [])
+
+    def test_text_race_keys_are_restored_to_the_store_format_with_the_previous_version_kept(self):
+        # 2026-12-12: the first apply wrote race_keys as "45/2" text; races themselves were correct.
+        stored = keyed(STORED | {"races": [row(2), row(3)]})
+        broken = stored | {"race_keys": ["45/2", "45/3"]}
+        results, archive = FakeResults(broken), FakeArchive()
+        fresh = {("45", 2): row(2), ("45", 3): row(3)}
+        self.assertEqual(rc.apply(results, archive, "2026-12-09", fresh, "45", "now"), "saved")
+        (saved,) = archive.docs.values()
+        self.assertEqual((saved["reason"], saved["previous"]["race_keys"]), ("race_keys_format", ["45/2", "45/3"]))
+        self.assertEqual(results.commits[0]["races"], stored["races"])
+        self.assertEqual(results.commits[0]["race_keys"], stored["race_keys"])
 
 
 if __name__ == "__main__":

@@ -100,15 +100,18 @@ def apply(results_store, archive, day, fresh, venue, now):
     if any(kind == "other_difference" for kind in compare(stored, fresh, venue)["classes"]):
         return "refused_other_difference"
     document = corrected(stored, fresh, venue)
-    if document == stored:
+    # The results store keys races as {venue_code, race_number} maps (publish_official.key).
+    keys = [{"venue_code": r["venue_code"], "race_number": r["race_number"]} for r in document["races"]]
+    if document == stored and stored.get("race_keys") == keys:
         return "unchanged"
     digest = sha256(json.dumps(stored, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
     path = f"{REVISIONS}/{day}--{digest[:12]}"
     if archive.read(path) is None:
-        archive.write(path, {"day": day, "replaced_at": now, "reason": "winning_technique_fill",
+        reason = "winning_technique_fill" if document["races"] != stored["races"] else "race_keys_format"
+        archive.write(path, {"day": day, "replaced_at": now, "reason": reason,
                              "previous": json.loads(json.dumps(stored, default=str))}, None)
     data = {k: document[k] for k in ("schema_version", "race_date", "publication_status", "races")}
-    data["race_keys"] = [f"{r['venue_code']}/{r['race_number']}" for r in document["races"]]
+    data["race_keys"] = keys
     code, _ = results_store.commit(day, data, prior)
     return "saved" if code == 200 else "commit_rejected"
 
