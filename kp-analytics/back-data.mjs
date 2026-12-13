@@ -31,7 +31,7 @@ const names = {"ワイド": "ワイド", "2車複": "二車複"};
 export function backDataView(state, anchor, period, facts, version, policy, updated, today) {
   const current = backPeriod(anchor, period), previous = backPeriod(anchor, period, -1);
   const label = period === "week" ? "週" : "月";
-  const controls = '<header class="back-head"><div><h1>BACK DATA</h1><p>ランク別成績・精度検証</p></div></header>' +
+  const controls = '' +
     '<div class="back-controls"><div class="tabs" role="group" aria-label="集計期間">' +
     [["week","週間"],["month","月間"]].map(([key, text]) =>
       '<button type="button" data-back-period="' + key + '" aria-pressed="' + (key === period) + '">' + text + '</button>').join("") +
@@ -58,10 +58,10 @@ export function backDataView(state, anchor, period, facts, version, policy, upda
     '<div class="back-rates"><div>的中率<strong>' + pct(row.hitRate) + '</strong></div><div>回収率<strong>' +
     pct(row.returnRate) + '</strong></div></div><p class="muted">前' + label + '比　的中率 ' +
     delta(row.hitRate, prior.hitRate) + ' ／ 回収率 ' + delta(row.returnRate, prior.returnRate) + '</p>' +
-    '<dl class="back-counts">' + [["対象レース数",row.races],["判定済み券数",row.eligible],["的中券数",row.hits],
+    '<details><summary>集計内訳</summary><dl class="back-counts">' + [["対象レース数",row.races],["判定済み券数",row.eligible],["的中券数",row.hits],
       ["仮想購入金額",yen(row.wager)],["払戻金額",yen(row.returned)],
       ["収支",yen(row.wager == null ? null : row.returned - row.wager)]].map(([key,value]) =>
-      '<div><dt>' + key + '</dt><dd>' + value + '</dd></div>').join("") + '</dl>' +
+      '<div><dt>' + key + '</dt><dd>' + value + '</dd></div>').join("") + '</dl></details>' +
     '<details><summary>券種別成績</summary>' + row.tickets.map(ticket =>
       '<p><strong>' + names[ticket.kind] + '</strong>　' + ticket.hits + ' / ' + ticket.eligible +
       '券 ｜ 的中率 ' + pct(ticket.hitRate) + ' ｜ 回収率 ' + pct(ticket.returnRate) + '</p>').join("") + '</details></article>';
@@ -71,7 +71,9 @@ export function backDataView(state, anchor, period, facts, version, policy, upda
       (measure?.hits ?? 0) + ' / ' + (measure?.eligible ?? 0) + '</td><td>' + pct(measure?.hitRate) +
       '</td><td>' + pct(measure?.returnRate) + '</td></tr>';
   }).join("");
-  return shell(versionControl + number + '<p class="muted">データ更新日時 ' + (updated ? time(updated) : "未取得") + '</p>' +
+  const meta = '<details class="compact-filter"><summary>集計設定・更新情報</summary>' + versionControl + number + '<p class="muted">データ更新日時 ' + (updated ? time(updated) : "未取得") + '</p></details>';
+  if (now.ranks.every(row => !row.races)) return shell(meta + '<p class="empty" role="status">この期間の対象データなし</p>');
+  return shell(meta +
     (current.end > today ? '<p class="muted">進行中の期間は ' + today + ' までのデータを表示します。</p>' : '') +
     (!policyReady(policy) ? '<p class="muted">承認済みの仮想購入条件・版・適用開始日を確認できないため、金額と回収率は集計保留です。</p>' : '') +
     (now.ranks.every(row => !row.races) ? '<p class="empty" role="status">この期間の対象データなし</p>' : '') +
