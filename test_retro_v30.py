@@ -110,5 +110,57 @@ class Store(unittest.TestCase):
         self.assertEqual(sum(report["bank_transitions"].values()), 1)
 
 
+class NominalTimeIsResearchOnly(unittest.TestCase):
+    """The nominal cutoff (start - 1 s) exists only in memory for the engine call. It never replaces the real
+    capture time, never reaches the store, and no production path can use it."""
+
+    def test_stored_rows_keep_their_real_capture_and_outputs_keep_both_times_apart(self):
+        import copy
+        document = entries_document(makuri_rows())
+        before = copy.deepcopy(document)
+        engine_rows, cutoff, bank_cutoff = rv.engine_view(document["races"][0]["rows"])
+        self.assertEqual(document, before)  # the adapter returns new rows; the stored rows are untouched
+        start = document["races"][0]["scheduled_start_at"]
+        self.assertLess(rv.datetime.fromisoformat(cutoff), rv.datetime.fromisoformat(start))
+        self.assertEqual(bank_cutoff, "2026-12-13T09:00:00+09:00")  # the real capture time
+        self.assertTrue(all(r["captured_at"] == cutoff for r in engine_rows))
+        scored = rv.score_mode([document], True)
+        self.assertEqual(document, before)
+        for race in scored["races"]:
+            self.assertEqual(race["capture_kind"], "after_start")
+            self.assertEqual(race["captured_at"], "2026-12-13T09:00:00+09:00")
+            self.assertNotEqual(race["engine_cutoff"], race["captured_at"])
+            self.assertLess(rv.datetime.fromisoformat(race["engine_cutoff"]),
+                            rv.datetime.fromisoformat(race["scheduled_start_at"]))
+        self.assertTrue(all(c["capture_kind"] == "after_start" for c in scored["candidates"]))
+        self.assertEqual(scored["format"], rv.FORMAT_SCORES)
+
+    def test_the_production_engine_still_refuses_cards_captured_after_the_start(self):
+        from scoring.formal import snapshot_context
+        rows = makuri_rows()
+        with self.assertRaisesRegex(ValueError, "verified pre-race"):
+            snapshot_context(rows, rows[0]["captured_at"])
+        relabelled = [dict(r, record_type="pre_race_snapshot", eligibility="verified_pre_race") for r in rows]
+        with self.assertRaisesRegex(ValueError, "before scheduled start"):
+            snapshot_context(relabelled, relabelled[0]["captured_at"])  # the real (late) time is refused
+
+    def test_no_production_path_imports_or_invokes_the_research_adapter(self):
+        root = Path(__file__).parent
+        production = [*root.glob("daily_ops/*.py"), *root.glob("scoring/**/*.py"), *root.glob("collection/*.py"),
+                      *root.glob("kp-analytics/firestore-review/*.py"), *root.glob("kp-analytics/*.mjs"),
+                      *root.glob(".github/workflows/kr-*.yml")]
+        self.assertTrue(production)
+        defining = root / "collection" / "netkeirin_collect.py"  # defines the flag (default off)
+        for path in production:
+            text = path.read_text(encoding="utf-8")
+            words = ("retro_v30", "engine_view", "freeze_cards") + (
+                () if path == defining else ("--include-started", "include_started=True"))
+            for word in words:
+                self.assertFalse(word in text, f"{path.relative_to(root)} uses {word}")
+        self.assertIn("include_started=False", defining.read_text(encoding="utf-8"))
+        daily = (root / ".github/workflows/kr-daily-ops.yml").read_text(encoding="utf-8")
+        self.assertIn("python -m collection.netkeirin_collect", daily)  # the daily collector skips started races
+
+
 if __name__ == "__main__":
     unittest.main()

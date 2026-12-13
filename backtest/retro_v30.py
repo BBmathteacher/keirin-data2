@@ -271,12 +271,19 @@ def week_of(day):
 
 def analyze(store, policy, extra_results=()):
     from backtest.stored_v30 import Tally, outcome, stake
-    results = {}
-    for path in [*sorted((store / "results").glob("*.json.gz")), *extra_results]:
-        for row in read_gz(path)["races"]:
-            results[(row["race_date"], row["venue_code"], row["race_number"])] = row
+    # results/: collected for research; results_official/: the stored official results (read-only export).
+    # The official result is used where both exist, and the overlap is counted.
+    results, sources, overlap = {}, Counter(), 0
+    for folder in ("results", "results_official"):
+        for path in [*sorted((store / folder).glob("*.json.gz")), *(extra_results if folder == "results" else ())]:
+            for row in read_gz(path)["races"]:
+                key = (row["race_date"], row["venue_code"], row["race_number"])
+                overlap += key in results
+                results[key] = row
+                sources[folder] += 1
     entries = [read_gz(p) for p in sorted((store / "entries").glob("*.json.gz"))]
-    report = {"days": [], "conditions": {"flat_100": "各券100円", "policy": policy}}
+    report = {"days": [], "conditions": {"flat_100": "各券100円", "policy": policy},
+              "result_sources": dict(sources), "result_overlap": overlap}
     for document in entries:
         quality = document["quality"]
         gaps = [missing_items(r["rows"]) for r in document["races"]]  # from the stored statuses
