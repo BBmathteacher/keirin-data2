@@ -35,6 +35,14 @@ SNAPSHOTS = ("pre_race_snapshot.json", "observed_racecard.json")
 BANK_AVAILABLE = "2026-12-05T21:11:51+09:00"  # 2026-12 version (scoring/v30/banks/2026-12.json)
 RANKS = ("SS", "S", "A", "B", "ランク外")
 KINDS = ("ワイド", "2車複")
+# Research bank conditions (Ver.3.0 points scaled in memory; the table and ranks are unchanged).
+# "bank" = 100 %, "no_bank" = 0 % (no version given to the engine: independent run, recorded as unavailable).
+BANK_MODES = {"bank": Fraction(1), "bank_75": Fraction(3, 4), "bank_50": Fraction(1, 2),
+              "bank_25": Fraction(1, 4), "no_bank": None}
+BANK_NOTE = ("Ver.3.0 has one bank version (2026-12, observed 2026-09-01..11-30, available 2026-12-05 21:11:51 JST). "
+             "No Ver.3.0 bank version was available before any race up to that time, so every bank-adjusted "
+             "result for such races is retrospective (it includes the races' own results); no_bank is the only "
+             "condition limited to information available at the time.")
 
 
 def write_gz(path, payload):
@@ -178,18 +186,42 @@ def freeze_cards(root, s_notes, a_notes, challenge_notes, registry, snapshot):
         v30_oracle.compare(result, engine_rows, division, note)
         if canonical(result) != canonical(score(engine_rows[::-1])):
             raise ValueError(f"non-deterministic input order {key}")
-        records.append({"division": division, "audit": result})
+        records.append({"division": division, "audit": plain(result)})
     return sorted(records, key=lambda r: (r["audit"]["race_date"], r["audit"]["venue_code"], r["audit"]["race_number"]))
 
 
-def score_mode(entries, bank):
-    """Score every stored race of every day under one condition. bank=False scores with no bank version
-    (the bank item is 0 and recorded as unavailable), an independent run, not a subtraction."""
+def scaled_registry(factor):
+    """The bank versions with every point multiplied by factor (research only, in memory)."""
+    from scoring.v30.banks import load_registry
+    if factor is None:
+        return []
+    return [dict(v, scale=str(factor), methods={m: {c: dict(r, points=Fraction(r["points"]) * factor)
+                                                    for c, r in table.items()} for m, table in v["methods"].items()})
+            for v in load_registry()]
+
+
+def plain(value):
+    """Fractions from a scaled bank -> exact strings ("45/4"); integers stay integers."""
+    if isinstance(value, Fraction):
+        return value.numerator if value.denominator == 1 else str(value)
+    if isinstance(value, dict):
+        return {k: plain(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [plain(v) for v in value]
+    return value
+
+
+def score_mode(entries, mode="bank"):
+    """Score every stored race of every day under one condition. no_bank scores with no bank version
+    (the bank item is 0 and recorded as unavailable), an independent run, not a subtraction. The other modes
+    give the engine the 2026-12 version with its points scaled (100 / 75 / 50 / 25 %)."""
+    if isinstance(mode, bool):  # earlier callers: True = bank, False = no_bank
+        mode = "bank" if mode else "no_bank"
+    factor = BANK_MODES[mode]
     from scoring.seven.models import CURRENT
     from scoring.seven.ranks import rank_of
     from scoring.seven.replay import candidate_rows, entries as final_rows
-    from scoring.v30.banks import load_registry
-    registry = load_registry() if bank else []
+    registry = scaled_registry(factor)
     races, candidates = [], []
     with TemporaryDirectory() as temporary:
         root = Path(temporary)
@@ -226,18 +258,28 @@ def score_mode(entries, bank):
         candidates += [dict(c, capture_kind=info[c["capture_id"]]["capture_kind"]) for c in candidate_rows([record])]
     stored = {(r["race_date"], r["venue_code"], r["race_number"]) for d in entries for r in d["races"]}
     scored_keys = {(r["race_date"], r["venue_code"], r["race_number"]) for r in races}
-    return {"format": FORMAT_SCORES, "mode": "bank" if bank else "no_bank", "engine": "3.0",
+    scale = {} if mode in ("bank", "no_bank") else {"bank_scale": str(factor)}  # December files unchanged
+    return scale | {"format": FORMAT_SCORES, "mode": mode, "engine": "3.0",
             "races": sorted(races, key=lambda r: (r["race_date"], r["venue_code"], r["race_number"])),
             "candidates": candidates, "not_scored_division": len(stored - scored_keys)}
+
+
+def modes_of(store):
+    """All five conditions, except for a store that was scored before the scaled conditions existed
+    (2026-12: bank / no_bank only), which keeps its stored files unchanged unless KR_ALL_BANK_MODES=1."""
+    import os
+    if store.name == "2026-12" and os.environ.get("KR_ALL_BANK_MODES") != "1":
+        return ("bank", "no_bank")
+    return tuple(BANK_MODES)
 
 
 def score(store):
     entries = [read_gz(p) for p in sorted((store / "entries").glob("*.json.gz"))]
     summary = {}
-    for bank in (True, False):
-        document = score_mode(entries, bank)
+    for mode in modes_of(store):
+        document = score_mode(entries, mode)
         digest = write_gz(store / "scores" / f"{document['mode']}.json.gz", document)
-        again = score_mode([read_gz(p) for p in sorted((store / "entries").glob("*.json.gz"))], bank)
+        again = score_mode([read_gz(p) for p in sorted((store / "entries").glob("*.json.gz"))], mode)
         summary[document["mode"]] = {
             "races": len(document["races"]), "candidates": len(document["candidates"]),
             "status": dict(Counter(r["status"] for r in document["races"])),
@@ -254,8 +296,8 @@ def verify(store):
     """Re-score from the stored entries (a fresh checkout of the store) and compare with the stored scores."""
     entries = [read_gz(p) for p in sorted((store / "entries").glob("*.json.gz"))]
     report = {}
-    for bank in (True, False):
-        document = score_mode(entries, bank)
+    for mode in modes_of(store):
+        document = score_mode(entries, mode)
         stored = read_gz(store / "scores" / f"{document['mode']}.json.gz")
         report[document["mode"]] = {"races": len(document["races"]), "identical": encoded(document) == encoded(stored)}
     print(json.dumps(report))
@@ -267,6 +309,21 @@ def verify(store):
 def week_of(day):
     first = date.fromisoformat(day)
     return (first - timedelta(first.weekday())).isoformat()
+
+
+def retro_stake(policy, kind, rank):
+    """The current approved purchase setting applied to past races regardless of its effective date
+    (reference only): the rank stake, or the ticket-type stake; None where the setting gives none."""
+    if not policy:
+        return None
+    key = {"ワイド": "wide", "2車複": "quinella"}[kind]
+    amount = (policy.get("rank_stakes") or {}).get(rank) if policy.get("rank_stakes") else \
+        (policy.get("stakes") or {}).get(key)
+    return amount if isinstance(amount, int) and amount > 0 and amount % 100 == 0 else None
+
+
+def rate(part, whole):
+    return round(100 * part / whole, 2) if whole else None
 
 
 def analyze(store, policy, extra_results=()):
@@ -282,7 +339,11 @@ def analyze(store, policy, extra_results=()):
                 results[key] = row
                 sources[folder] += 1
     entries = [read_gz(p) for p in sorted((store / "entries").glob("*.json.gz"))]
-    report = {"days": [], "conditions": {"flat_100": "各券100円", "policy": policy},
+    conditions = ("flat_100", "policy", "policy_retro")
+    report = {"month": store.name, "bank_note": BANK_NOTE,
+              "conditions": {"flat_100": "各券100円", "policy": policy,
+                             "policy_retro": "現行の仮想購入設定を適用開始日に関係なく過去レースへ適用した参考値"},
+              "days": [],
               "result_sources": dict(sources), "result_overlap": overlap}
     for document in entries:
         quality = document["quality"]
@@ -298,9 +359,10 @@ def analyze(store, policy, extra_results=()):
                                "capture_kinds": dict(Counter(r["capture_kind"] for r in document["races"])),
                                "results": sum(1 for k in results if k[0] == document["day"])})
     modes = {}
-    for mode in ("bank", "no_bank"):
+    present = [m for m in BANK_MODES if (store / "scores" / f"{m}.json.gz").is_file()]
+    for mode in present:
         scores = read_gz(store / "scores" / f"{mode}.json.gz")
-        tallies = {name: defaultdict(Tally) for name in ("flat_100", "policy")}
+        tallies = {name: defaultdict(Tally) for name in conditions}
         coverage = Counter()
         for race in scores["races"]:
             key = (race["race_date"], race["venue_code"], race["race_number"])
@@ -320,26 +382,76 @@ def analyze(store, policy, extra_results=()):
                        f"week_rank:{week_of(race['race_date'])}:{rank}", f"model_rank:{race['model_id']}:{rank}"]
             for kind in KINDS:
                 state, yen = outcome(kind, [int(race["lead"]), int(race["partner"])], result)
-                for name in ("flat_100", "policy"):
-                    amount = 100 if name == "flat_100" else stake(policy, kind, race["race_date"], rank)
+                for name in conditions:
+                    amount = (100 if name == "flat_100" else stake(policy, kind, race["race_date"], rank)
+                              if name == "policy" else retro_stake(policy, kind, rank))
                     for group in groups:
                         tallies[name][group].add("/".join(map(str, key)), kind, state, yen, amount)
-        modes[mode] = {"coverage": dict(coverage),
+        scored = coverage["status:scored"]
+        rates = {"scorable_rate": rate(scored, coverage["races"]),
+                 "result_match_rate": rate(coverage["with_result"], scored),
+                 "ranked_SS_to_B": sum(1 for r in scores["races"] if r["rank"] in RANKS[:4]),
+                 "not_scored_division": scores["not_scored_division"]}
+        modes[mode] = {"bank_scale": scores.get("bank_scale", "1" if mode == "bank" else None),
+                       "coverage": dict(coverage), "rates": rates,
                        "performance": {name: {g: t.report() for g, t in sorted(groups.items())}
                                        for name, groups in tallies.items()}}
-    bank = {(r["race_date"], r["venue_code"], r["race_number"]): r for r in read_gz(store / "scores/bank.json.gz")["races"]}
-    plain = {(r["race_date"], r["venue_code"], r["race_number"]): r for r in read_gz(store / "scores/no_bank.json.gz")["races"]}
-    transitions = Counter(f"{(bank[k]['rank'] or bank[k]['status'])}->{(plain[k]['rank'] or plain[k]['status'])}"
-                          for k in bank if k in plain)
-    changed = Counter("model" if bank[k]["model_id"] != plain[k]["model_id"] else
-                      "pair" if (bank[k]["lead"], bank[k]["partner"]) != (plain[k]["lead"], plain[k]["partner"]) else
-                      "same" for k in bank if k in plain and bank[k]["status"] == plain[k]["status"] == "scored")
-    report |= {"modes": modes, "bank_transitions": dict(sorted(transitions.items())),
-               "bank_vs_no_bank_adoption": dict(changed)}
+    def keyed(mode):
+        return {(r["race_date"], r["venue_code"], r["race_number"]): r
+                for r in read_gz(store / "scores" / f"{mode}.json.gz")["races"]}
+    base = keyed("no_bank")
+    transitions, adoption = {}, {}
+    for mode in present:
+        if mode == "no_bank":
+            continue
+        other = keyed(mode)
+        # rank with the bank condition -> rank without it (the December report's direction)
+        transitions[mode] = dict(sorted(Counter(
+            f"{(other[k]['rank'] or other[k]['status'])}->{(base[k]['rank'] or base[k]['status'])}"
+            for k in other if k in base).items()))
+        adoption[mode] = dict(Counter(
+            "model" if other[k]["model_id"] != base[k]["model_id"] else
+            "pair" if (other[k]["lead"], other[k]["partner"]) != (base[k]["lead"], base[k]["partner"]) else
+            "same" for k in other if k in base and other[k]["status"] == base[k]["status"] == "scored"))
+    races_total = sum(d["races"] for d in report["days"])
+    report["coverage_rates"] = {
+        "races": races_total,
+        "missing_item_rate": rate(sum(d["races_with_missing_items"] for d in report["days"]), races_total),
+        "annotated_rate": rate(sum(d["annotated"] for d in report["days"]), races_total),
+        "result_rate": rate(sum(d["results"] for d in report["days"]), races_total)}
+    report |= {"modes": modes, "bank_transitions": transitions["bank"],
+               "bank_vs_no_bank_adoption": adoption["bank"],
+               "bank_transitions_by_mode": transitions, "adoption_by_mode": adoption}
     out = store / "reports" / "backtest.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str) + "\n", "utf-8")
     return report
+
+
+def export_stats(store, source_commit, code_ref):
+    """reports/research_stats_v1.json: the month's aggregates only, in the BACK DATA linkage format
+    (docs/research-backdata-linkage.md). No rider names, car numbers, odds or per-race rows."""
+    report = json.loads((store / "reports" / "backtest.json").read_text("utf-8"))
+    document = {"schema_version": "research_stats_v1", "month": store.name,
+                "label": "研究用・遡及採点（発走後取得）", "official_statistics_eligible": False,
+                "source_commit": source_commit, "code_ref": code_ref,
+                "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "bank_note": report["bank_note"], "conditions": report["conditions"],
+                "coverage": {"days": [{k: d[k] for k in ("day", "races", "riders", "races_with_missing_items",
+                                                         "annotated", "results")} for d in report["days"]],
+                             "rates": report["coverage_rates"]},
+                "modes": {mode: {"bank_scale": value["bank_scale"], "rates": value["rates"],
+                                 **value["performance"]} for mode, value in report["modes"].items()},
+                "bank_transitions": report["bank_transitions_by_mode"],
+                "adoption_changes": report["adoption_by_mode"]}
+    text = json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    for banned in ("name", "player_name", "car_number", "odds", "capture_id", "lead", "partner", "rows"):
+        if f'"{banned}":' in text:  # exact keys; counts such as "riders" are aggregates
+            raise ValueError(f"individual data key in the research statistics: {banned}")
+    out = store / "reports" / "research_stats_v1.json"
+    out.write_text(text + "\n", "utf-8")
+    print(json.dumps({"month": store.name, "bytes": len(text.encode())}))
+    return 0
 
 
 def main(argv=None):
@@ -360,6 +472,10 @@ def main(argv=None):
     analysis = sub.add_parser("analyze")
     analysis.add_argument("--store", type=Path, required=True)
     analysis.add_argument("--extra-results", type=Path, action="append", default=[])
+    stats = sub.add_parser("export-stats")
+    stats.add_argument("--store", type=Path, required=True)
+    stats.add_argument("--source-commit", default="")
+    stats.add_argument("--code-ref", default="")
     args = cli.parse_args(argv)
     if args.command == "pack-entry":
         pack_entry(args.day, args.raw, args.normalized, args.out)
@@ -369,6 +485,8 @@ def main(argv=None):
         return score(args.store)
     elif args.command == "verify":
         return verify(args.store)
+    elif args.command == "export-stats":
+        return export_stats(args.store, args.source_commit, args.code_ref)
     else:
         config = json.loads((ROOT / "kp-analytics/auth-config.json").read_text("utf-8"))
         report = analyze(args.store, config.get("approvedVirtualPurchase"), args.extra_results)
