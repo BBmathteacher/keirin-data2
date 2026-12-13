@@ -3,7 +3,7 @@
 input,select{background:#170e0e;color:white;border:1px solid #744040;border-radius:7px;padding:10px;max-width:100%}.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0}.filters label{display:grid;gap:5px;color:#d9bbbb}.wide{grid-column:1/-1}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{padding:12px;border-bottom:1px solid #533030;text-align:left}th{color:#f0baba}button:disabled{opacity:.45;cursor:not-allowed}.stage{padding:12px;border-bottom:1px solid #432323;display:flex;justify-content:space-between}.bannerfallback{background:linear-gradient(110deg,#260707,#080808,#4a0909);padding:25px;border:1px solid #a22;border-radius:8px;text-align:center;font-size:26px;font-weight:900;font-style:italic}.bannerfallback small{display:block;font-size:14px;margin-top:8px}.tabs{flex-wrap:wrap}.stampgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.stampgrid figure{margin:0;background:#100d0d;border:1px solid #593030;border-radius:8px;padding:8px;text-align:center}.stampgrid img{width:100%;height:150px;object-fit:contain}.stampgrid figcaption{padding:6px;font-weight:bold}dialog{background:#201010;color:white;border:1px solid #a33;border-radius:12px;padding:24px;width:min(420px,90vw)}dialog::backdrop{background:#000b}dialog form{display:grid;gap:12px}dialog label{display:grid;gap:5px}dialog input{width:100%}.banner-home{display:block;width:100%;padding:0;border:0;background:none;text-align:inherit;cursor:pointer}.banner-home [hidden]{display:none!important}.banner-home .bannerfallback:not([hidden]){display:block}.race-stamp{width:52px;height:52px;object-fit:contain;vertical-align:middle}
 /* Compact navigation */
 aside{position:static;width:auto;padding:0 8px 6px;border:0;background:none;overflow:visible}nav{display:flex;gap:6px;overflow:visible}nav button{flex:1;width:0;text-align:center;padding:10px 4px;white-space:normal;border:1px solid #342020}main{margin:0 auto;padding:8px 12px}header{justify-content:flex-end;margin:0 0 6px}.banner{margin:0 0 6px}.banner-home{max-width:1800px;margin:auto}.actions{display:flex;margin:0 0 6px;gap:6px}.actions:empty{display:none}.panel{padding:10px}.panel h2{margin:0 0 8px}.page{margin-top:8px}.compact-sub{margin-bottom:8px}.mode{padding:5px 8px;font-size:12px}
-</style><link rel="stylesheet" href="race-cards.css"></head><body><button type="button" class="banner-home" aria-label="ホームに戻る" onclick="go(0)"><img class="banner" src="assets/banner.png" alt="KR Analytics 正式表題イラスト" onerror="this.hidden=true;document.getElementById('fallback').hidden=false"><span id="fallback" class="bannerfallback" hidden>KR <span class="red">Analytics</span><small>競輪データ分析システム</small></span></button><aside><nav id="nav"></nav></aside><main><details id="account-menu" class="compact-filter"><summary>アカウント</summary><div class="tabs"><button class="mode" id="switchMode" hidden>閲覧者モードへ</button><button class="mode" id="mode">ログイン</button></div></details><div id="content"></div></main><dialog id="login"><form id="loginForm"><h2>ログイン</h2><label>メールアドレス<input id="email" type="email" autocomplete="username" required></label><label>パスワード<input id="password" type="password" autocomplete="current-password" required></label><p id="authStatus" role="status" class="muted"></p><button class="plain" type="submit">ログイン</button><button class="plain" type="button" id="closeLogin">閉じる</button></form></dialog><dialog id="solo-confirm" aria-labelledby="solo-title"><form id="solo-form">
+</style><link rel="stylesheet" href="race-cards.css"></head><body><button type="button" class="banner-home" aria-label="レース分析に戻る" onclick="go(0)"><img class="banner" src="assets/banner.webp" alt="KR Analytics 正式表題イラスト" onerror="this.hidden=true;document.getElementById('fallback').hidden=false"><span id="fallback" class="bannerfallback" hidden>KR <span class="red">Analytics</span><small>競輪データ分析システム</small></span></button><aside><nav id="nav"></nav></aside><main><details id="account-menu" class="compact-filter"><summary>アカウント</summary><div class="tabs"><button class="mode" id="switchMode" hidden>閲覧者モードへ</button><button class="mode" id="mode">ログイン</button></div></details><div id="content"></div></main><dialog id="login"><form id="loginForm"><h2>ログイン</h2><label>メールアドレス<input id="email" type="email" autocomplete="username" required></label><label>パスワード<input id="password" type="password" autocomplete="current-password" required></label><p id="authStatus" role="status" class="muted"></p><button class="plain" type="submit">ログイン</button><button class="plain" type="button" id="closeLogin">閉じる</button></form></dialog><dialog id="solo-confirm" aria-labelledby="solo-title"><form id="solo-form">
 <h2 id="solo-title">隔離環境の1名承認を確認</h2><p id="solo-preview"></p>
 <p class="muted">申請者自身の練習用承認を記録します。公開データは変更されません。</p>
 <label>変更理由<select name="reason" required><option value="">選択してください</option>
@@ -13,28 +13,54 @@ aside{position:static;width:auto;padding:0 8px 6px;border:0;background:none;over
 <label>再認証パスワード<input type="password" name="password" required autocomplete="current-password"></label>
 <p role="status" id="solo-message"></p><button type="submit" class="plain">再認証して隔離承認</button>
 <button type="button" id="solo-cancel" class="plain">取消</button></form></dialog><script>
-const pages=['ホーム','データ収集','スコアリング','レース分析','BACK DATA','データ管理','タスク管理','システム設定','個別レース検証'],icons=['⌂','▤','▦','▥','◉','▱','☑','⚙','▥'];let page=0,admin=false,authenticated=false,member=false,tab=0;const periods=['','day','night','midnight'];let renderAdmin=()=>empty('管理領域は未接続です。'), openAdmin=()=>{}, renderTasks=null, renderSettings=null;let renderStatistics=()=>empty('統計データを取得中');let renderHistory=()=>empty('過去データを取得中'), openHistory=()=>{}, openBack=()=>{}, modeChanged=()=>{};let renderDaily=()=>empty('開催データを取得中'), renderRaceDetail=renderDaily, selectedRace=null;const tasks=['07:30 モーニング・デイ データ収集・採点','12:00 ナイター・ミッドナイト データ収集・採点','01:00 結果取得・統計更新'];const empty=t=>`<div class="empty">${t}</div>`;const panel=(t,c)=>`<section class="panel"><h2>${t}</h2>${c}</section>`;const taskList=()=>tasks.map(t=>`<div class="task">□ <span>${t}</span></div>`).join('');const action=(i,t,s)=>`<button class="action" onclick="go(${i})">${t}<small>${s}</small></button>`;function go(i){if(!member||!admin&&[1,5,6,7,8].includes(i))return;selectedRace=null;page=i;render();if([5,6,7].includes(i)&&admin)openAdmin();if(i===8)openHistory();if(i===4)openBack();window.scrollTo(0,0)}function render(){document.getElementById('mode').textContent=member?'ログアウト':'ログイン';document.getElementById('account-menu').hidden=!member||(admin&&![5,6,7].includes(page));const sw=document.getElementById('switchMode');sw.hidden=!authenticated;sw.textContent=admin?'閲覧者モードへ':'管理者モードへ';document.getElementById('nav').innerHTML=[[0,'レース分析'],[4,'BACK DATA'],...(admin?[[5,'管理']]:[])].map(([i,p])=>`<button class="${(i===0?[0,2,3,8]:i===5?[1,5,6,7]:[4]).includes(page)?'active':''}" onclick="go(${i})">${p}</button>`).join('');let html='';if(!member){html=panel('招待制の研究アプリです','<p>閲覧には管理者から招待されたアカウントでのログインが必要です。</p><button type="button" class="plain" onclick="document.getElementById(\'mode\').click()">ログイン</button>');}else if(selectedRace){html='<div class="page"><button type="button" class="race-back" data-race-back>‹ レース一覧に戻る</button>'+renderRaceDetail(selectedRace)+'</div>';}else if(page===0){html=`<div class="actions">${admin?'<button class="plain" onclick="go(8)">過去レース</button>':''}</div>${panel('本日の開催',renderDaily(periods[tab]))}`}else{html=views(page)} if(member&&admin&&[1,5,6,7].includes(page))html='<div class="tabs compact-sub">'+[[5,'データ管理'],[6,'運用状況'],[7,'設定']].map(([i,t])=>`<button class="${page===i?'active':''}" onclick="go(${i})">${t}</button>`).join('')+'</div>'+html; document.getElementById('content').innerHTML=html}
-const select=(label,items)=>'<label>'+label+'<select>'+items.map(x=>'<option>'+x+'</option>').join('')+'</select></label>';
-const date=()=>'<label>対象日<input type="date" value="'+new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'})+'"></label>';
-const filters=(...items)=>'<div class="filters">'+items.join('')+'</div>';
-const table=(heads)=>'<div class="tablewrap"><table><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody><tr><td colspan="'+heads.length+'">データ未接続</td></tr></tbody></table></div>';
-const stages=(items)=>items.map(x=>'<div class="stage"><span>○ '+x+'</span><span class="muted">未接続</span></div>').join('');
-const disabled=t=>'<button class="action" disabled>'+t+'（未接続）</button>';
-function views(i){let a='',b='',c='';const times=['全時間帯','モーニング・デイ','ナイター','ミッドナイト'];switch(i){
-case 1:if(!admin)return '';a=panel('収集条件',filters(date(),select('時間帯',times))+(admin?disabled('▶ データ収集開始'):''));b=panel('収集進捗',stages(['開催情報取得','出走表取得','選手詳細取得','ライン情報取得','データ検証','CSV保存']));c=panel('処理ログ',empty('実行ログ未接続'));break;
-case 2:return panel('本日の採点結果',renderDaily(periods[tab]));
-case 3:return panel('レース分析',renderDaily(periods[tab]));
-case 4:return renderStatistics();
-case 5:return renderAdmin();
-case 6:if(admin&&renderTasks)return renderTasks();a=panel('処理予定',taskList());b=panel('実行状態',stages(['データ収集','採点','結果集計']));c=panel('実行履歴',table(['開始日時','処理','状態','所要時間']));break;
-case 8:return renderHistory();
-case 7:if(admin&&renderSettings)return renderSettings();a=panel('管理者設定',empty('管理者認証済み・実行API権限は未接続'));b=panel('採点設定',empty('採点エンジン接続後に設定可能'));c=panel('連携設定',stages(['収集エンジン','採点エンジン','データ保存','公開更新']));break;
-}return '<div class="page"><h1>'+pages[i]+'</h1><div class="notice">履歴・実行機能は未接続です。'+(admin?' 管理者認証済み。実行APIは未接続です。':'')+'</div><div class="grid">'+a+b+'<div class="wide">'+c+'</div></div></div>'}
+let page=0, admin=false, authenticated=false, member=false, tab=0, selectedRace=null;
+const periods=['','day','night','midnight'];
+const empty=text=>'<p class="empty" role="status">'+text+'</p>';
+let renderAdmin=()=>empty('管理領域は未接続です。'), openAdmin=()=>{}, renderTasks, renderSettings;
+let renderStatistics=()=>empty('統計データを取得中'), openBack=()=>{};
+let renderHistory=()=>empty('過去データを取得中'), openHistory=()=>{}, modeChanged=()=>{};
+let renderDaily=()=>empty('開催データを取得中'), renderRaceDetail=renderDaily, openDaily=()=>{}, openRace=()=>{};
+const adminPages=[5,6,7,8];
+function go(next) {
+  if (!member || (!admin && adminPages.includes(next))) return;
+  page=next; selectedRace=null; render();
+  if (page===0) openDaily();
+  if (page===4) openBack();
+  if ([5,6,7].includes(page)) openAdmin();
+  if (page===8) openHistory();
+  window.scrollTo(0,0);
+}
+function render() {
+  const mode=document.getElementById('mode'), account=document.getElementById('account-menu');
+  mode.textContent=member?'ログアウト':'ログイン';
+  account.hidden=!member || (admin && !adminPages.includes(page));
+  const sw=document.getElementById('switchMode');
+  sw.hidden=!authenticated;
+  sw.textContent=admin?'閲覧者モードへ':'管理者モードへ';
+  document.getElementById('nav').innerHTML=(member?[[0,'レース分析'],[4,'BACK DATA'],...(admin?[[5,'管理']]:[])]:[])
+    .map(([i,label])=>'<button type="button" class="'+(page===i || (i===5 && adminPages.includes(page))?'active':'')+
+      '" onclick="go('+i+')">'+label+'</button>').join('');
+  let html;
+  if (!member) html='<section class="panel"><h1>招待制の研究アプリです</h1>'+
+    '<button type="button" class="plain" onclick="document.getElementById(&quot;mode&quot;).click()">ログイン</button></section>';
+  else if (selectedRace) html='<div class="page"><button type="button" class="race-back" data-race-back>‹ レース一覧に戻る</button>'+
+    renderRaceDetail(selectedRace)+'</div>';
+  else if (page===0) html=renderDaily(periods[tab]);
+  else if (page===4) html=renderStatistics();
+  else if (admin) {
+    const views={5:renderAdmin,6:renderTasks,7:renderSettings,8:renderHistory};
+    html='<div class="tabs compact-sub">'+[[5,'運用'],[6,'履歴'],[7,'設定'],[8,'個別レース検証']]
+      .map(([i,label])=>'<button type="button" class="'+(page===i?'active':'')+'" onclick="go('+i+')">'+label+'</button>').join('')+
+      '</div>'+views[page]();
+  } else html='';
+  document.getElementById('content').innerHTML=html;
+}
 render();</script><script type="module">
 import {mergeAdmin, readDaily, readInternal, readSourceDetail, today} from './daily.mjs';
+import {racePreferences, shiftDate, validRaceDay} from './race-display.mjs';
 import {raceCards, raceDetail} from './race-cards.mjs';
 import {readResults, joinHistory, historyView} from './history.mjs';
-import {collectStatistics} from './statistics.mjs';
+import {chooseResults, collectStatistics} from './statistics.mjs';
 import {backControls, backDataView, backDays, backPeriod, backSourceSwitch} from './back-data.mjs';
 import {readResearchMonth, researchMonths, researchView} from './research-stats.mjs';
 import {readAdmin, registerAdmin, approveAdmin, dashboard, soloPreview, approveSolo, tasksView, settingsView} from './admin-dashboard.mjs';
@@ -75,7 +101,7 @@ async function refreshAdmin(message='') {
   }
   render();
 }
-openAdmin = refreshAdmin;
+openAdmin = () => { if (!['ready','loading'].includes(adminStatus)) refreshAdmin(); };
 function closeSolo() {
   soloRequest = null;
   soloForm.reset();
@@ -145,6 +171,8 @@ async function writeAdmin(action, message) {
 }
 
 let statisticsEnabled = false, statisticsState = 'disabled', statisticsRequest = 0;
+const trendFilters = {};
+let backMetaOpen = false;
 let backAnchor = today(), backMode = 'week', backVersion = '', backFacts = [], backUpdated = null, policy = null;
 const statisticsCache = new Map();
 const backVisible = () => page === 4;
@@ -157,13 +185,16 @@ const researchView_ = () => researchView(researchState, backAnchor, backMode,
   researchOptions, today(), backControls(backAnchor, backMode, today(), backSourceSwitch('research')));
 renderStatistics = () => admin && researchEnabled && backSource === 'research' ? researchView_() :
   backDataView(statisticsState, backAnchor, backMode, backFacts, backVersion, policy, backUpdated, today(),
-    admin && researchEnabled ? backSourceSwitch('official') : '');
+    admin && researchEnabled ? backSourceSwitch('official') : '', {...trendFilters,metaOpen:backMetaOpen});
 
 function readStatisticsDay(day, firestore) {
   const entry = statisticsCache.get(day);
   if (entry && Date.now() - entry.at < 300000) return entry.data;
-  const data = Promise.all([readDaily(app, day, firestore),
-    readResults(app, day, firestore, {revisionAware:true})]).then(([pre,result]) => {
+  const data = readRaceDocument('daily:'+day,()=>readDaily(app, day, firestore)).then(async pre => {
+    // A result-only day has no approved rank or ticket to contribute to this view.
+    if (pre.state === 'empty') return {facts:[],timestamps:[]};
+    if (pre.state !== 'ready') return {problem:pre.state};
+    const result = await readRaceDocument('result:'+day,()=>readResults(app, day, firestore, {revisionAware:true}));
     const problem = [pre,result].find(source => !['ready','empty'].includes(source.state));
     if (problem) return {problem: problem.state};
     const timestamps = [pre,result].map(source =>
@@ -266,7 +297,8 @@ async function refreshHistory(day) {
       : Promise.resolve({state:'empty'});
     const detailRead = readSourceDetail(adminDb ?? firestore.getFirestore(app), day, adminDb ? adminSdk : firestore);
     const [pre, result, internal, detail] = await Promise.all([
-      readDaily(app, day, firestore), readResults(app, day, firestore), internalRead, detailRead]);
+      readRaceDocument('daily:'+day,()=>readDaily(app, day, firestore)),
+      readRaceDocument('result:'+day,()=>readResults(app, day, firestore,{revisionAware:true})), internalRead, detailRead]);
     if (id !== historyRequest) return;
     const problem = [pre, result, internal].find(source => !['ready','empty'].includes(source.state));
     if (problem) historyState = ['denied','missing'].includes(problem.state) ? problem.state : 'network';
@@ -281,25 +313,70 @@ async function refreshHistory(day) {
   }
   render();
 }
-let daily = {state:'loading'}, request = 0, analysisEnabled = false;
-let dailyRankFilter = 'all', dailyOrder = 'start';
+let daily = {state:'loading'}, request = 0, detailRequest = 0, analysisEnabled = false;
+let dailyDay = today(), dailyDetail = null, raceOptions = false;
+let prefs;
+try { prefs = racePreferences(JSON.parse(localStorage.getItem('kr-race-filters-v1'))); }
+catch { prefs = racePreferences(); }
+tab = prefs.tab;
+let dailyRankFilter = prefs.rank, dailyOrder = prefs.order;
+const raceCache = new Map();
 const periodsLabel = ['全時間帯','モーニング・デイ','ナイター','ミッドナイト'];
-renderDaily = period => '<div class="tabs" role="group" aria-label="時間帯">' + periodsLabel.map((label,i) =>
+function saveFilters() {
+  try { localStorage.setItem('kr-race-filters-v1', JSON.stringify(racePreferences({
+    tab, rank:dailyRankFilter, order:dailyOrder,
+  }))); } catch {}
+}
+renderDaily = period => '<form id="race-date-form" class="race-dates">' +
+  '<button type="button" class="plain" data-race-day="-1">前日</button>' +
+  '<input type="date" name="day" aria-label="開催日" value="'+dailyDay+'" min="2000-01-01" max="'+today()+'" required>' +
+  '<button type="button" class="plain" data-race-day="1"'+(dailyDay>=today()?' disabled':'')+'>翌日</button>'+
+  '<button type="button" class="plain" data-race-day="today">今日</button><button class="plain">検索</button>'+
+  '<button type="button" class="plain" data-race-day="refresh">更新</button></form>'+
+  '<details class="compact-filter" data-race-settings'+(raceOptions?' open':'')+'><summary>時間帯</summary>'+
+  '<div class="tabs" role="group" aria-label="時間帯">' + periodsLabel.map((label,i) =>
   '<button type="button" data-period-index="' + i + '" aria-pressed="' + (tab === i) + '">' + label + '</button>').join('') +
-  '</div>' + raceCards(daily, period, analysisEnabled, admin, dailyRankFilter, dailyOrder);
-renderRaceDetail = key => raceDetail(page === 8 && admin ? historyDaily : daily, key, analysisEnabled, admin);
+  '</div></details>' + raceCards(daily, period, analysisEnabled, admin, dailyRankFilter, dailyOrder, raceOptions);
+renderRaceDetail = key => raceDetail(page === 8 && admin ? historyDaily : dailyDetail ?? daily, key, analysisEnabled, admin);
+openDaily = () => refreshDaily(dailyDay);
+openRace = async key => {
+  if (!admin || page !== 0) return;
+  const token = ++detailRequest, source = daily, day = dailyDay;
+  try {
+    const firestore = await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js');
+    if (token !== detailRequest || !admin || selectedRace !== key) return;
+    const db = adminDb ?? firestore.getFirestore(app), sdk = adminDb ? adminSdk : firestore;
+    const detail = await readRaceDocument('source:'+day, () => readSourceDetail(db, day, sdk));
+    if (token !== detailRequest || !admin || selectedRace !== key || page !== 0) return;
+    dailyDetail = mergeAdmin(source, source.internal ?? {state:'empty'}, detail);
+    render();
+    document.querySelector('#content h1')?.focus({preventScroll:true});
+  } catch { /* Keep available analysis when source detail cannot be read. */ }
+};
 modeChanged = () => {
-  ++historyRequest;
-  historyState = 'disabled'; historyDaily = {state:'empty'}; historyRows = []; selectedRace = null;
-  if (!admin && ['outside','unscored'].includes(dailyRankFilter)) dailyRankFilter = 'all';
-  refreshDaily(app);
+  ++historyRequest; ++researchRequest; ++request; ++detailRequest;
+  statisticsCache.clear(); ++statisticsRequest; backFacts=[]; daily={state:'loading'};
+  raceCache.clear(); researchCache.clear(); backSource='official'; dailyDetail=null;
+  historyState='disabled'; historyDaily={state:'empty'}; historyRows=[]; selectedRace=null;
+  if (!admin && ['outside','unscored'].includes(dailyRankFilter)) dailyRankFilter='all';
+  if (page===0) openDaily();
 };
 
 const content = document.getElementById('content');
 content.addEventListener('input', event => {
   if (event.target.matches('#history-search input[name=race_date]')) historyDraftDay = event.target.value;
 });
+content.addEventListener('toggle', event => {
+  if (event.target.matches('[data-back-meta]') && event.target.isConnected) backMetaOpen=event.target.open;
+  if (event.target.matches('[data-trend-filters]') && event.target.isConnected) trendFilters.expanded = event.target.open;
+  if (event.target.matches('[data-race-settings]') && event.target.isConnected) raceOptions = event.target.open;
+}, true);
 content.addEventListener('submit', event => {
+  if (event.target.id === 'race-date-form') {
+    event.preventDefault();
+    navigateRaceDay(new FormData(event.target).get('day'));
+    return;
+  }
   if (event.target.matches('.admin-register')) {
     event.preventDefault();
     const form=event.target;
@@ -329,6 +406,7 @@ content.addEventListener('submit', event => {
 content.addEventListener('change', event => {
   if (event.target.matches('[data-race-order]')) {
     dailyOrder = event.target.value;
+    raceOptions = true; saveFilters();
     render();
     content.querySelector('[data-race-order]')?.focus();
   }
@@ -338,6 +416,11 @@ content.addEventListener('change', event => {
     render();
     content.querySelector(key === 'condition' ? '[data-research-condition]' : '[data-research-purchase]')?.focus();
   }
+  if (event.target.matches('[data-trend]')) {
+    const field=event.target.dataset.trend;
+    trendFilters[field]=event.target.value; render();
+    content.querySelector('[data-trend="'+field+'"]')?.focus();
+  }
   if (event.target.matches('[data-back-version]')) {
     backVersion = event.target.value;
     render();
@@ -345,9 +428,17 @@ content.addEventListener('change', event => {
   }
 });
 content.addEventListener('click', event => {
+  const dateButton = event.target.closest('[data-race-day]');
+  if (dateButton) {
+    const action = dateButton.dataset.raceDay;
+    navigateRaceDay(action === 'refresh' ? dailyDay : action === 'today' ? today() : shiftDate(dailyDay, Number(action)),
+                    action === 'refresh');
+    return;
+  }
   const periodButton = event.target.closest('[data-period-index]');
   if (periodButton) {
     tab = Number(periodButton.dataset.periodIndex);
+    raceOptions = true; saveFilters();
     render();
     content.querySelector('[data-period-index="' + tab + '"]')?.focus();
     return;
@@ -378,7 +469,7 @@ content.addEventListener('click', event => {
   if (rankButton) {
     const next = rankButton.dataset.rankFilter;
     if (['all','SS','S','A','B',...(admin ? ['outside','unscored'] : [])].includes(next)) {
-      dailyRankFilter = next;
+      dailyRankFilter = next; saveFilters();
       render();
       [...content.querySelectorAll('[data-rank-filter]')].find(button => button.dataset.rankFilter === next)?.focus();
     }
@@ -388,39 +479,65 @@ content.addEventListener('click', event => {
   if (!button) return;
   if (button.hasAttribute('data-race-back')) {
     const previous = selectedRace;
-    selectedRace = null;
+    selectedRace = null; dailyDetail=null; ++detailRequest;
     render();
     [...content.querySelectorAll('[data-race]')].find(link => link.dataset.race === previous)?.focus();
     return;
   }
   if (page === 8 && !admin) return;
-  selectedRace = button.dataset.race;
+  selectedRace = button.dataset.race; dailyDetail=null;
+  openRace(selectedRace);
   render();
   window.scrollTo(0, 0);
   content.querySelector('h1')?.focus({preventScroll:true});
 });
-async function refreshDaily(app) {
-  const id = ++request;
-  daily = {state:'loading'};
-  render();
-  try {
-    const firestore = await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js');
-    let result = await readDaily(app, today(), firestore);
-    // Administrators read the internal document with every race, when the admin database is connected.
-    if (admin) {
-      const db = adminDb ?? firestore.getFirestore(app), sdk = adminDb ? adminSdk : firestore;
-      // Approved races keep their analysis; every other race comes from the internal document;
-      // rider figures and line forecasts come from the administrator-only source detail.
-      const [internal, detail] = await Promise.all([readInternal(db, today(), sdk), readSourceDetail(db, today(), sdk)]);
-      result = mergeAdmin(result, internal, detail);
-    }
-    if (id !== request) return;
-    daily = result;
-  } catch {
-    if (id !== request) return;
-    daily = {state:'network'};
+function navigateRaceDay(day, force=false) {
+  if (!validRaceDay(day)) return;
+  dailyDay=day; selectedRace=null; dailyDetail=null; ++detailRequest;
+  if (force) {
+    for (const prefix of ['daily','internal','source','result']) raceCache.delete(prefix+':'+day);
+    statisticsCache.delete(day);
+    daily = {state:'loading'};
   }
-  render();
+  refreshDaily(day);
+}
+function readRaceDocument(key, load) {
+  const cached=raceCache.get(key);
+  if (cached && Date.now()-cached.at<120000) return cached.promise;
+  const promise=Promise.resolve().then(load);
+  const entry={at:Date.now(),promise};
+  raceCache.set(key,entry);
+  if (raceCache.size>128) raceCache.delete(raceCache.keys().next().value);
+  const discard=()=>{ if (raceCache.get(key)===entry) raceCache.delete(key); };
+  promise.then(result=>{ if (!['ready','empty'].includes(result.state)) discard(); },discard);
+  return promise;
+}
+async function refreshDaily(day) {
+  if (!member) return;
+  const id=++request, isAdmin=admin;
+  if (daily.day!==day) { daily={state:'loading',day}; if (page===0) render(); }
+  try {
+    const firestore=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js');
+    if (id!==request || !member) return;
+    const db=adminDb ?? firestore.getFirestore(app), sdk=adminDb ? adminSdk : firestore;
+    const [pre,internal]=await Promise.all([
+      readRaceDocument('daily:'+day,()=>readDaily(app,day,firestore)),
+      isAdmin ? readRaceDocument('internal:'+day,()=>readInternal(db,day,sdk)) : null,
+    ]);
+    if (id!==request) return;
+    daily={...(internal ? mergeAdmin(pre,internal) : pre),day,internal};
+    if (page===0) render();
+    if (!resultsEnabled || daily.state!=='ready') return;
+    const result=await readRaceDocument('result:'+day,()=>readResults(app,day,firestore,{revisionAware:true}));
+    if (id!==request || result.state!=='ready') return;
+    daily={...daily,resultStates:new Map(chooseResults(result.races).map(race=>[
+      race.venue_code+'/'+race.race_number,race.status]))};
+    if (page===0 && !selectedRace) render();
+  } catch {
+    if (id!==request) return;
+    daily={state:'network',day};
+    if (page===0) render();
+  }
 }
 
 const dialog=document.getElementById('login'),status=document.getElementById('authStatus'),form=document.getElementById('loginForm');let app,auth,signIn,signOut;
@@ -461,7 +578,7 @@ m.onAuthStateChanged(auth,async user=>{
   authenticated=false;
   admin=false;
   member=false;
-  ++request;daily={state:'loading'};
+  ++request;++detailRequest;++researchRequest;raceCache.clear();researchCache.clear();backSource='official';dailyDetail=null;daily={state:'loading'};
   ++statisticsRequest;statisticsCache.clear();backFacts=[];
   ++historyRequest;historyDaily={state:'empty'};historyRows=[];
   render();
@@ -482,6 +599,6 @@ m.onAuthStateChanged(auth,async user=>{
   soloAllowed=allowed&&demoAdmin&&soloClaim&&cfg.soloEmulatorRehearsal===true;
   admin=authenticated;
   adminUid=allowed?user.uid:null;
-  adminUser=allowed&&demoAdmin?user:null;++statisticsRequest;statisticsState=statisticsEnabled?'idle':'disabled';backFacts=[];++historyRequest;historyState='disabled';historyRows=[];if(!admin&&[1,5,6,7,8].includes(page))page=0;if(member){refreshDaily(app);if([5,6,7].includes(page)&&admin)openAdmin();if(page===8&&admin)openHistory();if(backVisible())openBack();}else{page=0;selectedRace=null;render();}if(member){dialog.close();status.textContent='';}else if(user){status.textContent='閲覧権限がありません（招待制）。';await signOut(auth);}});
+  adminUser=allowed&&demoAdmin?user:null;++statisticsRequest;statisticsState=statisticsEnabled?'idle':'disabled';backFacts=[];++historyRequest;historyState='disabled';historyRows=[];if(!admin&&[1,5,6,7,8].includes(page))page=0;if(member){if(page===0)openDaily();else render();if([5,6,7].includes(page)&&admin)openAdmin();if(page===8&&admin)openHistory();if(backVisible())openBack();}else{page=0;selectedRace=null;render();}if(member){dialog.close();status.textContent='';}else if(user){status.textContent='閲覧権限がありません（招待制）。';await signOut(auth);}});
 }catch{status.textContent='Firebase設定が未完了です。';daily={state:'error'};render();}
 </script></body></html>

@@ -289,23 +289,48 @@ function connectionRows(ops) {
     ["バンク補正バージョン（取得済み）", versions.available]];
 }
 
+const disclosure = (title, html) => '<details class="panel admin-disclosure"><summary>'+title+'</summary>'+html+'</details>';
+
+function health(state, unreadable) {
+  if (["ok","success","connected"].includes(state)) return ["good","正常"];
+  if (["running","in_progress"].includes(state)) return ["waiting","処理中"];
+  if (["failed","failure","partial","cancelled","unavailable"].includes(state)) return ["bad","異常"];
+  if (state === "skipped" || state === "not_attempted" || (!state && !unreadable)) return ["neutral","未実行"];
+  return ["neutral","未確認"];
+}
+
 function productionDashboard(data, uid, message, solo, writable) {
   const ops = data.operations;
   const runs = runsOf(ops);
-  const header = '<h1>管理者ダッシュボード</h1><p class="notice">' + scheduleText(ops) + '</p>';
-  const unreadable = ops?.schema === "unreadable" || (ops && ops.schema !== "operations_v1");
-  return header + '<button type="button" class="plain" data-admin-refresh>更新</button>' +
+  const unreadable = ops?.schema !== "operations_v1";
+  const pre = runs.find(run=>run.mode === "prerace");
+  const settled = runs.find(run=>run.mode === "results");
+  const stage = (run, path) => items(run?.stages).find(item=>item.stage===path)?.state;
+  const parts = [
+    ["データ収集", stage(pre,"collect") ?? (pre?.collection ? pre.result : null), pre],
+    ["スコアリング", stage(pre,"prerace/score"), pre],
+    ["結果収集", stage(settled,"collect") ?? settled?.result, settled],
+    ["統計集計", runs.find(run=>stage(run,"statistics")) ? stage(runs.find(run=>stage(run,"statistics")),"statistics") : "unknown", null],
+    ["データベース", runs.find(run=>run.firebase?.status)?.firebase?.status ?? "unknown", null],
+  ];
+  const overview = '<div class="health-grid">'+parts.map(([title,state,run])=>{
+    const [tone,caption]=health(state,unreadable);
+    return '<div class="health-item"><strong>'+title+'</strong><span class="run-badge run-'+tone+'">'+caption+'</span>'+
+      (run ? '<small>'+displayTime(run.finished_at)+'</small>' : '')+'</div>';
+  }).join("")+'</div>';
+  return '<section class="panel"><div class="admin-heading"><h1>運用状況</h1>'+
+    '<button type="button" class="plain" data-admin-refresh>更新</button></div>'+overview+'</section>'+
     (message ? '<p role="status" class="notice">' + message + '</p>' : '') +
-    (unreadable ? '<p role="status" class="notice">実行記録を読み取れません。</p>' : '') +
-    panel("最新の実行結果（朝・昼・夜・月次・補完）", '<p class="muted">最終更新 ' + displayTime(ops?.updated_at ?? null) + '</p>' +
-      (runs.length ? metricsTable(latestRuns(ops)) : '<p class="muted">実行記録なし（本番実行後に表示されます）</p>')) +
-    panel("処理進捗（最新の実行）", runs.length ? '<p class="muted">' + pick(runLabels, runs[0].label) + ' ｜ 対象日 ' +
-      day(runs[0].target_date) + '</p>' + stagesTable(runs[0]) : '<p class="muted">未取得</p>') +
-    panel("実行履歴", runs.length ? historyTable(ops) : '<p class="muted">未取得</p>') +
-    panel("エラー履歴", runs.length ? errorsTable(ops) : '<p class="muted">未取得</p>') +
-    panel("接続状況", table(["接続先", "状態"], connectionRows(ops))) +
-    ledger("corrections", data.ledgers.corrections, uid, solo, writable) +
-    ledger("policies", data.ledgers.policies, uid, solo, writable);
+    (ops && unreadable ? '<p role="status" class="notice">実行記録を読み取れません。</p>' : '') +
+    disclosure("次回予定・接続状況", '<p>'+scheduleText(ops)+'</p>'+
+      '<p class="muted">設定上の時刻（JST）。実際の起動時刻は実行履歴で確認できます。</p>'+
+      '<ul>'+scheduleRows.map(([,caption])=>'<li>'+caption+'</li>').join("")+'</ul>'+
+      table(["接続先","状態"],connectionRows(ops)))+
+    disclosure("処理件数・所要時間",'<p class="muted">最終更新 '+displayTime(ops?.updated_at ?? null)+'</p>'+
+      (runs.length ? metricsTable(latestRuns(ops))+stagesTable(runs[0]) : '<p class="muted">実行記録なし</p>'))+
+    disclosure("実行履歴・エラー履歴",runs.length ? historyTable(ops)+errorsTable(ops) : '<p class="muted">実行記録なし</p>')+
+    disclosure("結果訂正・仮想購入条件", ledger("corrections", data.ledgers.corrections, uid, solo, writable)+
+      ledger("policies", data.ledgers.policies, uid, solo, writable));
 }
 
 // Page layout shared with the other pages of index.html (title, notice, two panels and a wide panel).

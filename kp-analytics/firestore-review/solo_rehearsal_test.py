@@ -96,11 +96,11 @@ class SoloRehearsal(unittest.TestCase):
         case = ui_test.UI()
         try:
             page = case.open_app(admin_bridge=author.bridge, solo_auth_time=author.auth_time)
-            page.locator("#mode").click()
+            page.locator("#content").get_by_role("button", name="ログイン", exact=True).click()
             page.locator("#email").fill("solo@example.test")
             page.locator("#password").fill("stub-password")
             page.locator("#loginForm button[type=submit]").click()
-            page.locator("#nav").get_by_role("button", name="データ管理").click()
+            page.locator("#nav").get_by_role("button", name="管理", exact=True).click()
             page.locator(f'button[data-admin-solo="{identity}"]').click()
             dialog = page.locator("#solo-confirm")
             ui_test.expect(dialog).to_be_visible()

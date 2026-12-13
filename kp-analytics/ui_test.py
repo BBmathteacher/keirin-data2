@@ -184,10 +184,10 @@ class UI(unittest.TestCase):
                 page = self.open_app([CARD], width=width, analysis=True)
                 row = page.locator(".race-card")
                 expect(row).to_have_count(1)
-                expect(row.get_by_text("0", exact=True)).to_be_visible()
+                expect(row.get_by_text("0", exact=True)).to_have_count(0)
                 expect(row.get_by_role("img", name="A 評価スタンプ")).to_be_visible()
-                expect(row).to_contain_text("09:00")
-                expect(row).to_contain_text("09:05")
+                expect(row).not_to_contain_text("09:00")
+                expect(row).not_to_contain_text("09:05")
                 expect(row).to_contain_text("10:40")
                 self.assertTrue(page.locator(".banner").evaluate("(img) => img.complete && img.naturalWidth > 0"))
                 self.assertTrue(page.evaluate("document.documentElement.scrollWidth === innerWidth"))
@@ -208,6 +208,7 @@ class UI(unittest.TestCase):
                     page.screenshot(path=Path(os.environ["KR_UI_CAPTURES"]) / f"{name}-detail-fixture.png", full_page=True)
                 page.get_by_role("button", name="レース一覧に戻る").click()
                 expect(row.get_by_role("button", name="詳細分析")).to_be_focused()
+                page.locator("[data-race-settings] summary").first.click()
                 page.get_by_role("button", name="ナイター", exact=True).click()
                 expect(page.get_by_text("該当する時間帯の登録データなし")).to_be_visible()
 
@@ -217,6 +218,7 @@ class UI(unittest.TestCase):
         night = CARD | {"race_number": 9, "period": "night",
                         "scoring": FORMAL["scoring"] | {"rank":"B"}}
         page = self.open_app([CARD, slower, night], width=390, analysis=True)
+        page.locator("[data-race-settings] summary").first.click()
         page.locator('[data-period-index="1"]').click()
         expect(page.locator('[data-rank-filter="A"]')).to_contain_text("2件")
         expect(page.locator('[data-rank-filter="B"]')).to_contain_text("0件")
@@ -233,6 +235,31 @@ class UI(unittest.TestCase):
         expect(page.locator(".race-card").first).to_contain_text("8R")
         expect(page.locator('[data-rank-filter="unscored"]')).to_have_count(0)
 
+    def test_race_date_cache_refresh_and_saved_preferences(self):
+        calls = []
+        def read(collection, day):
+            calls.append((collection, day))
+            if collection == "kr_analytics_daily_v1":
+                return dict(schema_version="1", publication_status="approved_official_v1",
+                            race_date=day, races=[CARD])
+            return None
+        page = self.open_app(analysis=True, history_reader=read)
+        expect(page.locator(".race-card")).to_have_count(1)
+        page.locator('[data-rank-filter="A"]').click()
+        page.locator('[data-race-day="-1"]').click()
+        expect(page.get_by_label("開催日")).to_have_value("2026-12-04")
+        expect(page.locator(".race-card")).to_have_count(1)
+        page.locator('[data-race-day="1"]').click()
+        expect(page.locator(".race-card")).to_have_count(1)
+        self.assertEqual(calls.count(("kr_analytics_daily_v1","2026-12-05")),1)
+        page.locator('[data-race-day="refresh"]').click()
+        expect(page.locator(".race-card")).to_have_count(1)
+        self.assertEqual(calls.count(("kr_analytics_daily_v1","2026-12-05")),2)
+        page.reload()
+        expect(page.locator('[data-rank-filter="A"]')).to_have_attribute("aria-pressed","true")
+        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('kr-race-filters-v1'))"),
+                         {"rank":"A","tab":0,"order":"start"})
+
     def test_back_data_period_navigation_and_access(self):
         for width, name in [(1280, "desktop"), (768, "tablet"), (390, "mobile")]:
             calls = []
@@ -248,7 +275,7 @@ class UI(unittest.TestCase):
             page = self.open_app(width=width, analysis=True, statistics=True, history_reader=read)
             expect(page.locator('#nav').get_by_text("個別レース検証")).to_have_count(0)
             page.locator('#nav').get_by_text("BACK DATA").click()
-            expect(page.locator(".back-card")).to_have_count(4)
+            expect(page.locator(".back-card")).to_have_count(1)
             expect(page.locator(".back-card.rank-a")).to_contain_text("対象レース数1")
             self.assertTrue(page.evaluate("document.documentElement.scrollWidth === innerWidth"))
             if os.environ.get("KR_UI_CAPTURES"):
@@ -261,7 +288,7 @@ class UI(unittest.TestCase):
             self.assertEqual(calls.count(("kr_analytics_results_v1", "2026-12-05")), 1)
             page.locator('[data-back-period="month"]').click()
             expect(page.get_by_text("2026-12-01 〜 2026-12-31")).to_be_visible()
-            expect(page.locator(".back-card")).to_have_count(4)
+            expect(page.locator(".back-card")).to_have_count(1)
 
     def test_read_states(self):
         for races, code, message in [
@@ -309,7 +336,7 @@ class UI(unittest.TestCase):
                     "rgb(242, 134, 49)", "rgb(243, 163, 192)", "rgb(100, 43, 147)"]
         for n, color in enumerate(expected, start=1):
             expect(page.locator(f".race-detail .car-{n}").first).to_have_css("background-color", color)
-        page.get_by_role("button", name="ホームに戻る").click()
+        page.get_by_role("button", name="レース分析に戻る").click()
         expect(page.locator(".race-card")).to_have_count(4)
 
     def test_anonymous_sees_only_the_login_gate(self):
@@ -317,12 +344,13 @@ class UI(unittest.TestCase):
         expect(page.get_by_text("招待制の研究アプリです")).to_be_visible()
         expect(page.locator(".race-card")).to_have_count(0)
         expect(page.get_by_text("本日の開催", exact=True)).to_have_count(0)
-        page.locator("#mode").click()
+        page.locator("#content").get_by_role("button", name="ログイン", exact=True).click()
         page.locator("#email").fill("invited@example.test")
         page.locator("#password").fill("stub-password")
         page.locator("#loginForm button[type=submit]").click()
         expect(page.locator(".race-card")).to_have_count(1)
         expect(page.locator("#switchMode")).to_be_hidden()
+        page.locator("#account-menu summary").click()
         page.locator("#mode").click()
         expect(page.locator(".race-card")).to_have_count(0)
         expect(page.get_by_text("招待制の研究アプリです")).to_be_visible()
@@ -330,8 +358,8 @@ class UI(unittest.TestCase):
     def test_viewer_admin_navigation_and_banner(self):
         page = self.open_app(user=None)
         nav = page.locator("#nav")
-        expect(nav.get_by_role("button", name="データ管理")).to_have_count(0)
-        page.locator("#mode").click()
+        expect(nav.get_by_role("button", name="管理", exact=True)).to_have_count(0)
+        page.locator("#content").get_by_role("button", name="ログイン", exact=True).click()
         expect(page.locator("#login")).to_be_visible()
         page.locator("#email").fill("viewer@example.test")
         page.locator("#password").fill("stub-password")
@@ -340,16 +368,18 @@ class UI(unittest.TestCase):
         page.locator("#email").fill("administrator@example.test")
         page.locator("#password").fill("stub-password")
         page.locator("#loginForm button[type=submit]").click()
-        expect(nav.get_by_role("button", name="データ管理")).to_be_visible()
-        nav.get_by_role("button", name="データ管理").click()
+        expect(nav.get_by_role("button", name="管理", exact=True)).to_be_visible()
+        nav.get_by_role("button", name="管理", exact=True).click()
         page.locator(".banner").click()
-        expect(page.get_by_text("本日の開催", exact=True)).to_be_visible()
+        expect(page.locator("#race-date-form")).to_be_visible()
+        page.locator("#account-menu summary").click()
         page.locator("#switchMode").click()
-        expect(nav.get_by_role("button", name="データ管理")).to_have_count(0)
+        expect(nav.get_by_role("button", name="管理", exact=True)).to_have_count(0)
         page.locator("#switchMode").click()
-        expect(nav.get_by_role("button", name="データ管理")).to_be_visible()
+        expect(nav.get_by_role("button", name="管理", exact=True)).to_be_visible()
+        nav.get_by_role("button", name="管理", exact=True).click()
         page.locator("#mode").click()
-        expect(nav.get_by_role("button", name="データ管理")).to_have_count(0)
+        expect(nav.get_by_role("button", name="管理", exact=True)).to_have_count(0)
 
     def test_production_admin_reads_run_records_read_only(self):
         """Production (no Emulator): the administrator reads kr_admin_v1 and the pages show the stored runs."""
@@ -378,17 +408,20 @@ class UI(unittest.TestCase):
 
         page = self.open_app([CARD], analysis=True, user="test-admin", production_admin=bridge)
         nav = page.locator("#nav")
-        nav.get_by_role("button", name="データ管理").click()
+        nav.get_by_role("button", name="管理", exact=True).click()
         content = page.locator("#content")
+        expect(content.get_by_role("heading",name="運用状況")).to_be_visible()
+        content.get_by_text("次回予定・接続状況",exact=True).click()
+        content.get_by_text("処理件数・所要時間",exact=True).click()
         expect(content).to_contain_text("自動スケジュール：日次 無効")
         expect(content.locator("tr", has_text="収集対象レース数")).to_contain_text("20")
         expect(content.locator("tr", has_text="ランク別 ランク外")).to_contain_text("14")
         expect(content.locator("form.admin-register")).to_have_count(0)
-        nav.get_by_role("button", name="タスク管理").click()
+        content.get_by_role("button", name="履歴", exact=True).click()
         expect(content.get_by_role("heading", name="タスク管理")).to_be_visible()
         expect(content.locator("tr", has_text="朝（モーニング・デイ）")).to_contain_text("2026-12-05")
         expect(content).not_to_contain_text("データ未接続")
-        nav.get_by_role("button", name="システム設定").click()
+        content.get_by_role("button", name="設定", exact=True).click()
         expect(content.locator("tr", has_text="採点バージョン")).to_contain_text("Ver.3.0")
         expect(content.locator("tr", has_text="KR_DAILY_SCHEDULE_ENABLED")).to_contain_text("無効")
         self.assertIn("kr_admin_v1/operations", reads)
@@ -449,7 +482,7 @@ class UI(unittest.TestCase):
         content.locator('[data-back-move="-1"]').click()
         expect(content).to_contain_text("この期間の研究データなし")
         content.locator('[data-back-source="official"]').click()
-        expect(content.locator(".back-card")).to_have_count(4)
+        expect(content.locator(".back-card")).to_have_count(0)
         expect(content).not_to_contain_text("研究データ（事後取得・遡及採点）")
         self.assertIn("kr_admin_v1/research_stats/months/2026-12", reads)
         self.assertTrue(all(p.startswith("kr_admin_v1/research_stats/months/") or p.startswith("kr_admin_v1/operations")
@@ -463,7 +496,7 @@ class UI(unittest.TestCase):
         expect(page.locator("[data-back-source]")).to_have_count(0)
         page = self.open_app(analysis=True, statistics=True, history_reader=lambda c, d: None, research=True)
         page.locator("#nav").get_by_text("BACK DATA").click()
-        expect(page.locator(".back-card")).to_have_count(4)
+        expect(page.get_by_text("この期間の対象データなし")).to_be_visible()
         expect(page.locator("[data-back-source]")).to_have_count(0)
 
 

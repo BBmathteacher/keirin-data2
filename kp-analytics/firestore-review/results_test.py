@@ -125,7 +125,8 @@ class Results(unittest.TestCase):
                     try:
                         page = case.open_app(analysis=True, width=width, history_reader=load, user="test-admin",
                                              production_admin=lambda path, body: None)
-                        page.locator("#nav").get_by_role("button", name="個別レース検証").click()
+                        page.locator("#nav").get_by_role("button", name="管理", exact=True).click()
+                        page.locator("#content").get_by_role("button", name="個別レース検証").click()
                         page.get_by_label("開催日").fill(DAY)
                         page.get_by_role("button", name="検索", exact=True).click()
                         rows = page.locator(".history-race")

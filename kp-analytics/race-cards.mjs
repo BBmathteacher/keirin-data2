@@ -1,3 +1,4 @@
+import {modelName, raceState} from "./race-display.mjs";
 import {escape, isPublicRace, labels, officialScore, sortedRaces, text, time} from "./daily.mjs";
 
 const empty = message => '<p class="empty" role="status">' + message + '</p>';
@@ -26,7 +27,7 @@ function stamp(rank) {
   const label = valid ? rank : rank === "ランク外" ? "ランク外" : "未採点";
   const kind = valid ? rank.toLowerCase() : rank === "ランク外" ? "outside" : "unscored";
   return '<span class="rank-mark rank-' + kind + '">' +
-    (valid ? '<img class="race-stamp" src="assets/rank-' + kind + '.png" alt="' + rank + ' 評価スタンプ">' : '') +
+    (valid ? '<img class="race-stamp" src="assets/rank-' + kind + '.webp" alt="' + rank + ' 評価スタンプ">' : '') +
     '<strong>' + label + '</strong></span>';
 }
 
@@ -45,6 +46,21 @@ function tickets(analysis) {
       ? '<span class="car-group">' + ticket.cars.map(car).join("") + '</span>' : "欠損"));
 }
 
+function compactTickets(analysis) {
+  const selected = Array.isArray(analysis.tickets) ? analysis.tickets : [];
+  const pairKey = ticket => Array.isArray(ticket?.cars) && ticket.cars.length === 2 &&
+    ticket.cars.every(carValid) && ticket.cars[0] !== ticket.cars[1]
+    ? [...ticket.cars].sort((a,b) => a-b).join("/") : null;
+  const items = selected.flatMap(ticket => {
+    const key = pairKey(ticket);
+    if (!key || !["ワイド","2車複"].includes(ticket.kind)) return [ticket];
+    const paired = selected.some(other => other.kind === (ticket.kind === "ワイド" ? "2車複" : "ワイド") &&
+      pairKey(other) === key);
+    return !paired ? [ticket] : ticket.kind === "ワイド" ? [{...ticket, kind:"ワイド・二車複"}] : [];
+  });
+  return tickets({tickets:items});
+}
+
 function overview(race, score, analysis) {
   return facts([
     ["発走予定", time(race.scheduled_start_at)],
@@ -61,7 +77,7 @@ function publicationMeta(data) {
   return '<p class="muted publication-meta" role="status">データ状態：公開済み ／ 最終更新日時：' + updated + '</p>';
 }
 
-export function raceCards(data, period, enabled, showAll = false, rankFilter = "all", order = "start") {
+export function raceCards(data, period, enabled, showAll = false, rankFilter = "all", order = "start", optionsOpen = false) {
   if (data.state !== "ready") return empty(labels[data.state]);
   // Viewers see SS/S/A/B only; administrators also see rank-outside and unscored races.
   const visible = sortedRaces(data.races, period).filter(race => showAll || isPublicRace(race));
@@ -91,14 +107,20 @@ export function raceCards(data, period, enabled, showAll = false, rankFilter = "
       '" data-rank-filter="' + key + '" aria-pressed="' + (selected === key) + '">' +
       '<strong>' + label + '</strong><small>' + visible.filter(race => key === "all" || category(race) === key).length +
       '件</small></button>').join("") + '</div><p class="muted" role="status">' + races.length + '件表示</p>';
-  if (!races.length) return publicationMeta(data) + controls + sorting + empty(!visible.length ? "該当する時間帯の登録データなし" : "該当するランクの登録データなし");
-  return '<details class="compact-filter"><summary>更新情報・並び替え</summary>' + publicationMeta(data) + sorting + '</details>' + controls + '<div class="race-cards">' + races.map(race => {
+  const settings = '<details class="compact-filter" data-race-settings' + (optionsOpen ? ' open' : '') +
+    '><summary>更新情報・並び替え</summary>' + publicationMeta(data) + sorting + '</details>';
+  if (!races.length) return settings + controls + empty(!visible.length ? "該当する時間帯の登録データなし" : "該当するランクの登録データなし");
+  return settings + controls + '<div class="race-cards">' + races.map(race => {
     const score = officialScore(race);
     const analysis = approvedAnalysis(race, score, enabled);
+    const shown = analysis ?? (showAll && race.scoring?.status === "internal_scored" ? race.analysis : null);
+    const [state, caption] = raceState(race.scheduled_start_at, data.resultStates?.get(raceKey(race)));
+    const scheduled = time(race.scheduled_start_at).match(/\d{2}:\d{2}/)?.[0] ?? "時刻未取得";
     return '<article class="race-card"><header class="race-heading"><div><p class="race-venue">' +
       text(race.venue_name) + ' · ' + text(race.grade) + '</p><h3>' + race.race_number + 'R</h3></div><div class="race-rank">' +
-      stamp(score.rank) + '</div></header>' + facts([["発走予定", time(race.scheduled_start_at)], ...(analysis ? [["100点換算", normalized(analysis)], ["採用モデル", model(analysis)]] : [["元スコア", value(score.score)]])]) +
-      (analysis ? '<div class="race-tickets"><strong>券種・買い目</strong>' + tickets(analysis) + '</div>' : '') +
+      stamp(score.rank) + '</div></header><p class="race-state state-' + state + '">' + scheduled + ' · ' + caption +
+      '</p>' + (shown ? facts([["100点換算", normalized(shown)], ["採用モデル", text(modelName(shown.model?.name))]]) : '') +
+      (analysis ? '<div class="race-tickets"><strong>券種・買い目</strong>' + compactTickets(analysis) + '</div>' : '') +
       '<button type="button" class="race-open" data-race="' + raceKey(race) + '">詳細分析 <span aria-hidden="true">›</span></button></article>';
   }).join("") + '</div>';
 }
