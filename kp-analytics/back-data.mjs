@@ -1,10 +1,7 @@
 import {escape, time} from "./daily.mjs";
-import {backDataSummary, dateRange, periodKey, policyReady, RANKS} from "./statistics.mjs";
+import {backDataSummary, backTrend, dateRange, periodKey, policyReady, RANKS} from "./statistics.mjs";
 
-const models = {
-  challenge: "A級チャレンジ", a12_escape: "A級1・2班 逃げ", a12_makuri: "A級1・2班 捲り",
-  a12_sashi: "A級1・2班 差し", s_escape: "S級 逃げ", s_makuri: "S級 捲り", s_sashi: "S級 差し",
-};
+import {modelNames as models} from "./race-display.mjs";
 const add = (day, count) => new Date(Date.parse(day + "T00:00:00Z") + count * 86400000).toISOString().slice(0, 10);
 
 export function backPeriod(anchor, period, offset = 0) {
@@ -33,7 +30,7 @@ const names = {"ワイド": "ワイド", "2車複": "二車複"};
 export function backControls(anchor, period, today, source = "") {
   const current = backPeriod(anchor, period);
   const label = period === "week" ? "週" : "月";
-  return '<header class="back-head"><div><h1>BACK DATA</h1><p>ランク別成績・精度検証</p></div></header>' + source +
+  return source +
     '<div class="back-controls"><div class="tabs" role="group" aria-label="集計期間">' +
     [["week","週間"],["month","月間"]].map(([key, text]) =>
       '<button type="button" data-back-period="' + key + '" aria-pressed="' + (key === period) + '">' + text + '</button>').join("") +
@@ -49,7 +46,7 @@ export function backSourceSwitch(source) {
     '</div>';
 }
 
-export function backDataView(state, anchor, period, facts, version, policy, updated, today, source = "") {
+export function backDataView(state, anchor, period, facts, version, policy, updated, today, source = "", trend = {}) {
   const current = backPeriod(anchor, period), previous = backPeriod(anchor, period, -1);
   const label = period === "week" ? "週" : "月";
   const controls = backControls(anchor, period, today, source);
@@ -73,10 +70,10 @@ export function backDataView(state, anchor, period, facts, version, policy, upda
     '<div class="back-rates"><div>的中率<strong>' + pct(row.hitRate) + '</strong></div><div>回収率<strong>' +
     pct(row.returnRate) + '</strong></div></div><p class="muted">前' + label + '比　的中率 ' +
     delta(row.hitRate, prior.hitRate) + ' ／ 回収率 ' + delta(row.returnRate, prior.returnRate) + '</p>' +
-    '<dl class="back-counts">' + [["対象レース数",row.races],["判定済み券数",row.eligible],["的中券数",row.hits],
+    '<details><summary>集計内訳</summary><dl class="back-counts">' + [["対象レース数",row.races],["判定済み券数",row.eligible],["的中券数",row.hits],
       ["仮想購入金額",yen(row.wager)],["払戻金額",yen(row.returned)],
       ["収支",yen(row.wager == null ? null : row.returned - row.wager)]].map(([key,value]) =>
-      '<div><dt>' + key + '</dt><dd>' + value + '</dd></div>').join("") + '</dl>' +
+      '<div><dt>' + key + '</dt><dd>' + value + '</dd></div>').join("") + '</dl></details>' +
     '<details><summary>券種別成績</summary>' + row.tickets.map(ticket =>
       '<p><strong>' + names[ticket.kind] + '</strong>　' + ticket.hits + ' / ' + ticket.eligible +
       '券 ｜ 的中率 ' + pct(ticket.hitRate) + ' ｜ 回収率 ' + pct(ticket.returnRate) + '</p>').join("") + '</details></article>';
@@ -86,11 +83,54 @@ export function backDataView(state, anchor, period, facts, version, policy, upda
       (measure?.hits ?? 0) + ' / ' + (measure?.eligible ?? 0) + '</td><td>' + pct(measure?.hitRate) +
       '</td><td>' + pct(measure?.returnRate) + '</td></tr>';
   }).join("");
-  return shell(versionControl + number + '<p class="muted">データ更新日時 ' + (updated ? time(updated) : "未取得") + '</p>' +
+  const meta = '<details class="compact-filter" data-back-meta'+(trend.metaOpen?' open':'')+'><summary>集計設定・更新情報</summary>' + versionControl + number + '<p class="muted">データ更新日時 ' + (updated ? time(updated) : "未取得") + '</p></details>';
+  const graph = chart(facts, backDays(anchor, period, today), policy, version, {period:"day", ...trend});
+  if (now.ranks.every(row => !row.races)) return shell(meta + '<p class="empty" role="status">この期間の対象データなし</p>' + (before.ranks.some(row=>row.races) ? graph : ''));
+  return shell(meta + graph +
     (current.end > today ? '<p class="muted">進行中の期間は ' + today + ' までのデータを表示します。</p>' : '') +
     (!policyReady(policy) ? '<p class="muted">承認済みの仮想購入条件・版・適用開始日を確認できないため、金額と回収率は集計保留です。</p>' : '') +
-    (now.ranks.every(row => !row.races) ? '<p class="empty" role="status">この期間の対象データなし</p>' : '') +
-    '<div class="back-cards">' + now.ranks.map((row,index) => stats(row,before.ranks[index])).join("") + '</div>' +
+    
+    '<div class="back-cards">' + now.ranks.flatMap((row,index) => row.races ? [stats(row,before.ranks[index])] : []).join("") + '</div>' +
     '<h2>採用モデル別成績</h2><div class="tablewrap"><table><thead><tr><th>モデル</th><th>対象レース数</th>' +
     '<th>的中 / 判定済み券数</th><th>的中率</th><th>回収率</th></tr></thead><tbody>' + modelRows + '</tbody></table></div>');
+}
+
+const chartMetrics = {returned:["回収率",100,"%"],hit:["的中率",null,"%"],balance:["収支",0,"円"],count:["分析対象レース数",null,"件"]};
+
+function chart(facts, days, policy, version, filters) {
+  const metric = Object.hasOwn(chartMetrics, filters.metric) ? filters.metric : "returned";
+  const [label,reference,unit] = chartMetrics[metric];
+  const rows = backTrend(facts, days, policy, version, filters);
+  const values = rows.map(row => row[metric]);
+  const observed = values.filter(Number.isFinite);
+  const select = (field, caption, choices, defaultValue = "") => '<label>'+caption+'<select data-trend="'+field+'">' +
+    Object.entries(choices).map(([id,name]) => '<option value="'+escape(id)+'"'+
+      ((filters[field] ?? defaultValue)===id?' selected':'')+'>'+escape(name)+'</option>').join("")+'</select></label>';
+  const bank = {"":"全補正",negative:"減点",zero:"補正0点",positive:"加点",unknown:"未記録"};
+  const controls = '<div class="trend-controls">'+
+    select("metric","指標",Object.fromEntries(Object.entries(chartMetrics).map(([id,value])=>[id,value[0]])),"returned")+
+    select("period","表示単位",{day:"日別",week:"週別",month:"月別"},"day")+
+    '</div><details data-trend-filters'+(filters.expanded?' open':'')+'><summary>比較条件</summary><div class="trend-controls">'+
+    select("rank","ランク",{"":"全ランク",SS:"SS",S:"S",A:"A",B:"B"})+
+    select("model","モデル",{"":"全モデル",...models})+
+    select("ticket","券種",{"":"ワイド・二車複",...names})+
+    select("bank","適用されたバンク補正",bank)+'</div></details>';
+  if (!observed.length) return '<section class="trend"><h2>成績の推移</h2>'+controls+'<p class="muted">グラフの対象データなし</p></section>';
+  const min = Math.min(...observed, reference ?? Infinity), max = Math.max(...observed, reference ?? -Infinity);
+  const x = index => 32 + 334 * (values.length===1 ? .5 : index/(values.length-1));
+  const y = value => 115 - (max===min ? .5 : (value-min)/(max-min))*94;
+  const lines = values.map((value,i) => {
+    if (!Number.isFinite(value)) return "";
+    const circle='<circle cx="'+x(i)+'" cy="'+y(value)+'" r="2.7"/>';
+    return circle+(Number.isFinite(values[i-1]) ? '<path d="M'+x(i-1)+' '+y(values[i-1])+' L'+x(i)+' '+y(value)+'"/>' : "");
+  }).join("");
+  const base = reference == null ? "" : '<path class="trend-baseline" d="M32 '+y(reference)+' H366"/>'+
+    '<text x="34" y="'+Math.max(y(reference)-4,10)+'">'+reference+unit+'</text>';
+  const shown = value => Number.isFinite(value) ? value.toLocaleString("ja-JP",{maximumFractionDigits:1}) + unit : "—";
+  return '<section class="trend"><h2>成績の推移</h2>'+controls+
+    '<svg viewBox="0 0 380 136" role="img" aria-label="'+label+'の推移">'+base+lines+
+    '<text x="32" y="132">'+rows[0].period+'</text><text x="366" y="132" text-anchor="end">'+rows.at(-1).period+'</text></svg>'+
+    '<details><summary>数値一覧</summary><div class="tablewrap"><table><thead><tr><th>期間</th><th>'+label+
+    '</th></tr></thead><tbody>'+rows.map(row=>'<tr><th scope="row">'+row.period+'</th><td>'+shown(row[metric])+
+    '</td></tr>').join("")+'</tbody></table></div></details></section>';
 }

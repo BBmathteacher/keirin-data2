@@ -49,3 +49,17 @@ test("period comparison and empty states show explicit denominators and missing 
   assert.match(empty, /この期間の対象データなし/);
   assert.doesNotMatch(empty, /0\.0%/);
 });
+
+test("trend sums payout and stake across the bucket and preserves missing days", async () => {
+  const {backTrend} = await import("./statistics.mjs");
+  const facts = [{...standard, bank_adjustment:-10},
+    {...standard, race_key:"28/2", race_date:"2026-12-12", ticket_type:"2車複", outcome:"miss", payout:0, bank_adjustment:0}];
+  const days = ["2026-12-10","2026-12-11","2026-12-12"];
+  const weekly = backTrend(facts, days, policy, "3.0", {period:"week"});
+  assert.equal(weekly[0].count,2);
+  assert.equal(weekly[0].hit,50);
+  assert.ok(Math.abs(weekly[0].returned - 500/3) < 1e-10);
+  assert.equal(weekly[0].balance,200);
+  const daily = backTrend(facts, days, policy, "3.0", {period:"day",bank:"negative"});
+  assert.deepEqual(daily.map(row=>row.returned), [null,250,null]);
+});

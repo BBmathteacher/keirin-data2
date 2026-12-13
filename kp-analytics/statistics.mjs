@@ -61,6 +61,7 @@ export function collectStatistics(day, pre, results, detailsApproved) {
   return rows.flatMap(row => {
     const facts = statisticsFacts([row]);
     const basis = {race_date: day, race_key: row.id, rank: row.score?.rank ?? null,
+      bank_adjustment: Number.isFinite(row.pre?.analysis?.bank_adjustment) ? row.pre.analysis.bank_adjustment : null,
       score: row.score?.score ?? null, model_id: row.model?.name ?? null,
       model_version: row.model?.version ?? null, result_state: row.state,
       result_revision: row.result?.revision ?? 1,
@@ -174,4 +175,27 @@ export function backDataSummary(facts, policy, version) {
     models: Object.fromEntries([...new Set(selected.map(row => row.model_id).filter(Boolean))].map(id =>
       [id, summarizeGroup(selected.filter(row => row.model_id === id))])),
   };
+}
+
+export function backTrend(facts, days, policy, version, filters) {
+  const key = day => filters.period === "day" ? day : periodKey(day, filters.period);
+  const groups = new Map(days.map(day => [key(day), []]));
+  for (const row of facts) {
+    if (!ranked(row) || row.model_version !== version ||
+        (filters.rank && filters.rank !== row.rank) ||
+        (filters.model && filters.model !== row.model_id) ||
+        (filters.bank === "known" && !Number.isFinite(row.bank_adjustment)) ||
+        (filters.bank === "unknown" && Number.isFinite(row.bank_adjustment)) ||
+        (["negative","zero","positive"].includes(filters.bank) &&
+          (!Number.isFinite(row.bank_adjustment) ||
+           filters.bank !== (row.bank_adjustment < 0 ? "negative" : row.bank_adjustment > 0 ? "positive" : "zero"))) ||
+        (filters.ticket && row.ticket_type !== filters.ticket)) continue;
+    groups.get(key(row.race_date))?.push(row);
+  }
+  return [...groups].map(([period, rows]) => {
+    const measure = measures(rows.filter(overall), policy);
+    const count = new Set(rows.map(row => row.race_date + "/" + row.race_key)).size;
+    return {period, count: count || null, hit: measure.hitRate, returned: measure.returnRate,
+      balance: measure.wager == null ? null : Number(measure.returned - measure.wager)};
+  });
 }

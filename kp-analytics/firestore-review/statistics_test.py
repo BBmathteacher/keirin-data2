@@ -48,7 +48,7 @@ class StatisticsBrowserTest(unittest.TestCase):
         page = case.open_app(width=width, analysis=True, history_reader=self.load, statistics=True,
                              statistics_policy=policy, day="2025-04-05")
         page.locator("#nav").get_by_role("button", name="BACK DATA").click()
-        ui_test.expect(page.locator(".back-card")).to_have_count(4)
+        ui_test.expect(page.locator(".back-card")).to_have_count(1)
         return page
 
     def test_emulator_statistics_desktop_and_mobile(self):
@@ -59,8 +59,10 @@ class StatisticsBrowserTest(unittest.TestCase):
                 rank = page.locator(".back-card.rank-a")
                 expect(rank.get_by_text("100.0%", exact=True)).to_be_visible()
                 expect(rank.get_by_text("0.0%", exact=True)).to_be_visible()
+                page.locator("[data-back-meta] summary").click()
                 page.get_by_label("採点バージョン").select_option("2.1")
                 expect(rank.get_by_text("300.0%", exact=True)).to_be_visible()
+                rank.get_by_text("集計内訳").click()
                 expect(rank.get_by_text("300円", exact=True)).to_be_visible()
                 expect(page.get_by_role("rowheader", name="A級1・2班 逃げ")).to_be_visible()
                 expect(page.get_by_text("二車単")).to_have_count(0)

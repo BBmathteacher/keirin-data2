@@ -174,3 +174,56 @@ nav button.active, .action {background: #20446d; border-color: #719ac7; box-shad
 @media(min-width: 651px) and (max-width: 1199px) {
   .back-cards {grid-template-columns: repeat(2,minmax(0,1fr))}
 }
+
+/* Compact shell and cards */
+body{grid-template-columns:minmax(0,1fr);grid-template-areas:"banner" "nav" "main"}
+body > aside{position:static;background:transparent;border:0}
+body > main{margin:0 auto}
+.banner-home .banner{max-height:160px}
+.race-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.race-card{padding:10px}.race-card .race-heading{margin-bottom:5px;flex-wrap:nowrap}
+.race-card .rank-mark .race-stamp{width:84px;height:84px}
+.race-card .race-facts{gap:5px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.race-card .race-tickets{margin-top:6px;padding-top:6px}.race-card .race-list{gap:3px}.race-card .race-list>li{padding:4px 6px}
+.race-card .race-open{margin-top:6px}.compact-filter{margin:6px 0}.compact-filter summary{cursor:pointer;padding:6px}
+@media(max-width:1000px){.race-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.race-cards{grid-template-columns:minmax(0,1fr)}.banner-home .banner{max-height:110px}.race-card .rank-mark .race-stamp{width:76px;height:76px}}
+
+/* Compact statistics dashboard */
+.back-panel{padding:10px}.back-controls{gap:6px;margin-bottom:6px}.back-cards{gap:8px;margin:8px 0 12px}.back-card{background:#142237;padding:10px;border-top-width:2px}.back-card h2{margin:0 0 5px}.back-card .muted{font-size:11px;margin:6px 0}.back-rates{gap:4px;font-size:12px}.back-rates strong{font-size:1.5rem}.back-card summary{font-size:12px;min-height:32px;padding:5px 0}.back-counts{gap:5px}.back-counts dt{font-size:11px}.back-panel h2{font-size:15px}.back-panel .empty{margin:8px 0}
+@media(max-width:650px){.back-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.back-card{padding:8px}.back-rates strong{font-size:1.25rem}.back-dates strong{font-size:12px}.back-controls .tabs button{padding:5px 12px}.back-panel .tablewrap{font-size:12px}}
+
+body > aside {width:min(100%,980px); margin:0 auto}
+body > main {max-width:1320px}
+.race-dates,.trend-controls,.admin-heading {display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+.race-dates input,.trend-controls select {background:#132941;border-color:#466582;min-height:44px}
+.race-state {display:inline-block;margin:0 0 6px;padding:3px 8px;border-radius:6px;background:#1c2a3b;color:#c9d6e6}
+.state-upcoming {background:#123d35;color:#a9edd0}
+.state-waiting {background:#453819;color:#ffe7a3}
+.state-final {background:#24446c;color:#d2e8ff}
+.state-cancelled {background:#402b39;color:#ffc6d5}
+.race-card .rank-mark .race-stamp {width:104px;height:104px}
+.race-card .race-heading .rank-mark {gap:2px}
+.race-card .race-heading h3 {font-size:1.7rem}
+.race-card .race-list {grid-template-columns:repeat(auto-fit,minmax(min(100%,105px),1fr))}
+.race-card .race-tickets > strong {font-size:.8rem}
+.trend {margin:10px 0;padding:10px;background:#101e31;border:1px solid #304765;border-radius:9px}
+.trend-controls label {display:grid;gap:2px;font-size:.8rem}
+.trend svg {display:block;width:100%;max-height:245px;margin-top:4px}
+.trend svg path {stroke:#76b5ff;stroke-width:1.5;fill:none}
+.trend svg circle {fill:#76b5ff}
+.trend svg .trend-baseline {stroke:#c2b694;stroke-dasharray:4 3}
+.trend svg text {fill:#c6d6e8;font-size:9px}
+.admin-heading {justify-content:space-between}
+.admin-heading h1 {margin:0;font-size:1.2rem}
+.health-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:6px;margin-top:8px}
+.health-item {display:grid;justify-items:start;gap:3px;background:#1a2d48;border-radius:6px;padding:8px}
+.health-item small {color:#c1cde0}
+.admin-disclosure {margin:6px 0}
+.admin-disclosure summary {cursor:pointer;min-height:32px;padding:5px 0;font-weight:700}
+@media(max-width:650px) {
+  .race-dates {display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+  .race-dates > * {width:100%;padding-inline:6px}
+  .race-card .rank-mark .race-stamp {width:96px;height:96px}
+  .back-rates strong {font-size:clamp(.94rem,4.5vw,1.2rem)}
+}

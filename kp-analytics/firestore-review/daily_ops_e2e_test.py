@@ -142,11 +142,12 @@ class DailyOperationsEmulator(unittest.TestCase):
                         with self.subTest(screen=name):
                             page = case.open_app(analysis=True, day=day, width=width, emulator_reader=lambda d: document)
                             ui_test.expect(page.locator(".race-card")).to_have_count(1)
-                            ui_test.expect(page.locator(".original-score")).to_have_text("96")
+
                             ui_test.expect(page.get_by_text("80 / 100")).to_be_visible()
                             overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
                             self.assertLessEqual(overflow, 0)
                             page.locator(".race-open").click()
+                            ui_test.expect(page.locator(".race-detail .original-score")).to_have_text("96")
                             ui_test.expect(page.locator(".race-detail").get_by_text("検証用の承認済み理由")).to_be_visible()
                 finally:
                     case.doCleanups()

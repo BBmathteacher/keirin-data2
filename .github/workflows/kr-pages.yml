@@ -40,7 +40,7 @@ jobs:
           for f in "$src"/*.mjs; do
             case "$f" in *.test.mjs) ;; *) cp "$f" "$out"/ ;; esac
           done
-          cp "$src"/assets/*.png "$out"/assets/
+          cp "$src"/assets/*.{png,webp} "$out"/assets/
           # The site root forwards to the existing URL.
           printf '%s\n' '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">' \
             '<meta http-equiv="refresh" content="0; url=kp-analytics/"><title>KR Analytics</title></head>' \
