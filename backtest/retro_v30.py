@@ -56,6 +56,16 @@ def encoded(value):
 
 # ------------------------------------------------------------------------------------------ pack
 
+PRESENT = ("ok", "derived")  # derived: computed from published values (score_rank), not missing
+
+
+def missing_items(rows):
+    """{item: riders} for items without a published value (any status other than ok / derived)."""
+    return dict(sorted(Counter(name for row in rows if not row["withdrawn"]
+                               for name, feature in row["features"].items()
+                               if feature["status"] not in PRESENT).items()))
+
+
 def pack_entry(day, raw, normalized, out):
     from daily_ops.annotate import annotate
     manifest = {e["race_id"]: e for e in json.loads((Path(raw) / "detail_raw" / "manifest.json").read_text("utf-8"))}
@@ -73,15 +83,13 @@ def pack_entry(day, raw, normalized, out):
             if not rows:
                 continue
             first = rows[0]
-            missing = Counter(name for row in rows if not row["withdrawn"]
-                              for name, feature in row["features"].items() if feature["status"] != "ok")
+            missing = missing_items(rows)
             note = notes.get(first["capture_id"])
             races.append({"race_date": first["race_date"], "venue_code": first["venue_code"],
                           "race_number": first["race_number"], "capture_id": first["capture_id"],
                           "captured_at": first["captured_at"], "scheduled_start_at": first["scheduled_start_at"],
                           "capture_kind": "pre_race" if snapshot == SNAPSHOTS[0] else "after_start",
-                          "snapshot": snapshot, "rows": rows, "annotation": note,
-                          "missing_items": dict(sorted(missing.items()))})
+                          "snapshot": snapshot, "rows": rows, "annotation": note, "missing_items": missing})
             quality["races"] += 1
             quality[f"capture:{races[-1]['capture_kind']}"] += 1
             quality["riders"] += sum(not r["withdrawn"] for r in rows)
@@ -271,13 +279,15 @@ def analyze(store, policy, extra_results=()):
     report = {"days": [], "conditions": {"flat_100": "各券100円", "policy": policy}}
     for document in entries:
         quality = document["quality"]
+        gaps = [missing_items(r["rows"]) for r in document["races"]]  # from the stored statuses
         report["days"].append({"day": document["day"], "races": quality.get("races", 0),
                                "riders": quality.get("riders", 0),
-                               "races_with_missing_items": quality.get("races_with_missing_items", 0),
+                               "races_with_missing_items": sum(bool(g) for g in gaps),
                                "annotated": quality.get("annotated", 0),
                                "failed_entries": document["failed_entries"],
-                               "missing_by_item": dict(sum((Counter(r["missing_items"]) for r in document["races"]),
-                                                           Counter())),
+                               "missing_by_item": dict(sum((Counter(g) for g in gaps), Counter())),
+                               "annotation_contest": dict(Counter(str((r["annotation"] or {}).get("contest"))
+                                                                  for r in document["races"] if r["annotation"])),
                                "capture_kinds": dict(Counter(r["capture_kind"] for r in document["races"])),
                                "results": sum(1 for k in results if k[0] == document["day"])})
     modes = {}
