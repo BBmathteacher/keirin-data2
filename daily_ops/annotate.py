@@ -122,8 +122,8 @@ def page_facts(html, tables, cars, group, source="kdreams"):
     return meeting, race_type or None, contest, evidence
 
 
-def snapshots(normalized):
-    for path in sorted(Path(normalized).rglob("pre_race_snapshot.json")):
+def snapshots(normalized, snapshot="pre_race_snapshot.json"):
+    for path in sorted(Path(normalized).rglob(snapshot)):
         rows = json.loads(path.read_text(encoding="utf-8"))
         active = [r for r in rows if not r.get("withdrawn")]
         if active:
@@ -147,13 +147,13 @@ def originals(raw):
     return {sha256(p.read_bytes()).hexdigest(): p for p in detail.glob("*.html")}
 
 
-def annotate(raw, normalized, overrides=None):
+def annotate(raw, normalized, overrides=None, snapshot="pre_race_snapshot.json"):
     """Return ({group: {capture_id: note}}, rows an administrator must confirm)."""
     pages = originals(raw)
     notes = {group: {} for group in GROUPS}
     pending = []
     overrides = dict(overrides or {})
-    for rows in snapshots(normalized):
+    for rows in snapshots(normalized, snapshot):
         first = rows[0]
         group = group_of(rows)
         page = pages.get(first["source_sha256"])
@@ -210,7 +210,7 @@ def diagnose(raw, normalized, reference):
     pages = originals(raw)
     pairs, reasons, headers, titles = Counter(), Counter(), Counter(), Counter()
     spans, rowshape, fills, slot = Counter(), Counter(), Counter(), Counter()
-    for rows in snapshots(normalized):
+    for rows in snapshots(normalized, snapshot):
         first, group = rows[0], group_of(rows)
         page = pages.get(first["source_sha256"])
         if group is None or page is None:

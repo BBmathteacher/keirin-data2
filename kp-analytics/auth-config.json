@@ -12,6 +12,7 @@
   "publicAnalysisContract": "official_analysis_v1",
   "publicResultsContract": "official_results_v1",
   "publicStatisticsContract": "official_statistics_v1",
+  "researchStatisticsContract": "research_stats_v1",
   "approvedVirtualPurchase": {
     "status": "approved",
     "id": "seven-models-rank-stakes",

@@ -1,0 +1,47 @@
+name: KR Analytics research - encrypted export of stored official results (read-only)
+
+# Research only. Reads the stored official results of the days in research/export-request.json with the
+# existing kr-publisher read path (GET only), encrypts them on the runner with the one-time public key of
+# the private research store (AES-256 key wrapped with RSA-OAEP) and uploads only the ciphertext as a
+# one-day artifact. Plain data is never written to the log, the repository or an artifact.
+on:
+  push:
+    branches: [research/official-results-export]
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -q -r requirements.txt google-auth
+      - name: Read, encrypt and remove the plain file
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          plain="$RUNNER_TEMP/official.json"; key="$RUNNER_TEMP/key.bin"
+          trap 'rm -f "$plain" "$key"' EXIT
+          days=$(python -c "import json;print(' '.join('--day '+d for d in json.load(open('research/export-request.json'))['days']))")
+          python -m backtest.export_official_results $days --out "$plain"
+          mkdir -p sealed
+          openssl rand -out "$key" 32
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in "$plain" -out sealed/official.json.enc -pass file:"$key"
+          openssl pkeyutl -encrypt -pubin -inkey research/export-public.pem \
+            -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in "$key" -out sealed/key.enc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-official-results
+          path: sealed/
+          retention-days: 1

@@ -178,6 +178,21 @@ class CollectorTest(unittest.TestCase):
         self.assertEqual((status["venues_outside_slot"], status["skipped_started"], status["detail_saved"]), (1, 1, 1))
         self.assertEqual([(m["race_id"], m["period"]) for m in manifest], [("24202612070102", "day")])
 
+    def test_research_capture_of_started_races_is_marked_and_stored_venues_are_skipped(self):
+        pages = {(netkeirin.LIST, ""): Response(200, listing("43", [])),
+                 (netkeirin.LIST, "24"): Response(200, listing("24", ["08:30", "09:00"]))}
+        for race in ("202612072401", "202612072402"):
+            pages[(netkeirin.ENTRY.format(race), None)] = Response(200, b"<html>card</html>")
+        clock = lambda: datetime(2026, 12, 12, 23, 45, tzinfo=timezone.utc)  # days later
+        with tempfile.TemporaryDirectory() as folder:
+            status = collect("2026-12-07", "", "entry", Path(folder) / "raw",
+                             Fetcher(Session(pages), sleep=lambda s: None), clock, skip={"43"},
+                             include_started=True)
+            manifest = json.loads((Path(folder) / "raw" / "detail_raw" / "manifest.json").read_text())
+        self.assertEqual((status["venues_skipped"], status["captured_after_start"], status["skipped_started"],
+                          status["detail_saved"]), (1, 2, 0, 2))
+        self.assertTrue(all(m["captured_after_start"] for m in manifest))
+
 
 class ResultsExportTest(unittest.TestCase):
     def test_only_settled_races_and_complete_ticket_types(self):
