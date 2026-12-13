@@ -311,6 +311,65 @@ def week_of(day):
     return (first - timedelta(first.weekday())).isoformat()
 
 
+LIMITATIONS = {
+    "after_start_capture": (
+        "出走表はすべて発走後に取得した（capture_kind = after_start、品質B）。競走得点・勝率・連対率・決まり手回数・"
+        "ライン・注記は取得時点の掲載値で、発走前の値と一致する保証はない。取得が発走から遅いほど、その後の出走や"
+        "得点更新が反映されている可能性が高い（11月の過去出走表調査では2サイト間で40件中13件に差）。"
+        "この制約はバンク補正0%を含む全条件に共通する。"),
+    "bank_future_information": (
+        "Ver.3.0のバンク版は2026-12版のみ（観測2026-09-01〜11-30、利用可能2026-12-05 21:11:51 JST）。"
+        "それより前に発走したレースではバンク補正100/75/50/25%は事後的な参考値で、10〜11月のレースでは"
+        "採点対象レース自身の結果がバンク順位の集計に含まれる。"),
+    "no_bank_scope": (
+        "バンク補正0%（no_bank）はバンク情報を使わない独立採点で、バンク特性の未来情報は含まない。ただし出走表の"
+        "事後取得の制約は残るため、発走前に利用可能だった情報だけによる成績ではない。"),
+    "not_official": "研究用の遡及採点であり、正式運用成績・BACK DATAの正式集計とは合算しない。",
+}
+
+
+def bank_table(report):
+    """Rows to compare the five bank conditions side by side: condition x purchase x group x ticket type."""
+    rows = []
+    for mode in BANK_MODES:
+        value = report["modes"].get(mode)
+        if not value:
+            continue
+        for purchase in ("flat_100", "policy_retro"):
+            groups = value["performance"].get(purchase, {})
+            for group in ("all_ranked", *(f"rank:{r}" for r in RANKS)):
+                cell = groups.get(group) or {"races": 0}
+                both = [cell.get(k) or {} for k in KINDS]
+                settled = sum(t.get("settled") or 0 for t in both)
+                hits = sum(t.get("hits") or 0 for t in both)
+                combined = dict(cell.get("total") or {}, settled=settled, hits=hits,
+                                hit_rate=round(100 * hits / settled, 1) if settled else None)
+                for kind in (*KINDS, "合算"):
+                    t = combined if kind == "合算" else cell.get(kind) or {}
+                    rows.append({"condition": mode, "bank_scale": value["bank_scale"] or "0",
+                                 "purchase": purchase, "group": group.replace("rank:", ""), "kind": kind,
+                                 "races": cell.get("races", 0), "settled": t.get("settled"), "hits": t.get("hits"),
+                                 "hit_rate": t.get("hit_rate"), "wager": t.get("wager"), "returned": t.get("returned"),
+                                 "profit": t.get("profit"), "return_rate": t.get("return_rate"),
+                                 "scorable_rate": value["rates"]["scorable_rate"]})
+    return rows
+
+
+def write_bank_table(report, out):
+    import csv
+    rows = bank_table(report)
+    out.mkdir(parents=True, exist_ok=True)
+    with (out / "bank_conditions.csv").open("w", encoding="utf-8-sig", newline="") as file:
+        writer = csv.DictWriter(file, list(rows[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    (out / "bank_conditions.json").write_text(json.dumps(
+        {"month": report["month"], "limitations": report["limitations"], "bank_note": report["bank_note"],
+         "bank_before_available": report["bank_before_available"], "rows": rows},
+        ensure_ascii=False, indent=1) + "\n", "utf-8")
+    return rows
+
+
 def retro_stake(policy, kind, rank):
     """The current approved purchase setting applied to past races regardless of its effective date
     (reference only): the rank stake, or the ticket-type stake; None where the setting gives none."""
@@ -340,7 +399,7 @@ def analyze(store, policy, extra_results=()):
                 sources[folder] += 1
     entries = [read_gz(p) for p in sorted((store / "entries").glob("*.json.gz"))]
     conditions = ("flat_100", "policy", "policy_retro")
-    report = {"month": store.name, "bank_note": BANK_NOTE,
+    report = {"month": store.name, "bank_note": BANK_NOTE, "limitations": LIMITATIONS,
               "conditions": {"flat_100": "各券100円", "policy": policy,
                              "policy_retro": "現行の仮想購入設定を適用開始日に関係なく過去レースへ適用した参考値"},
               "days": [],
@@ -419,6 +478,10 @@ def analyze(store, policy, extra_results=()):
         "missing_item_rate": rate(sum(d["races_with_missing_items"] for d in report["days"]), races_total),
         "annotated_rate": rate(sum(d["annotated"] for d in report["days"]), races_total),
         "result_rate": rate(sum(d["results"] for d in report["days"]), races_total)}
+    bank_scores = keyed(present[0])
+    report["bank_before_available"] = {
+        "races_scored_before_2026-12_version": sum(1 for r in bank_scores.values() if r["bank_before_available"]),
+        "races_scored": len(bank_scores)}
     report |= {"modes": modes, "bank_transitions": transitions["bank"],
                "bank_vs_no_bank_adoption": adoption["bank"],
                "bank_transitions_by_mode": transitions, "adoption_by_mode": adoption}
@@ -436,7 +499,9 @@ def export_stats(store, source_commit, code_ref):
                 "label": "研究用・遡及採点（発走後取得）", "official_statistics_eligible": False,
                 "source_commit": source_commit, "code_ref": code_ref,
                 "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                "bank_note": report["bank_note"], "conditions": report["conditions"],
+                "bank_note": report["bank_note"], "limitations": report["limitations"],
+                "bank_before_available": report["bank_before_available"], "conditions": report["conditions"],
+                "bank_comparison": bank_table(report),
                 "coverage": {"days": [{k: d[k] for k in ("day", "races", "riders", "races_with_missing_items",
                                                          "annotated", "results")} for d in report["days"]],
                              "rates": report["coverage_rates"]},
@@ -451,6 +516,36 @@ def export_stats(store, source_commit, code_ref):
     out = store / "reports" / "research_stats_v1.json"
     out.write_text(text + "\n", "utf-8")
     print(json.dumps({"month": store.name, "bytes": len(text.encode())}))
+    return 0
+
+
+def compare_banks(store, out, policy):
+    """All five bank conditions for a store scored with fewer (2026-12): scored and analyzed in a temporary copy,
+    written under `out` only, so the store's existing files are not changed."""
+    import shutil
+    with TemporaryDirectory() as temporary:
+        copy = Path(temporary) / store.name
+        for folder in ("entries", "results", "results_official"):
+            if (store / folder).is_dir():
+                shutil.copytree(store / folder, copy / folder)
+        entries = [read_gz(p) for p in sorted((copy / "entries").glob("*.json.gz"))]
+        digests = {}
+        for mode in BANK_MODES:
+            digests[mode] = write_gz(copy / "scores" / f"{mode}.json.gz", score_mode(entries, mode))
+        for mode in ("bank", "no_bank"):  # the stored two conditions must be reproduced exactly
+            if (store / "scores" / f"{mode}.json.gz").is_file() and \
+                    encoded(read_gz(store / "scores" / f"{mode}.json.gz")) != encoded(read_gz(copy / "scores" / f"{mode}.json.gz")):
+                raise ValueError(f"{mode}: stored scores are not reproduced")
+        report = analyze(copy, policy)
+        out.mkdir(parents=True, exist_ok=True)
+        for mode in BANK_MODES:
+            if mode not in ("bank", "no_bank"):
+                shutil.copy(copy / "scores" / f"{mode}.json.gz", out / f"scores_{mode}.json.gz")
+        (out / "backtest_bank_conditions.json").write_text(
+            json.dumps(report, ensure_ascii=False, indent=1, default=str) + "\n", "utf-8")
+        write_bank_table(report, out)
+        print(json.dumps({"month": store.name, "conditions": {m: report["modes"][m]["rates"] for m in BANK_MODES}},
+                         ensure_ascii=False))
     return 0
 
 
@@ -472,6 +567,11 @@ def main(argv=None):
     analysis = sub.add_parser("analyze")
     analysis.add_argument("--store", type=Path, required=True)
     analysis.add_argument("--extra-results", type=Path, action="append", default=[])
+    compare = sub.add_parser("compare-banks")
+    compare.add_argument("--store", type=Path, required=True)
+    compare.add_argument("--out", type=Path, required=True)
+    table = sub.add_parser("bank-table")
+    table.add_argument("--store", type=Path, required=True)
     stats = sub.add_parser("export-stats")
     stats.add_argument("--store", type=Path, required=True)
     stats.add_argument("--source-commit", default="")
@@ -485,6 +585,14 @@ def main(argv=None):
         return score(args.store)
     elif args.command == "verify":
         return verify(args.store)
+    elif args.command in ("compare-banks", "bank-table"):
+        config = json.loads((ROOT / "kp-analytics/auth-config.json").read_text("utf-8"))
+        if args.command == "compare-banks":
+            return compare_banks(args.store, args.out, config.get("approvedVirtualPurchase"))
+        report = json.loads((args.store / "reports" / "backtest.json").read_text("utf-8"))
+        rows = write_bank_table(report, args.store / "reports")
+        print(json.dumps({"month": args.store.name, "rows": len(rows)}))
+        return 0
     elif args.command == "export-stats":
         return export_stats(args.store, args.source_commit, args.code_ref)
     else:
