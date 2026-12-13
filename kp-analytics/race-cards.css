@@ -184,3 +184,7 @@ body > main{margin:0 auto}
 .race-card .race-open{margin-top:6px}.compact-filter{margin:6px 0}.compact-filter summary{cursor:pointer;padding:6px}
 @media(max-width:1000px){.race-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.race-cards{grid-template-columns:minmax(0,1fr)}.banner-home .banner{max-height:110px}.race-card .rank-mark .race-stamp{width:76px;height:76px}}
+
+/* Compact statistics dashboard */
+.back-panel{padding:10px}.back-controls{gap:6px;margin-bottom:6px}.back-cards{gap:8px;margin:8px 0 12px}.back-card{background:#142237;padding:10px;border-top-width:2px}.back-card h2{margin:0 0 5px}.back-card .muted{font-size:11px;margin:6px 0}.back-rates{gap:4px;font-size:12px}.back-rates strong{font-size:1.5rem}.back-card summary{font-size:12px;min-height:32px;padding:5px 0}.back-counts{gap:5px}.back-counts dt{font-size:11px}.back-panel h2{font-size:15px}.back-panel .empty{margin:8px 0}
+@media(max-width:650px){.back-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.back-card{padding:8px}.back-rates strong{font-size:1.25rem}.back-dates strong{font-size:12px}.back-controls .tabs button{padding:5px 12px}.back-panel .tablewrap{font-size:12px}}
