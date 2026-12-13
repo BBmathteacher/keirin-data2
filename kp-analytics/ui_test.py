@@ -372,6 +372,8 @@ class UI(unittest.TestCase):
         nav.get_by_role("button", name="管理", exact=True).click()
         page.locator(".banner").click()
         expect(page.locator("#race-date-form")).to_be_visible()
+        expect(page.locator("#account-menu")).to_be_hidden()
+        nav.get_by_role("button", name="管理", exact=True).click()
         page.locator("#account-menu summary").click()
         page.locator("#switchMode").click()
         expect(nav.get_by_role("button", name="管理", exact=True)).to_have_count(0)

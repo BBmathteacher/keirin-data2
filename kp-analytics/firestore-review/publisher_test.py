@@ -158,9 +158,10 @@ class PublisherTest(unittest.TestCase):
                 page = case.open_app(analysis=True, day=row["race_date"],
                                      emulator_reader=lambda day: document(self.store, day))
                 ui_test.expect(page.locator(".publication-meta")).to_contain_text("最終更新日時：2")
-                ui_test.expect(page.locator(".original-score")).to_have_text("0")
+
                 ui_test.expect(page.get_by_text("73.5 / 100")).to_be_visible()
                 page.locator(".race-open").click()
+                ui_test.expect(page.locator(".race-detail .original-score")).to_have_text("0")
                 detail = page.locator(".race-detail")
                 ui_test.expect(detail.get_by_text("承認済みテスト理由")).to_be_visible()
                 ui_test.expect(detail.locator(".car-2").first).to_be_visible()
