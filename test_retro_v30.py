@@ -107,6 +107,8 @@ class Store(unittest.TestCase):
         flat = report["modes"]["bank"]["performance"]["flat_100"][f"rank:{race['rank']}"]
         self.assertEqual((flat["ワイド"]["hits"], flat["2車複"]["returned"]), (1, 600))
         self.assertEqual(report["modes"]["bank"]["coverage"]["with_result"], 1)
+        month = report["modes"]["bank"]["performance"]["flat_100"]["month:2026-12"]
+        self.assertEqual(month["ワイド"]["hits"], 1)
         self.assertEqual(sum(report["bank_transitions"].values()), 1)
 
 

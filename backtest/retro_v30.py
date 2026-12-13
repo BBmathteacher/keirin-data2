@@ -316,7 +316,8 @@ def analyze(store, policy, extra_results=()):
             groups = [f"rank:{rank}", f"model:{race['model_id']}", f"week:{week_of(race['race_date'])}",
                       "all_ranked" if rank != "ランク外" else "all_outside",
                       "bank_before_available" if race["bank_before_available"] else "bank_available"]
-            groups += [f"week_rank:{week_of(race['race_date'])}:{rank}", f"model_rank:{race['model_id']}:{rank}"]
+            groups += [f"month:{race['race_date'][:7]}", f"month_rank:{race['race_date'][:7]}:{rank}",
+                       f"week_rank:{week_of(race['race_date'])}:{rank}", f"model_rank:{race['model_id']}:{rank}"]
             for kind in KINDS:
                 state, yen = outcome(kind, [int(race["lead"]), int(race["partner"])], result)
                 for name in ("flat_100", "policy"):
