@@ -102,9 +102,10 @@ def pack_results(day, normalized, out):
     from publish_results import project
     now = datetime.now(timezone.utc)
     rows, failed = [], Counter()
-    for record in build(normalized):
+    for record in build(normalized)["races"]:
         try:
-            rows.append(project(record, now))
+            day_of, row = project(record, now)
+            rows.append({"race_date": day_of, **row})
         except (ValueError, KeyError, TypeError) as error:
             failed[type(error).__name__] += 1
     document = {"format": FORMAT_RESULTS, "day": day, "races": rows, "failed": dict(failed)}
@@ -275,6 +276,9 @@ def analyze(store, policy, extra_results=()):
                                "races_with_missing_items": quality.get("races_with_missing_items", 0),
                                "annotated": quality.get("annotated", 0),
                                "failed_entries": document["failed_entries"],
+                               "missing_by_item": dict(sum((Counter(r["missing_items"]) for r in document["races"]),
+                                                           Counter())),
+                               "capture_kinds": dict(Counter(r["capture_kind"] for r in document["races"])),
                                "results": sum(1 for k in results if k[0] == document["day"])})
     modes = {}
     for mode in ("bank", "no_bank"):

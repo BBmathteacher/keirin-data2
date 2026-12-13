@@ -53,6 +53,28 @@ class Snapshot(unittest.TestCase):
         self.assertEqual(research[0]["audit"]["integrated"], production[0]["audit"]["integrated"])
 
 
+class Results(unittest.TestCase):
+    def test_results_are_packed_in_the_official_results_format(self):
+        common = dict(race_date="2026-12-07", venue_code="43", race_number=9, captured_at="2026-12-13T00:00:00+00:00",
+                      capture_id="a" * 64, source_sha256="b" * 64)
+        with tempfile.TemporaryDirectory() as folder:
+            race = Path(folder) / "n" / "2026-12-07" / "43" / "09"
+            race.mkdir(parents=True)
+            (race / "official_result.json").write_text(json.dumps([
+                common | dict(record_type="official_result", car_number=3, place=1, place_status="placed",
+                              winning_technique="捲"),
+                common | dict(record_type="official_result", car_number=1, place=2, place_status="placed",
+                              winning_technique=None)]))
+            (race / "payout.json").write_text(json.dumps([
+                common | dict(record_type="payout", ticket_type="2車複", combination="1=3", status="ok", yen=410)]))
+            rv.pack_results("2026-12-07", Path(folder) / "n", Path(folder) / "r.json.gz")
+            stored = rv.read_gz(Path(folder) / "r.json.gz")
+        (row,) = stored["races"]
+        self.assertEqual((row["race_date"], row["venue_code"], row["race_number"]), ("2026-12-07", "43", 9))
+        self.assertEqual((stored["failed"], row["status"], row["complete_ticket_types"]), ({}, "final", ["2車複"]))
+        self.assertEqual([p["cars"] for p in row["payouts"]], [[1, 3]])
+
+
 class Store(unittest.TestCase):
     def test_score_modes_are_independent_labelled_and_reproducible(self):
         document = entries_document(makuri_rows())
