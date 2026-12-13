@@ -4,9 +4,11 @@ name: KR Analytics research - save research statistics for BACK DATA (sealed)
 # numbers, picks or single-race data) to the administrator-only document
 # kr_admin_v1/research_stats/months/{YYYY-MM} with the existing kr-publisher credentials. Never touches the
 # official collections. The aggregates reach this runner only encrypted: the runner makes a one-time key pair,
-# publishes the public key as an annotation, and waits for the ciphertext on research/stats-upload. The
-# private key exists only on this runner and is removed at the end, so the ciphertext left in the branch can
-# never be decrypted again. research/stats-request.json: {"mode": "dry_run" | "save", "months": [...]}.
+# publishes the public key as an annotation of a finished job (readable while the run goes on), and the
+# second job waits for the ciphertext on research/stats-upload. The private key passes between the two jobs
+# only through this run's Actions cache entry, which the second job deletes as soon as it has restored it;
+# it is never in the repository, a log or an artifact, so the ciphertext left in the branch can never be
+# decrypted again. research/stats-request.json: {"mode": "dry_run" | "save", "months": [...]}.
 on:
   push:
     branches: [research/stats-save-request]
@@ -19,9 +21,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: One-time key pair (the public key is published; the private key goes to this run's cache only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          KEYS="$RUNNER_TEMP/stats-keys"
+          mkdir -p "$KEYS"
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$KEYS/private.pem" 2>/dev/null
+          openssl pkey -in "$KEYS/private.pem" -pubout -out "$KEYS/public.pem"
+          fp=$(openssl pkey -pubin -in "$KEYS/public.pem" -outform DER | sha256sum | cut -c1-16)
+          echo "$fp" > "$KEYS/fingerprint"
+          echo "::notice title=kr-stats-key-$fp::$(base64 -w0 "$KEYS/public.pem")"
+      - uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/stats-keys
+          key: kr-stats-key-${{ github.run_id }}-${{ github.run_attempt }}
+
   save:
+    needs: key
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: write  # only to delete this run's key cache entry right after restoring it
     env:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
@@ -29,22 +56,22 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 1
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/stats-keys
+          key: kr-stats-key-${{ github.run_id }}-${{ github.run_attempt }}
+          fail-on-cache-miss: true
+      - name: Delete the key cache entry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh cache delete "kr-stats-key-${{ github.run_id }}-${{ github.run_attempt }}" --repo "${{ github.repository }}"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m pip install -q -r requirements.txt google-auth
-      - name: One-time key pair (the public key is published; the private key stays here)
-        shell: bash
-        run: |
-          set -euo pipefail
-          KEYS="$RUNNER_TEMP/stats-keys"
-          umask 077
-          mkdir -p "$KEYS"
-          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$KEYS/private.pem" 2>/dev/null
-          openssl pkey -in "$KEYS/private.pem" -pubout -out "$KEYS/public.pem"
-          fp=$(openssl pkey -pubin -in "$KEYS/public.pem" -outform DER | sha256sum | cut -c1-16)
-          echo "$fp" > "$KEYS/fingerprint"
-          echo "::notice title=kr-stats-key-$fp::$(base64 -w0 "$KEYS/public.pem")"
       - name: Wait for the sealed statistics, decrypt, check
         shell: bash
         run: |
