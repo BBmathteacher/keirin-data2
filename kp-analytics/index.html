@@ -147,7 +147,7 @@ const statisticsCache = new Map();
 const backVisible = () => page === 4;
 // Research statistics (administrator only, separate document and totals; never mixed with the official ones).
 let researchEnabled = false, backSource = 'official', researchState = 'idle', researchRequest = 0;
-let researchOptions = {condition: '100', purchase: 'flat'};
+let researchOptions = {condition: 'timeline', purchase: 'flat'};
 const researchCache = new Map();
 const researchView_ = () => researchView(researchState, backAnchor, backMode,
   researchMonths(backAnchor, backMode).map(month => researchCache.get(month)?.document).filter(Boolean),

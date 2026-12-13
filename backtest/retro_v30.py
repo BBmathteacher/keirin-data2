@@ -148,7 +148,7 @@ def engine_view(rows):
             for r in rows], nominal, real
 
 
-def freeze_cards(root, s_notes, a_notes, challenge_notes, registry, snapshot):
+def freeze_cards(root, s_notes, a_notes, challenge_notes, registry, snapshot, bank_at="capture"):
     """scoring.seven.replay.freeze_v30 for any snapshot file name (that module is pinned by the model catalog
     and reads pre-race snapshots only). Same engine, same independent recalculation and order check."""
     from scoring.seven.replay import encoded as canonical, read
@@ -177,7 +177,9 @@ def freeze_cards(root, s_notes, a_notes, challenge_notes, registry, snapshot):
         engine_rows, cutoff, bank_cutoff = engine_view(rows)
         if engine_rows is None:
             continue  # no scheduled start: the engine cannot place the race in time; reported as not scored
-        options = {"research_bank_cutoff": bank_cutoff}
+        # bank_at="start": no research cutoff; the engine chooses the bank version at its own cutoff (one second
+        # before the start), so only versions available then are used (time-consistent series).
+        options = {"research_bank_cutoff": bank_cutoff if bank_at == "capture" else None}
         if division == "challenge":
             score = lambda ordered: v30.score_challenge(ordered, cutoff, registry, note, **options)  # noqa: E731
         else:
@@ -211,7 +213,7 @@ def plain(value):
     return value
 
 
-def score_mode(entries, mode="bank"):
+def score_mode(entries, mode="bank", *, registry=None, bank_at="capture"):
     """Score every stored race of every day under one condition. no_bank scores with no bank version
     (the bank item is 0 and recorded as unavailable), an independent run, not a subtraction. The other modes
     give the engine the 2026-12 version with its points scaled (100 / 75 / 50 / 25 %)."""
@@ -221,7 +223,7 @@ def score_mode(entries, mode="bank"):
     from scoring.seven.models import CURRENT
     from scoring.seven.ranks import rank_of
     from scoring.seven.replay import candidate_rows, entries as final_rows
-    registry = scaled_registry(factor)
+    registry = scaled_registry(factor) if registry is None else registry
     races, candidates = [], []
     with TemporaryDirectory() as temporary:
         root = Path(temporary)
@@ -238,7 +240,7 @@ def score_mode(entries, mode="bank"):
                     notes[race["annotation"]["group"]][race["capture_id"]] = note
         records = []
         for snapshot in SNAPSHOTS:
-            records += freeze_cards(root, notes["s"], notes["a12"], notes["challenge"], registry, snapshot)
+            records += freeze_cards(root, notes["s"], notes["a12"], notes["challenge"], registry, snapshot, bank_at)
     for record in records:
         for row in final_rows(record):
             if row["group"] != "all_final":

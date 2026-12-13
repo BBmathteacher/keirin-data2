@@ -7,6 +7,8 @@ const doc = {
   schema_version: "kr_research_backdata_v1", month: "2026-12", label: "研究用・遡及採点（発走後取得）",
   stakes: {SS: 2000, S: 2000, A: 1000, B: 500},
   rows: [
+    ["2026-12-05", "timeline", "A", "challenge", "ワイド", 1, 1, 1, 200],
+    ["2026-12-05", "timeline", "A", "challenge", "2車複", 1, 1, 0, 0],
     ["2026-12-05", "100", "SS", "challenge", "ワイド", 2, 2, 1, 300],
     ["2026-12-05", "100", "SS", "challenge", "2車複", 2, 2, 1, 900],
     ["2026-12-05", "100", "ランク外", "s_makuri", "ワイド", 1, 1, 0, 0],
@@ -62,11 +64,18 @@ test("only a research document of the requested month is accepted", () => {
 });
 
 test("the view always states after-start capture and separation; no exacta", () => {
-  const html = researchView("ready", "2026-12-05", "week", [doc], {condition: "100", purchase: "flat"}, "2026-12-13", "<header></header>");
+  const html = researchView("ready", "2026-12-05", "week", [doc], {condition: "timeline", purchase: "flat"}, "2026-12-13", "<header></header>");
   assert.match(html, /発走後に取得/);
   assert.match(html, /正式運用成績とは合算していません/);
   assert.match(html, /バンク補正の比較/);
-  for (const c of ["100%", "75%", "50%", "25%", "0%"]) assert.ok(html.includes(c));
+  for (const c of ["補正100%", "補正75%", "補正50%", "補正25%", "補正0%", "時系列制約あり"]) assert.ok(html.includes(c));
+  assert.match(html, /未来情報を含む参考/);
+  assert.doesNotMatch(html, /全レースへ適用した参考値です/);  // default: time-consistent, no warning
+  const retro = researchView("ready", "2026-12-05", "week", [doc], {condition: "100"}, "2026-12-13", "");
+  assert.match(retro, /全レースへ適用した参考値です。未来情報を含み/);
+  const timeline = researchSummary([doc], week, "timeline", "flat");
+  assert.equal(timeline.ranks[2].races, 1);
+  assert.equal(timeline.ranks[0].races, 0);
   assert.doesNotMatch(html, /二車単|2車単/);
   const empty = researchView("ready", "2026-10-05", "week", [], {}, "2026-12-13", "");
   assert.match(empty, /この期間の研究データなし/);

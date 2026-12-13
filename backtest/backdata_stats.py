@@ -21,7 +21,10 @@ from backtest.retro_v30 import KINDS, missing_items, read_gz
 from backtest.stored_v30 import outcome
 
 FORMAT = "kr_research_backdata_v1"
-CONDITIONS = (("100", "bank"), ("75", "bank_75"), ("50", "bank_50"), ("25", "bank_25"), ("0", "no_bank"))
+# timeline: time-consistent series (only the bank versions available at the time). 100 / 75 / 50 / 25 / 0:
+# retrospective sensitivity series (the 2026-12 bank characteristics applied to every race; future information).
+CONDITIONS = (("timeline", "timeline"), ("100", "sensitivity"), ("75", "sensitivity"), ("50", "sensitivity"),
+              ("25", "sensitivity"), ("0", "sensitivity"))
 RANKS = ("SS", "S", "A", "B", "ランク外")
 MODELS = ("challenge", "a12_escape", "a12_makuri", "a12_sashi", "s_escape", "s_makuri", "s_sashi")
 LABEL = "研究用・遡及採点（発走後取得）"
@@ -38,16 +41,10 @@ FORBIDDEN = {"lead", "partner", "cars", "car_number", "rider", "rider_name", "na
 
 
 def score_paths(month_dir):
-    """Score files of the five conditions. November has all five in scores/; December keeps 100 % and 0 % in
-    scores/ and the three added conditions in research_bank_conditions/ (the existing files were not changed)."""
-    paths = {}
-    for label, mode in CONDITIONS:
-        for folder in ("scores", "research_bank_conditions"):
-            for name in (f"{mode}.json.gz", f"scores_{mode}.json.gz"):
-                path = month_dir / folder / name
-                if path.exists() and label not in paths:
-                    paths[label] = path
-    missing = [label for label, _ in CONDITIONS if label not in paths]
+    """Score files of the two series (backtest.bank_series): series/timeline/timeline.json.gz and
+    series/sensitivity/{100,75,50,25,0}.json.gz."""
+    paths = {label: month_dir / "series" / series / f"{label}.json.gz" for label, series in CONDITIONS}
+    missing = [label for label, path in paths.items() if not path.exists()]
     if missing:
         raise FileNotFoundError(f"score files missing for conditions {missing}")
     return paths
@@ -103,7 +100,7 @@ def build(month_dir, source_commit, code_ref, generated_at, stakes):
                     cell[1] += 1
                     cell[2] += state == "hit"
                     cell[3] += yen
-        if label == "100":
+        if label == "timeline":
             status_by_day = statuses
     rows = [[day, label, rank, model, kind, len(c[0]), c[1], c[2], c[3]]
             for (day, label, rank, model, kind), c in sorted(cells.items())]
@@ -117,20 +114,25 @@ def build(month_dir, source_commit, code_ref, generated_at, stakes):
                          sum(1 for k in results if k[0] == day),
                          status["scored"], status["excluded"], status["unscored"] + status["rejected"],
                          quality.get("races", 0) - quality.get("annotated", 0)])
-    no_bank_effect = all(b["bank_applied"] == 0 for b in bank.values())
+    timeline_applied = bank["timeline"]["bank_applied"]
     notes = dict(NOTES)
-    notes["bank"] = (
-        "Ver.3.0 のバンク版は 2026-12 版（観測 2026-09-01〜11-30、利用可能 2026-12-05 21:11:51 JST）のみ。"
-        "観測期間が発走日より前に終わる版だけを使う規則のため、この月のレースにはバンク補正が適用されない。"
-        "5条件（100・75・50・25・0%）の結果はすべて同じ。" if no_bank_effect else
-        "Ver.3.0 のバンク版は 2026-12 版（観測 2026-09-01〜11-30、利用可能 2026-12-05 21:11:51 JST）のみ。"
-        "12/5 21:11 より前に発走したレースへの補正は、発走時点では利用できなかった版による事後的な参考値。")
+    notes["timeline"] = (
+        "時系列制約あり: 発走時点で利用可能だったバンク版だけを適用（正式運用と同じ版選択規則）。"
+        "Ver.3.0 のバンク版は 2026-12 版（観測 2026-09-01〜11-30、利用可能 2026-12-05 21:11:51 JST）のみのため、" +
+        ("この月のレースにはバンク補正が適用されない。" if not timeline_applied else
+         "12/5 21:11 より前に発走したレースは補正なし、それ以降は補正あり。"))
+    notes["sensitivity"] = (
+        "事後感度分析（未来情報を含む参考）: 2026-12 版のバンク特性を研究専用として全レースへ適用し、配点を"
+        "100・75・50・25・0% にした比較。バンク順位の集計に対象レース自身の結果が含まれる場合があり、"
+        "発走前に利用できた情報ではない。正式運用には使わない。")
     document = {
         "schema_version": FORMAT, "month": month, "label": LABEL, "generated_at": generated_at,
         "source_commit": source_commit, "code_ref": code_ref,
         "conditions": [label for label, _ in CONDITIONS], "ranks": list(RANKS), "models": list(MODELS),
         "kinds": list(KINDS), "stakes": stakes, "notes": notes,
-        "bank_applied": bank, "bank_effect": not no_bank_effect,
+        "series": {"timeline": {"conditions": ["timeline"], "future_information": False},
+                   "sensitivity": {"conditions": ["100", "75", "50", "25", "0"], "future_information": True}},
+        "bank_applied": bank, "bank_effect": bool(timeline_applied),
         "row_fields": ["day", "condition", "rank", "model", "kind", "races", "settled", "hits", "returned_flat_100"],
         "rows": rows,
         "coverage_fields": ["day", "races", "riders", "annotated", "races_with_missing_items", "results", "scored",

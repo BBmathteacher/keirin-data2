@@ -6,7 +6,12 @@ import {backPeriod} from "./back-data.mjs";
 
 export const RESEARCH_FORMAT = "kr_research_backdata_v1";
 export const RESEARCH_LABEL = "研究用・遡及採点（発走後取得）";
-export const CONDITIONS = ["100", "75", "50", "25", "0"];
+// timeline: time-consistent (only the bank versions available at the time). 100-0: retrospective sensitivity
+// (the 2026-12 bank characteristics applied to every race; includes future information; reference only).
+export const CONDITIONS = ["timeline", "100", "75", "50", "25", "0"];
+const SENSITIVITY = ["100", "75", "50", "25", "0"];
+const conditionName = c => c === "timeline" ? "時系列制約あり（当時利用可能なバンク版のみ）" :
+  "事後感度分析 補正" + c + "%（未来情報を含む参考）";
 const RANKS = ["SS", "S", "A", "B"];
 const OUTSIDE = "ランク外";
 const KINDS = ["ワイド", "2車複"];
@@ -114,9 +119,9 @@ export function researchCoverage(documents, range) {
 const pct = value => Number.isFinite(value) ? value.toFixed(1) + "%" : "—";
 const yen = value => value == null ? "—" : Math.round(value).toLocaleString("ja-JP") + "円";
 const names = {"ワイド": "ワイド", "2車複": "二車複"};
-const conditionLabel = c => "バンク補正 " + c + "%";
 
-export function researchView(state, anchor, period, documents, {condition = "100", purchase = "flat"} = {}, today, controls) {
+
+export function researchView(state, anchor, period, documents, {condition = "timeline", purchase = "flat"} = {}, today, controls) {
   const range = backPeriod(anchor, period);
   const status = {idle: "研究データを取得中", loading: "研究データを取得中", denied: "研究データの読み取り権限がありません。",
     missing: "研究データの形式を確認できません。", network: "研究データの通信エラーです。", failed: "研究データの取得に失敗しました。"};
@@ -127,7 +132,7 @@ export function researchView(state, anchor, period, documents, {condition = "100
     (["failed", "denied", "missing", "network"].includes(state) ? '<button class="plain" data-back-retry>再試行</button>' : ""));
   const within = documents.filter(d => d.coverage.some(r => r[0] >= range.start && r[0] <= range.end));
   const selects = '<div class="filters"><label>バンク補正<select data-research-condition>' +
-    CONDITIONS.map(c => '<option value="' + c + '"' + (c === condition ? " selected" : "") + '>' + c + '%</option>').join("") +
+    CONDITIONS.map(c => '<option value="' + c + '"' + (c === condition ? " selected" : "") + '>' + conditionName(c) + '</option>').join("") +
     '</select></label><label>購入条件<select data-research-purchase>' +
     [["flat", "100円均等"], ["policy", "現行条件（過去レースへ仮適用）"]].map(([k, t]) =>
       '<option value="' + k + '"' + (k === purchase ? " selected" : "") + '>' + t + '</option>').join("") + '</select></label></div>';
@@ -148,14 +153,19 @@ export function researchView(state, anchor, period, documents, {condition = "100
     '<th colspan="2">二車複</th><th colspan="2">合算</th></tr><tr>' + '<th>的中率</th><th>回収率</th>'.repeat(3) + '</tr></thead>';
   const models = Object.entries(MODELS).map(([id, name]) => '<tr><th scope="row">' + name + '</th><td>' +
     now.models[id].races + '</td>' + ticketCells(now.models[id]) + '</tr>').join("");
-  const banks = CONDITIONS.map(c => {
+  const bankRow = (c, name) => {
     const s = researchSummary(within, range, c, purchase).ranked;
-    return '<tr' + (c === condition ? ' aria-current="true"' : '') + '><th scope="row">' + c + '%</th><td>' + s.races + '</td>' + ticketCells(s) + '</tr>';
-  }).join("");
-  const notes = [...new Set(within.map(d => d.notes?.bank).filter(Boolean))];
+    return '<tr' + (c === condition ? ' aria-current="true"' : '') + '><th scope="row">' + name + '</th><td>' + s.races + '</td>' + ticketCells(s) + '</tr>';
+  };
+  const banks = bankRow("timeline", "時系列制約あり") +
+    '<tr><th scope="rowgroup" colspan="8">事後感度分析（未来情報を含む参考）</th></tr>' +
+    SENSITIVITY.map(c => bankRow(c, "補正" + c + "%")).join("");
+  const notes = [...new Set(within.flatMap(d => [d.notes?.timeline, d.notes?.sensitivity]).filter(Boolean))];
+  const warning = condition === "timeline" ? "" : '<p class="research-notice" role="note"><strong>事後感度分析</strong>　' +
+    '2026-12版のバンク特性を研究専用として全レースへ適用した参考値です。未来情報を含み、発走前に利用できた情報による成績ではありません。</p>';
   const updated = within.map(d => d.generated_at).filter(Boolean).sort().at(-1);
-  return shell(selects +
-    '<p class="muted">' + conditionLabel(condition) + '・' + (purchase === "flat" ? "各券100円" : "現行のランク別購入額を過去レースへ仮適用した参考値") +
+  return shell(selects + warning +
+    '<p class="muted">' + conditionName(condition) + '・' + (purchase === "flat" ? "各券100円" : "現行のランク別購入額を過去レースへ仮適用した参考値") +
     '。分母はワイド・二車複の判定済み券数です。集計作成日時 ' + (updated ? time(updated) : "—") + '</p>' +
     '<h2>データ品質</h2><dl class="back-counts">' + [
       ["収集日数", cover.days + "日"], ["出走表（レース）", cover.races], ["確定結果の取得率", pct(cover.resultRate)],

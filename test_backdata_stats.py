@@ -32,17 +32,15 @@ def scores(rank, applied=True):
     return {"races": [race, other], "candidates": [candidate]}
 
 
-def month(root, ranks=("B", "B", "A", "ランク外", "ランク外"), applied=True, official=False):
+def month(root, ranks=("B", "B", "B", "A", "ランク外", "ランク外"), applied=True, official=False):
     store = Path(root) / "2026-12"
     rows = [{"withdrawn": False, "features": {"line": {"status": "ok"}, "score": {"status": "missing"}}}]
     write_gz(store / "entries" / f"{DAY}.json.gz", {"day": DAY, "quality": {"races": 3, "riders": 21, "annotated": 2},
                                                      "races": [{"rows": rows}, {"rows": []}]})
     write_gz(store / ("results_official" if official else "results") / f"{DAY}.json.gz",
              {"races": [result(1, 2)]})
-    for (label, mode), rank in zip(bs.CONDITIONS, ranks):
-        folder = "scores" if label in ("100", "0") else "research_bank_conditions"
-        name = f"{mode}.json.gz" if folder == "scores" else f"scores_{mode}.json.gz"
-        write_gz(store / folder / name, scores(rank, applied and label != "0"))
+    for (label, series), rank in zip(bs.CONDITIONS, ranks):
+        write_gz(store / "series" / series / f"{label}.json.gz", scores(rank, applied and label != "0"))
     return store
 
 
@@ -58,7 +56,10 @@ class Statistics(unittest.TestCase):
         self.assertEqual(rows[("100", "B", "ワイド")][5:], [1, 1, 1, 200])
         self.assertEqual(rows[("100", "B", "2車複")][5:], [1, 1, 1, 600])
         self.assertEqual(rows[("50", "A", "ワイド")][2], "A")
-        self.assertEqual({r[1] for r in document["rows"]}, {"100", "75", "50", "25", "0"})
+        self.assertEqual({r[1] for r in document["rows"]}, {"timeline", "100", "75", "50", "25", "0"})
+        self.assertFalse(document["series"]["timeline"]["future_information"])
+        self.assertTrue(document["series"]["sensitivity"]["future_information"])
+        self.assertIn("未来情報", document["notes"]["sensitivity"])
         self.assertEqual(document["coverage"], [[DAY, 3, 21, 2, 1, 1, 1, 1, 0, 1]])
         self.assertTrue(document["bank_effect"])
         self.assertEqual(document["bank_applied"]["0"]["bank_applied"], 0)
@@ -66,9 +67,9 @@ class Statistics(unittest.TestCase):
 
     def test_no_bank_version_for_the_month_is_stated(self):
         with tempfile.TemporaryDirectory() as root:
-            document = build(month(root, ranks=("B",) * 5, applied=False))
+            document = build(month(root, ranks=("B",) * 6, applied=False))
         self.assertFalse(document["bank_effect"])
-        self.assertIn("適用されない", document["notes"]["bank"])
+        self.assertIn("適用されない", document["notes"]["timeline"])
 
     def test_official_results_are_used(self):
         with tempfile.TemporaryDirectory() as root:
@@ -88,7 +89,7 @@ class Statistics(unittest.TestCase):
     def test_missing_condition_is_refused(self):
         with tempfile.TemporaryDirectory() as root:
             store = month(root)
-            (store / "research_bank_conditions" / "scores_bank_50.json.gz").unlink()
+            (store / "series" / "sensitivity" / "50.json.gz").unlink()
             self.assertRaises(FileNotFoundError, build, store)
 
 

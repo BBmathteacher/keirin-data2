@@ -397,7 +397,7 @@ class UI(unittest.TestCase):
     def test_back_data_research_view_is_separate_and_labeled(self):
         def row(cond, rank, kind, hits, returned):
             return ["2026-12-05", cond, rank, "a12_escape", kind, 1, 1, hits, returned]
-        rows = [r for cond in ("100", "75", "50", "25") for r in (row(cond, "B", "ワイド", 1, 250), row(cond, "B", "2車複", 0, 0))]
+        rows = [r for cond in ("timeline", "100", "75", "50", "25") for r in (row(cond, "B", "ワイド", 1, 250), row(cond, "B", "2車複", 0, 0))]
         rows += [row("0", "ランク外", "ワイド", 1, 150), row("0", "ランク外", "2車複", 1, 400)]
         document = {"schema_version": "kr_research_backdata_v1", "month": "2026-12",
                     "label": "研究用・遡及採点（発走後取得）", "generated_at": "2026-12-13T18:30:00+09:00",
@@ -433,10 +433,14 @@ class UI(unittest.TestCase):
         expect(content.locator(".back-card.rank-b")).to_contain_text("50.0%")
         expect(content).to_contain_text("採点可能率（全レース）")
         expect(content.locator("tr", has_text="100%")).to_contain_text("125.0%")
+        expect(content.locator("tr", has_text="時系列制約あり")).to_contain_text("125.0%")
+        expect(content.locator("[data-research-condition]")).to_have_value("timeline")
+        expect(content).not_to_contain_text("2026-12版のバンク特性を研究専用として全レースへ適用した参考値")
         expect(content.locator("tr", has_text="A級1・2班 逃げ")).to_contain_text("1")
         content.locator("[data-research-purchase]").select_option("policy")
         expect(content.locator(".back-card.rank-b")).to_contain_text("1,000円")
         content.locator("[data-research-condition]").select_option("0")
+        expect(content).to_contain_text("2026-12版のバンク特性を研究専用として全レースへ適用した参考値")
         expect(content.locator(".back-card.rank-b")).to_contain_text("対象レース数0")
         expect(content.locator(".back-card.rank-outside")).to_contain_text("対象レース数1")
         self.assertTrue(page.evaluate("document.documentElement.scrollWidth === innerWidth"))
