@@ -32,7 +32,8 @@ import {mergeAdmin, readDaily, readInternal, readSourceDetail, today} from './da
 import {raceCards, raceDetail} from './race-cards.mjs';
 import {readResults, joinHistory, historyView} from './history.mjs';
 import {collectStatistics} from './statistics.mjs';
-import {backDataView, backDays, backPeriod} from './back-data.mjs';
+import {backControls, backDataView, backDays, backPeriod, backSourceSwitch} from './back-data.mjs';
+import {readResearchMonth, researchMonths, researchView} from './research-stats.mjs';
 import {readAdmin, registerAdmin, approveAdmin, dashboard, soloPreview, approveSolo, tasksView, settingsView} from './admin-dashboard.mjs';
 let adminDb, adminSdk, adminUser, adminEpoch=0, adminStatus='disabled', adminData, adminMessage='', soloAllowed=false, soloRequest, authSdk;
 const soloDialog=document.getElementById('solo-confirm');
@@ -144,8 +145,16 @@ let statisticsEnabled = false, statisticsState = 'disabled', statisticsRequest =
 let backAnchor = today(), backMode = 'week', backVersion = '', backFacts = [], backUpdated = null, policy = null;
 const statisticsCache = new Map();
 const backVisible = () => page === 4;
-renderStatistics = () => backDataView(statisticsState, backAnchor, backMode, backFacts,
-  backVersion, policy, backUpdated, today());
+// Research statistics (administrator only, separate document and totals; never mixed with the official ones).
+let researchEnabled = false, backSource = 'official', researchState = 'idle', researchRequest = 0;
+let researchOptions = {condition: '100', purchase: 'flat'};
+const researchCache = new Map();
+const researchView_ = () => researchView(researchState, backAnchor, backMode,
+  researchMonths(backAnchor, backMode).map(month => researchCache.get(month)?.document).filter(Boolean),
+  researchOptions, today(), backControls(backAnchor, backMode, today(), backSourceSwitch('research')));
+renderStatistics = () => admin && researchEnabled && backSource === 'research' ? researchView_() :
+  backDataView(statisticsState, backAnchor, backMode, backFacts, backVersion, policy, backUpdated, today(),
+    admin && researchEnabled ? backSourceSwitch('official') : '');
 
 function readStatisticsDay(day, firestore) {
   const entry = statisticsCache.get(day);
@@ -202,7 +211,37 @@ async function refreshStatistics() {
   }
   if (backVisible()) render();
 }
-openBack = () => { if (statisticsEnabled) refreshStatistics(); };
+async function refreshResearch() {
+  const id = ++researchRequest;
+  researchState = 'loading';
+  if (backVisible()) render();
+  try {
+    const firestore = await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js');
+    if (id !== researchRequest || !admin) return;
+    const db = firestore.getFirestore(app);
+    for (const month of researchMonths(backAnchor, backMode)) {
+      const cached = researchCache.get(month);
+      if (cached && Date.now() - cached.at < 300000) continue;
+      const entry = await readResearchMonth(db, month, firestore);
+      if (id !== researchRequest || !admin) return;
+      if (!['ready', 'empty'].includes(entry.state)) {
+        researchState = ['denied','missing','network'].includes(entry.state) ? entry.state : 'failed';
+        if (backVisible()) render();
+        return;
+      }
+      researchCache.set(month, {at: Date.now(), document: entry.document});
+    }
+    researchState = 'ready';
+  } catch {
+    if (id !== researchRequest) return;
+    researchState = 'failed';
+  }
+  if (backVisible()) render();
+}
+openBack = () => {
+  if (admin && researchEnabled && backSource === 'research') refreshResearch();
+  else if (statisticsEnabled) refreshStatistics();
+};
 
 let resultsEnabled = false, historyRequest = 0, historyDay = today(), historyDraftDay = historyDay, historyRows = [],
     historyFilters = {}, historyState = 'disabled', historyDaily = {state:'empty'};
@@ -290,6 +329,12 @@ content.addEventListener('change', event => {
     render();
     content.querySelector('[data-race-order]')?.focus();
   }
+  if (event.target.matches('[data-research-condition],[data-research-purchase]')) {
+    const key = event.target.matches('[data-research-condition]') ? 'condition' : 'purchase';
+    researchOptions = {...researchOptions, [key]: event.target.value};
+    render();
+    content.querySelector(key === 'condition' ? '[data-research-condition]' : '[data-research-purchase]')?.focus();
+  }
   if (event.target.matches('[data-back-version]')) {
     backVersion = event.target.value;
     render();
@@ -304,8 +349,9 @@ content.addEventListener('click', event => {
     content.querySelector('[data-period-index="' + tab + '"]')?.focus();
     return;
   }
-  const backButton = event.target.closest('[data-back-period],[data-back-move],[data-back-retry]');
+  const backButton = event.target.closest('[data-back-period],[data-back-move],[data-back-retry],[data-back-source]');
   if (backButton && backVisible()) {
+    if (backButton.dataset.backSource) backSource = backButton.dataset.backSource === 'research' ? 'research' : 'official';
     if (backButton.dataset.backPeriod) {
       if (backPeriod(backAnchor, backMode).end >= today()) backAnchor = today();
       backMode = backButton.dataset.backPeriod;
@@ -386,6 +432,7 @@ analysisEnabled = cfg.publicAnalysisContract === 'official_analysis_v1';
 resultsEnabled = cfg.publicResultsContract === 'official_results_v1';
 statisticsEnabled = resultsEnabled && analysisEnabled && cfg.publicStatisticsContract === 'official_statistics_v1';
 statisticsState = statisticsEnabled ? 'idle' : 'disabled';
+researchEnabled = cfg.researchStatisticsContract === 'research_stats_v1';
 policy = cfg.approvedVirtualPurchase ?? null;
 const {initializeApp}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js');
 app=initializeApp(cfg.firebase);
