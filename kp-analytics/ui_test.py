@@ -1,5 +1,6 @@
 """Run browser checks with Python Playwright and a local Chromium installation."""
 from datetime import datetime
+import hashlib
 import json
 import mimetypes
 import os
@@ -112,7 +113,7 @@ class UI(unittest.TestCase):
         cls.playwright.stop()
 
     def open_app(self, races=None, code=None, width=1280, analysis=False, *,
-                 day="2026-12-05", emulator_reader=None, history_reader=None, statistics=False, statistics_policy=None, admin_bridge=None, solo_auth_time=None, user="test-viewer", production_admin=None):
+                 day="2026-12-05", emulator_reader=None, history_reader=None, statistics=False, statistics_policy=None, admin_bridge=None, solo_auth_time=None, user="test-viewer", production_admin=None, research=False):
         origin = "http://localhost:8370/" if admin_bridge else APP
         context = self.browser.new_context(viewport={"width": width, "height": 900})
         self.addCleanup(context.close)
@@ -133,6 +134,8 @@ class UI(unittest.TestCase):
                     config["publicStatisticsContract"] = "official_statistics_v1"
                 if statistics_policy is not None:
                     config["approvedVirtualPurchase"] = statistics_policy
+                if research:
+                    config["researchStatisticsContract"] = "research_stats_v1"
                 if admin_bridge:
                     config["firebase"]["projectId"] = "demo-kr-analytics"
                     config["adminEmulator"] = True
@@ -390,6 +393,78 @@ class UI(unittest.TestCase):
         expect(content.locator("tr", has_text="KR_DAILY_SCHEDULE_ENABLED")).to_contain_text("無効")
         self.assertIn("kr_admin_v1/operations", reads)
         self.assertEqual(writes, [])
+
+    def test_back_data_research_view_is_separate_and_labeled(self):
+        def row(cond, rank, kind, hits, returned):
+            return ["2026-12-05", cond, rank, "a12_escape", kind, 1, 1, hits, returned]
+        rows = [r for cond in ("timeline", "100", "75", "50", "25") for r in (row(cond, "B", "ワイド", 1, 250), row(cond, "B", "2車複", 0, 0))]
+        rows += [row("0", "ランク外", "ワイド", 1, 150), row("0", "ランク外", "2車複", 1, 400)]
+        document = {"schema_version": "kr_research_backdata_v1", "month": "2026-12",
+                    "label": "研究用・遡及採点（発走後取得）", "generated_at": "2026-12-13T18:30:00+09:00",
+                    "stakes": {"SS": 2000, "S": 2000, "A": 1000, "B": 500}, "rows": rows,
+                    "coverage": [["2026-12-05", 10, 70, 9, 1, 10, 6, 2, 1, 1]],
+                    "notes": {"bank": "バンク版の注記", "policy": "現行条件の注記"}}
+        text = json.dumps(document, ensure_ascii=False, sort_keys=True)
+        stored = {"payload": text, "sha256": hashlib.sha256(text.encode()).hexdigest()}
+        reads, writes = [], []
+
+        def bridge(path, body):
+            if body is not None:
+                writes.append(path)
+                raise PermissionError
+            reads.append(path)
+            if path == "kr_admin_v1/research_stats/months/2026-12":
+                return stored
+            if path == "kr_admin_v1/operations" or path.endswith("/proposals"):
+                return [] if path.endswith("/proposals") else None
+            return None
+
+        page = self.open_app(analysis=True, statistics=True, history_reader=lambda c, d: None, user="test-admin",
+                             production_admin=bridge, research=True)
+        page.locator("#nav").get_by_text("BACK DATA").click()
+        content = page.locator("#content")
+        expect(content.locator('[data-back-source="official"]')).to_have_attribute("aria-pressed", "true")
+        expect(content).not_to_contain_text("研究データ（事後取得・遡及採点）")
+        content.locator('[data-back-source="research"]').click()
+        expect(content.locator(".research-notice")).to_contain_text("発走後に取得")
+        expect(content.locator(".research-notice")).to_contain_text("正式運用成績とは合算していません")
+        expect(content.locator(".back-card")).to_have_count(5)
+        expect(content.locator(".back-card.rank-b")).to_contain_text("対象レース数1")
+        expect(content.locator(".back-card.rank-b")).to_contain_text("50.0%")
+        expect(content).to_contain_text("採点可能率（全レース）")
+        expect(content.locator("tr", has_text="100%")).to_contain_text("125.0%")
+        expect(content.locator("tr", has_text="時系列制約あり")).to_contain_text("125.0%")
+        expect(content.locator("[data-research-condition]")).to_have_value("timeline")
+        expect(content).not_to_contain_text("2026-12版のバンク特性を研究専用として全レースへ適用した参考値")
+        expect(content.locator("tr", has_text="A級1・2班 逃げ")).to_contain_text("1")
+        content.locator("[data-research-purchase]").select_option("policy")
+        expect(content.locator(".back-card.rank-b")).to_contain_text("1,000円")
+        content.locator("[data-research-condition]").select_option("0")
+        expect(content).to_contain_text("2026-12版のバンク特性を研究専用として全レースへ適用した参考値")
+        expect(content.locator(".back-card.rank-b")).to_contain_text("対象レース数0")
+        expect(content.locator(".back-card.rank-outside")).to_contain_text("対象レース数1")
+        self.assertTrue(page.evaluate("document.documentElement.scrollWidth === innerWidth"))
+        content.locator('[data-back-period="month"]').click()
+        expect(content.get_by_text("2026-12-01 〜 2026-12-31")).to_be_visible()
+        content.locator('[data-back-move="-1"]').click()
+        expect(content).to_contain_text("この期間の研究データなし")
+        content.locator('[data-back-source="official"]').click()
+        expect(content.locator(".back-card")).to_have_count(4)
+        expect(content).not_to_contain_text("研究データ（事後取得・遡及採点）")
+        self.assertIn("kr_admin_v1/research_stats/months/2026-12", reads)
+        self.assertTrue(all(p.startswith("kr_admin_v1/research_stats/months/") or p.startswith("kr_admin_v1/operations")
+                            or p.endswith("/proposals") for p in reads if p.startswith("kr_admin_v1/research")))
+        self.assertEqual(writes, [])
+
+    def test_research_view_needs_configuration_and_administrator(self):
+        page = self.open_app(analysis=True, statistics=True, history_reader=lambda c, d: None, research=False,
+                             user="test-admin", production_admin=lambda path, body: None)
+        page.locator("#nav").get_by_text("BACK DATA").click()
+        expect(page.locator("[data-back-source]")).to_have_count(0)
+        page = self.open_app(analysis=True, statistics=True, history_reader=lambda c, d: None, research=True)
+        page.locator("#nav").get_by_text("BACK DATA").click()
+        expect(page.locator(".back-card")).to_have_count(4)
+        expect(page.locator("[data-back-source]")).to_have_count(0)
 
 
 if __name__ == "__main__":

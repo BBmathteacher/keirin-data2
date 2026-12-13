@@ -3,6 +3,7 @@ rules_version = '2';
 // - 2026-12-07: administrator only. Invited readers (kr_viewer) are on hold: they can sign in but read
 //   nothing. Restoring them means changing admin() back to invited() on the two day collections.
 // - No anonymous access. E-mail/password sign-in with the kr_admin claim.
+// - 2026-12-13: administrator-only research statistics (kr_admin_v1/research_stats/months/{YYYY-MM}).
 // - Clients never write. The publisher writes with server credentials (not subject to these rules).
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -55,6 +56,12 @@ service cloud.firestore {
     }
     match /kr_admin_v1/operations {
       allow get: if admin();
+      allow list, write: if false;
+    }
+    // Research statistics for BACK DATA (aggregates of the retrospective research scoring, one document per
+    // month; written by the publisher only). Administrator only; kept apart from the official collections.
+    match /kr_admin_v1/research_stats/months/{month} {
+      allow get: if admin() && month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
       allow list, write: if false;
     }
     // Correction and policy records: administrators read them; no client changes.

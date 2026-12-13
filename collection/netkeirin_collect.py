@@ -86,7 +86,10 @@ def races(page, day, venue):
     return sorted(set(listed))
 
 
-def collect(day, slot, mode, out, fetcher=None, clock=lambda: datetime.now(timezone.utc), only=None):
+def collect(day, slot, mode, out, fetcher=None, clock=lambda: datetime.now(timezone.utc), only=None,
+            skip=(), include_started=False):
+    """include_started (research only): also fetch cards of races that have started. Such a card is not
+    pre-race evidence; the replay classifies it as observed_racecard and the manifest marks it."""
     fetcher = fetcher or Fetcher()
     started = clock()
     detail = out / "detail_raw"
@@ -98,10 +101,14 @@ def collect(day, slot, mode, out, fetcher=None, clock=lambda: datetime.now(timez
     status = {"source": "netkeirin", "target_date": day, "slot": slot or "all", "mode": mode,
               "venues": len(meetings), "venue_periods": {}, "venues_outside_slot": 0,
               "races": 0, "detail_saved": 0, "detail_failed": 0, "skipped_started": 0, "list_failed": 0,
+              "captured_after_start": 0, "venues_skipped": 0,
               "started_at": started.isoformat()}
     manifest = []
     for code, explicit in sorted(meetings.items()):
         if only and code not in only:
+            continue
+        if code in skip:
+            status["venues_skipped"] += 1  # already stored: never fetched again
             continue
         try:
             page = BeautifulSoup(fetcher.get(netkeirin.LIST, params | {"jyocd": code}).content, "html.parser")
@@ -118,7 +125,8 @@ def collect(day, slot, mode, out, fetcher=None, clock=lambda: datetime.now(timez
             status["races"] += 1
             key = netkeirin.race_key(race_id)
             start_at = (datetime.fromisoformat(f"{day}T{start.zfill(5)}:00+09:00") if start else None)
-            if mode == "entry" and start_at is not None and clock() >= start_at:
+            after_start = mode == "entry" and start_at is not None and clock() >= start_at
+            if after_start and not include_started:
                 status["skipped_started"] += 1  # a card fetched after the start is not pre-race evidence
                 continue
             url = (netkeirin.ENTRY if mode == "entry" else netkeirin.RESULT).format(race_id)
@@ -127,6 +135,9 @@ def collect(day, slot, mode, out, fetcher=None, clock=lambda: datetime.now(timez
                      "record_type": "racecard" if mode == "entry" else "official_result"}
             if start_at is not None:
                 entry["start_at"] = start_at.isoformat()
+            if after_start:
+                entry["captured_after_start"] = True
+                status["captured_after_start"] += 1
             try:
                 response = fetcher.get(url)
                 fetched = clock()
@@ -157,12 +168,17 @@ def main(argv=None):
     cli.add_argument("--mode", default="entry", choices=("entry", "result"))
     cli.add_argument("--out", type=Path, required=True)
     cli.add_argument("--venue", action="append", help="Limit to these venue codes (small verification runs)")
+    cli.add_argument("--skip-venue", action="append", help="Venue codes already stored (not fetched again)")
+    cli.add_argument("--include-started", action="store_true",
+                     help="Research only: also fetch cards of started races (stored as observed, never pre-race)")
     args = cli.parse_args(argv)
     date.fromisoformat(args.date)
-    status = collect(args.date, args.slot, args.mode, args.out, only=set(args.venue or []))
+    status = collect(args.date, args.slot, args.mode, args.out, only=set(args.venue or []),
+                     skip=set(args.skip_venue or []), include_started=args.include_started)
     # Counts only: never race names, riders or page content.
     print(json.dumps({k: status[k] for k in ("venues", "venues_outside_slot", "races", "detail_saved",
-                                             "detail_failed", "skipped_started", "list_failed", "requests",
+                                             "detail_failed", "skipped_started", "captured_after_start",
+                                             "venues_skipped", "list_failed", "requests",
                                              "result")}))
     return 1 if status["result"] == "failed" else 0
 

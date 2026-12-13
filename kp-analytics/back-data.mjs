@@ -28,16 +28,31 @@ const delta = (now, before) => Number.isFinite(now) && Number.isFinite(before)
   ? (now > before ? "+" : "") + (now - before).toFixed(1) + " pt" : "—";
 const names = {"ワイド": "ワイド", "2車複": "二車複"};
 
-export function backDataView(state, anchor, period, facts, version, policy, updated, today) {
-  const current = backPeriod(anchor, period), previous = backPeriod(anchor, period, -1);
+// Period header shared by the official view and the administrator's research view (research-stats.mjs).
+// source: optional switch between the official and the research data (administrator only).
+export function backControls(anchor, period, today, source = "") {
+  const current = backPeriod(anchor, period);
   const label = period === "week" ? "週" : "月";
-  const controls = '' +
+  return source +
     '<div class="back-controls"><div class="tabs" role="group" aria-label="集計期間">' +
     [["week","週間"],["month","月間"]].map(([key, text]) =>
       '<button type="button" data-back-period="' + key + '" aria-pressed="' + (key === period) + '">' + text + '</button>').join("") +
     '</div><div class="back-dates"><button type="button" class="plain" data-back-move="-1">前' + label +
     '</button><strong>' + current.start + ' 〜 ' + current.end + '</strong><button type="button" class="plain" data-back-move="1"' +
     (current.end >= today ? " disabled" : "") + '>翌' + label + '</button></div></div>';
+}
+
+export function backSourceSwitch(source) {
+  return '<div class="tabs back-source" role="group" aria-label="データ区分">' +
+    [["official", "正式運用"], ["research", "研究（事後取得）"]].map(([key, text]) =>
+      '<button type="button" data-back-source="' + key + '" aria-pressed="' + (key === source) + '">' + text + '</button>').join("") +
+    '</div>';
+}
+
+export function backDataView(state, anchor, period, facts, version, policy, updated, today, source = "") {
+  const current = backPeriod(anchor, period), previous = backPeriod(anchor, period, -1);
+  const label = period === "week" ? "週" : "月";
+  const controls = backControls(anchor, period, today, source);
   const status = {disabled: "集計に必要なデータ接続は未設定です。", idle: "集計データを取得中",
     loading: "集計データを取得中", denied: "集計データの読み取り権限がありません。",
     missing: "集計データの形式を確認できません。", network: "集計データの通信エラーです。", failed: "集計データの取得に失敗しました。"};
@@ -76,8 +91,8 @@ export function backDataView(state, anchor, period, facts, version, policy, upda
   return shell(meta +
     (current.end > today ? '<p class="muted">進行中の期間は ' + today + ' までのデータを表示します。</p>' : '') +
     (!policyReady(policy) ? '<p class="muted">承認済みの仮想購入条件・版・適用開始日を確認できないため、金額と回収率は集計保留です。</p>' : '') +
-    (now.ranks.every(row => !row.races) ? '<p class="empty" role="status">この期間の対象データなし</p>' : '') +
-    '<div class="back-cards">' + now.ranks.map((row,index) => stats(row,before.ranks[index])).join("") + '</div>' +
+    
+    '<div class="back-cards">' + now.ranks.flatMap((row,index) => row.races ? [stats(row,before.ranks[index])] : []).join("") + '</div>' +
     '<h2>採用モデル別成績</h2><div class="tablewrap"><table><thead><tr><th>モデル</th><th>対象レース数</th>' +
     '<th>的中 / 判定済み券数</th><th>的中率</th><th>回収率</th></tr></thead><tbody>' + modelRows + '</tbody></table></div>');
 }

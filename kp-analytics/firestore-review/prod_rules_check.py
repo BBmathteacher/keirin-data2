@@ -90,6 +90,8 @@ class ProductionRulesTest(unittest.TestCase):
         seed("/kr_admin_v1/operations", {"state": "ok"})
         seed(f"/kr_admin_v1/source_detail/days/{DAY}", {"races": [{"venue_code": "28", "race_number": 1}]})
         seed("/kr_admin_v1/corrections/proposals/2026-12-20_28_01--2", {"series": "2026-12-20_28_01"})
+        seed("/kr_admin_v1/research_stats/months/2026-12", {"payload": "{}", "sha256": "x"})
+        seed("/kr_admin_v1/research_stats/months/latest", {"payload": "{}", "sha256": "x"})
         seed("/other_collection/doc", {"secret": "x"})
 
     def test_administrator_sees_analysis_and_results(self):
@@ -117,10 +119,12 @@ class ProductionRulesTest(unittest.TestCase):
             self.assertEqual(call("GET", "/kr_analytics_results_v1", auth=auth), 403)
             self.assertEqual(call("GET", "/kr_admin_v1/internal_daily/days", auth=auth), 403)
             self.assertEqual(call("GET", "/kr_admin_v1/source_detail/days", auth=auth), 403)
+            self.assertEqual(call("GET", "/kr_admin_v1/research_stats/months", auth=auth), 403)
 
     def test_source_detail_and_internal_documents_are_admin_only(self):
         for path in (f"/kr_admin_v1/source_detail/days/{DAY}", f"/kr_admin_v1/internal_daily/days/{DAY}",
-                     "/kr_admin_v1/operations", "/kr_admin_v1/corrections/proposals/2026-12-20_28_01--2"):
+                     "/kr_admin_v1/operations", "/kr_admin_v1/corrections/proposals/2026-12-20_28_01--2",
+                     "/kr_admin_v1/research_stats/months/2026-12"):
             for auth in (ANON, USER, VIEWER, ANON_SIGNIN, CUSTOM_ADMIN, EMULATOR_WRITER):
                 self.assertEqual(call("GET", path, auth=auth), 403, path)
             self.assertEqual(call("GET", path, auth=ADMIN), 200, path)
@@ -131,12 +135,20 @@ class ProductionRulesTest(unittest.TestCase):
                  "/kr_analytics_results_v1/2026-12-22", "/kr_admin_v1/internal_daily/days/2026-12-22",
                  "/kr_admin_v1/operations", "/kr_admin_v1/corrections/proposals/x--2",
                  "/kr_admin_v1/source_detail/days/2026-12-22",
+                 "/kr_admin_v1/research_stats/months/2026-12", "/kr_admin_v1/research_stats/months/2027-01",
                  "/kr_admin_v1/corrections/approvals/x--2", "/kr_admin_v1/policies/solo_approvals/x--1",
                  "/other_collection/doc")
         for path in paths:
             for auth in (ANON, USER, VIEWER, ADMIN, SOLO_ADMIN, EMULATOR_WRITER, CUSTOM_ADMIN):
                 self.assertEqual(call("PATCH", path, body, auth), 403, (path, auth and "token"))
                 self.assertEqual(call("DELETE", path, auth=auth), 403, (path, auth and "token"))
+
+    def test_research_statistics_only_by_month_id(self):
+        self.assertEqual(call("GET", "/kr_admin_v1/research_stats/months/latest", auth=ADMIN), 403)
+        self.assertEqual(call("GET", "/kr_admin_v1/research_stats/months/2027-01", auth=ADMIN), 404)
+        for month in ("2026-13", "2026-00", "2026-1"):
+            self.assertEqual(call("GET", f"/kr_admin_v1/research_stats/months/{month}", auth=ADMIN), 403, month)
+        self.assertEqual(call("GET", "/kr_admin_v1/research_stats/other/2026-12", auth=ADMIN), 403)
 
     def test_unlisted_collections_stay_closed(self):
         for auth in (ANON, USER, VIEWER, ADMIN):
