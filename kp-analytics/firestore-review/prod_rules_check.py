@@ -146,6 +146,8 @@ class ProductionRulesTest(unittest.TestCase):
     def test_research_statistics_only_by_month_id(self):
         self.assertEqual(call("GET", "/kr_admin_v1/research_stats/months/latest", auth=ADMIN), 403)
         self.assertEqual(call("GET", "/kr_admin_v1/research_stats/months/2027-01", auth=ADMIN), 404)
+        for month in ("2026-13", "2026-00", "2026-1"):
+            self.assertEqual(call("GET", f"/kr_admin_v1/research_stats/months/{month}", auth=ADMIN), 403, month)
         self.assertEqual(call("GET", "/kr_admin_v1/research_stats/other/2026-12", auth=ADMIN), 403)
 
     def test_unlisted_collections_stay_closed(self):

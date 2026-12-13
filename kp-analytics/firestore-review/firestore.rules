@@ -61,7 +61,7 @@ service cloud.firestore {
     // Research statistics for BACK DATA (aggregates of the retrospective research scoring, one document per
     // month; written by the publisher only). Administrator only; kept apart from the official collections.
     match /kr_admin_v1/research_stats/months/{month} {
-      allow get: if admin() && month.matches('^[0-9]{4}-[0-9]{2}$');
+      allow get: if admin() && month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
       allow list, write: if false;
     }
     // Correction and policy records: administrators read them; no client changes.

@@ -54,7 +54,8 @@ jobs:
           import json
           config = json.load(open("_site/kp-analytics/auth-config.json", encoding="utf-8"))
           assert set(config) <= {"firebase", "adminUid", "publicAnalysisContract", "publicResultsContract",
-                                 "publicStatisticsContract", "approvedVirtualPurchase"}, "unexpected config keys"
+                                 "publicStatisticsContract", "researchStatisticsContract",
+                                 "approvedVirtualPurchase"}, "unexpected config keys"
           assert config["firebase"]["projectId"] == "analytics-57b49"
           assert "adminEmulator" not in config and "soloEmulatorRehearsal" not in config
           PY
