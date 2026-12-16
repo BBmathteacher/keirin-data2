@@ -105,12 +105,12 @@ class ScheduleSafetyTest(unittest.TestCase):
     def test_daily_schedule_and_live_source_are_gated(self):
         text = self.workflow("kr-daily-ops.yml")
         self.assertIn("vars.KR_DAILY_SCHEDULE_ENABLED == 'true'", text)
-        for cron in ('"37 20 * * *"', '"0 3 * * *"', '"0 16 * * *"'):  # 05:37 (+wait to 07:20), 12:00, 01:00 JST
+        for cron in ('"37 19 * * *"', '"0 2 * * *"', '"0 16 * * *"'):  # 04:37 (+wait to 06:20), 11:00, 01:00 JST
             self.assertIn(cron, text)
-        # The morning run waits for 07:20 JST (at most 105 minutes) and the job allows for the wait.
-        self.assertEqual(text.count("37 20 * * *"), 4)
+        # The morning run waits for 06:20 JST (at most 105 minutes) and the job allows for the wait.
+        self.assertEqual(text.count("37 19 * * *"), 4)
         self.assertNotIn("37 21 * * *", text)
-        self.assertIn('date -d "$(date +%F) 07:20" +%s', text)
+        self.assertIn('date -d "$(date +%F) 06:20" +%s', text)
         self.assertIn('[ "$wait" -gt 6300 ] && wait=6300', text)
         self.assertIn("timeout-minutes: 180", text)
         # netkeirin only; source pages never leave the runner (no artifacts, counts-only log).
