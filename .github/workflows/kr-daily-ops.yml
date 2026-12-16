@@ -5,15 +5,15 @@ name: KR Analytics daily operations
 # committed: no artifacts are saved, and the log shows stage states and counts only.
 #
 # JST schedule (cron is UTC):
-#   07:20 JST  モーニング・デイ (cron 05:37 JST + wait; schedules start late)  collect -> verify -> score (7 models) -> approve -> admin-only Firestore
-#   12:00 JST  ナイター・ミッドナイト  same
+#   06:20 JST  モーニング・デイ (cron 04:37 JST + wait; schedules start late)  collect -> verify -> score (7 models) -> approve -> admin-only Firestore
+#   11:00 JST  ナイター・ミッドナイト  same
 #   01:00 JST  previous day's confirmed results and payouts -> admin-only Firestore
 # The schedule stays inert until the repository variable KR_DAILY_SCHEDULE_ENABLED is "true".
 # Production writes need the "production" input (manual runs) or the enabled schedule.
 on:
   schedule:
-    - cron: "37 20 * * *"
-    - cron: "0 3 * * *"
+    - cron: "37 19 * * *"
+    - cron: "0 2 * * *"
     - cron: "0 16 * * *"
   workflow_dispatch:
     inputs:
@@ -77,8 +77,8 @@ jobs:
           mode="${MODE:-prerace}"; slot="${SLOT:-all}"; production="${PRODUCTION:-false}"
           if [ -n "$SCHEDULE" ]; then production=true; fi
           if [ "$SCHEDULE" = "0 16 * * *" ]; then mode=results; fi
-          if [ "$SCHEDULE" = "37 20 * * *" ]; then slot=day; fi
-          if [ "$SCHEDULE" = "0 3 * * *" ]; then slot=night; fi
+          if [ "$SCHEDULE" = "37 19 * * *" ]; then slot=day; fi
+          if [ "$SCHEDULE" = "0 2 * * *" ]; then slot=night; fi
           if [ "$mode" = results ]; then slot=all; fi
           if [ -z "$TARGET" ]; then
             if [ "$mode" = results ]; then TARGET=$(date -d yesterday +%F); else TARGET=$(date +%F); fi
@@ -89,8 +89,8 @@ jobs:
           # scheduled: the JST time the cron was set for (the run itself may start late).
           label=manual; trigger=manual; scheduled=""
           case "$SCHEDULE" in
-            "37 20 * * *") label=morning; trigger=schedule; scheduled="$(date +%F)T05:37:00+09:00";;
-            "0 3 * * *") label=noon; trigger=schedule; scheduled="$(date +%F)T12:00:00+09:00";;
+            "37 19 * * *") label=morning; trigger=schedule; scheduled="$(date +%F)T04:37:00+09:00";;
+            "0 2 * * *") label=noon; trigger=schedule; scheduled="$(date +%F)T11:00:00+09:00";;
             "0 16 * * *") label=night; trigger=schedule; scheduled="$(date +%F)T01:00:00+09:00";;
           esac
           { echo "mode=$mode"; echo "date=$TARGET"; echo "slot=$slot"; echo "venue=$VENUE"
@@ -99,13 +99,13 @@ jobs:
           echo "Mode $mode for $TARGET (JST), slot $slot, venue ${VENUE:-all}, production $production"
 
       # Scheduled runs start late (observed 2026-12-08..11: 63-74 min for the morning cron). The morning cron
-      # is set early (05:37 JST) and waits here until 07:20 JST, so collection starts at 07:20 unless the
+      # is set early (04:37 JST) and waits here until 06:20 JST, so collection starts at 06:20 unless the
       # start is more than about 100 minutes late (approved 2026-12-12).
       - name: Wait for the morning collection time
-        if: ${{ github.event.schedule == '37 20 * * *' }}
+        if: ${{ github.event.schedule == '37 19 * * *' }}
         shell: bash
         run: |
-          target=$(date -d "$(date +%F) 07:20" +%s); now=$(date +%s)
+          target=$(date -d "$(date +%F) 06:20" +%s); now=$(date +%s)
           wait=$(( target - now )); [ "$wait" -gt 6300 ] && wait=6300
           if [ "$wait" -gt 0 ]; then echo "waiting ${wait}s"; sleep "$wait"; fi
 
