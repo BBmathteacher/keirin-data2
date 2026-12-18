@@ -179,8 +179,7 @@ function sourceSections(detail, pair) {
     ["判定根拠", text(detail.contest_basis)]]) : "";
   return section("ライン構成", (detail.lines ? forecastLines(detail.lines, pair)
       : '<p class="muted">' + (detailReasons[detail.lines_status] ?? "欠損") + '</p>') + contest) +
-    section("選手詳細成績", detail.riders ? riders({schema_version: "2", riders: detail.riders})
-      : '<p class="muted">' + (detailReasons[detail.riders_status] ?? "欠損") + '</p>');
+    "";
 }
 
 const breakdownSections = analysis =>
@@ -235,7 +234,7 @@ export function raceDetail(data, key, enabled, showAll = false) {
   if (analysis) {
     body = section("券種・買い目", tickets(analysis)) +
       (analysis.schema_version === "3" ? (detail ? sourceSections(detail, race.scored_pair) : section("出走車番", riders(analysis))) :
-        section("ライン構成", lines(analysis.lines)) + section("選手詳細成績", riders(analysis))) +
+        section("ライン構成", lines(analysis.lines))) +
       breakdownSections(analysis);
   } else if (internal) {
     body = '<p class="muted">内部採点（未承認）の内訳です。買い目は公開対象レースのみ作成されます。</p>' +

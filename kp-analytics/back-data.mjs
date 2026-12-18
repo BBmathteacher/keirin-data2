@@ -67,9 +67,7 @@ export function backDataView(state, anchor, period, facts, version, policy, upda
       '<option' + (version === item ? ' selected' : '') + '>' + escape(item) + '</option>').join("") : '<option>データなし</option>') +
     '</select></label>';
   const stats = (row, prior) => '<article class="back-card rank-' + row.rank.toLowerCase() + '"><h2>' + row.rank + '</h2>' +
-    '<div class="back-rates"><div>的中率<strong>' + pct(row.hitRate) + '</strong></div><div>回収率<strong>' +
-    pct(row.returnRate) + '</strong></div></div><p class="muted">前' + label + '比　的中率 ' +
-    delta(row.hitRate, prior.hitRate) + ' ／ 回収率 ' + delta(row.returnRate, prior.returnRate) + '</p>' +
+    row.tickets.map(ticket => { const previous = prior.tickets.find(t => t.kind === ticket.kind) ?? {}; return '<h3>' + names[ticket.kind] + '</h3><div class="back-rates"><div>的中率<strong>' + pct(ticket.hitRate) + '</strong></div><div>回収率<strong>' + pct(ticket.returnRate) + '</strong></div></div><p class="muted">前' + label + '比　的中率 ' + delta(ticket.hitRate, previous.hitRate) + ' ／ 回収率 ' + delta(ticket.returnRate, previous.returnRate) + '</p>'; }).join("") +
     '<details><summary>集計内訳</summary><dl class="back-counts">' + [["対象レース数",row.races],["判定済み券数",row.eligible],["的中券数",row.hits],
       ["仮想購入金額",yen(row.wager)],["払戻金額",yen(row.returned)],
       ["収支",yen(row.wager == null ? null : row.returned - row.wager)]].map(([key,value]) =>
@@ -84,7 +82,7 @@ export function backDataView(state, anchor, period, facts, version, policy, upda
       '</td><td>' + pct(measure?.returnRate) + '</td></tr>';
   }).join("");
   const meta = '<details class="compact-filter" data-back-meta'+(trend.metaOpen?' open':'')+'><summary>集計設定・更新情報</summary>' + versionControl + number + '<p class="muted">データ更新日時 ' + (updated ? time(updated) : "未取得") + '</p></details>';
-  const graph = chart(facts, backDays(anchor, period, today), policy, version, {period:"day", ...trend});
+  const graph = chart(facts, backDays(anchor, period, today), policy, version, {period, ...trend});
   if (now.ranks.every(row => !row.races)) return shell(meta + '<p class="empty" role="status">この期間の対象データなし</p>' + (before.ranks.some(row=>row.races) ? graph : ''));
   return shell(meta + graph +
     (current.end > today ? '<p class="muted">進行中の期間は ' + today + ' までのデータを表示します。</p>' : '') +

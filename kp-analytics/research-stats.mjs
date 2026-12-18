@@ -140,8 +140,7 @@ export function researchView(state, anchor, period, documents, {condition = "tim
   const now = researchSummary(within, range, condition, purchase);
   const cover = researchCoverage(within, range);
   const card = row => '<article class="back-card rank-' + (row.rank === OUTSIDE ? "outside" : row.rank.toLowerCase()) +
-    '"><h2>' + escape(row.rank) + (row.rank === OUTSIDE ? "（参考）" : "") + '</h2><div class="back-rates"><div>的中率<strong>' +
-    pct(row.hitRate) + '</strong></div><div>回収率<strong>' + pct(row.returnRate) + '</strong></div></div>' +
+    '"><h2>' + escape(row.rank) + (row.rank === OUTSIDE ? "（参考）" : "") + '</h2>' + row.tickets.map(t => '<h3>' + names[t.kind] + '</h3><div class="back-rates"><div>的中率<strong>' + pct(t.hitRate) + '</strong></div><div>回収率<strong>' + pct(t.returnRate) + '</strong></div></div>').join("") +
     '<dl class="back-counts">' + [["対象レース数", row.races], ["判定済み券数", row.settled], ["的中券数", row.hits],
       ["仮想購入金額", yen(row.wager)], ["払戻金額", yen(row.returned)],
       ["収支", yen(row.wager == null ? null : row.returned - row.wager)]].map(([k, v]) =>
