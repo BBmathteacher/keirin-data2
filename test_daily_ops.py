@@ -105,7 +105,7 @@ class ScheduleSafetyTest(unittest.TestCase):
     def test_daily_schedule_and_live_source_are_gated(self):
         text = self.workflow("kr-daily-ops.yml")
         self.assertIn("vars.KR_DAILY_SCHEDULE_ENABLED == 'true'", text)
-        for cron in ('"37 19 * * *"', '"0 2 * * *"', '"0 16 * * *"'):  # 04:37 (+wait to 06:20), 11:00, 01:00 JST
+        for cron in ('"37 19 * * *"', '"17 2 * * *"', '"0 16 * * *"'):  # 04:37 (+wait to 06:20), 11:17 (+wait to 12:30), 01:00 JST
             self.assertIn(cron, text)
         # The morning run waits for 06:20 JST (at most 105 minutes) and the job allows for the wait.
         self.assertEqual(text.count("37 19 * * *"), 4)
@@ -113,6 +113,17 @@ class ScheduleSafetyTest(unittest.TestCase):
         self.assertIn('date -d "$(date +%F) 06:20" +%s', text)
         self.assertIn('[ "$wait" -gt 6300 ] && wait=6300', text)
         self.assertIn("timeout-minutes: 180", text)
+        # The afternoon cron selects night only and waits until 12:30 after bank preparation.
+        self.assertEqual(text.count("17 2 * * *"), 4)
+        self.assertNotIn("0 2 * * *", text)
+        self.assertIn('if [ "$SCHEDULE" = "17 2 * * *" ]; then slot=night; fi', text)
+        self.assertIn('T11:17:00+09:00', text)
+        afternoon = text.split("- name: Wait for the afternoon collection time", 1)[1].split("- name: Collect from netkeirin", 1)[0]
+        self.assertIn("github.event.schedule == '17 2 * * *'", afternoon)
+        self.assertIn('date -d "$TARGET_DATE 12:30" +%s', afternoon)
+        self.assertIn('if [ "$wait" -gt 0 ]', afternoon)
+        self.assertLess(text.index("- name: Fetch monthly bank versions"), text.index("- name: Wait for the afternoon collection time"))
+        self.assertLess(text.index("- name: Wait for the afternoon collection time"), text.index("- name: Collect from netkeirin"))
         # netkeirin only; source pages never leave the runner (no artifacts, counts-only log).
         self.assertIn("python -m collection.netkeirin_collect", text)
         self.assertNotIn("main.py", text)

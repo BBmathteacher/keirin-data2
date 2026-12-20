@@ -341,7 +341,7 @@ const waiting = {disabled: "管理領域は未接続です。", loading: "管理
   denied: "管理領域の読取権限がありません。", failed: "管理データを取得できませんでした。"};
 // Configured times (workflow cron, JST). GitHub Actions starts scheduled runs late; the actual times are in the history.
 const scheduleRows = [["morning", "04:37 起動・06:20 収集開始 モーニング・デイ データ収集・採点"],
-  ["noon", "11:00 ナイター・ミッドナイト データ収集・採点"], ["night", "01:00 結果取得・統計更新"],
+  ["noon", "11:17 起動・12:30 収集開始 ナイター・ミッドナイト データ収集・採点（13:00 公開目標）"], ["night", "01:00 結果取得・統計更新"],
   ["monthly", "毎月1日 09:17 月次バンク補正更新"], ["backfill", "手動 過去データ補完"]];
 
 // タスク管理: the schedule with the latest run of each slot, the latest run's stages and the run history.
