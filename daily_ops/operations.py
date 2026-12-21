@@ -116,8 +116,9 @@ def results(out_dir):
 STORE_REPORTS = (("approved", "auto/publish-report.json"), ("internal", "internal/internal-report.json"),
                  ("source_detail", "internal/source-detail-report.json"),
                  ("results", "settle/logs/results_production.out"), ("results", "settle/logs/results_dry_run.out"))
-SAVED = {"saved"}
-SKIPPED = {"already_saved", "unchanged", "kept_complete", "exists"}
+SAVED = {"saved", "stored", "published"}
+SKIPPED = {"already_saved", "unchanged", "kept_complete", "exists",
+           "already_stored", "kept_earlier_capture", "already_published", "conflicting_existing_race"}
 PLANNED = {"would_save", "would_store", "would_publish"}
 
 

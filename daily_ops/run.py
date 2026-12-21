@@ -45,7 +45,8 @@ class Run:
         tmp.write_text(json.dumps(self.status, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         tmp.replace(self.out / "status.json")
 
-    def stage(self, name, command, *, cwd=ROOT, partial_codes=(), needs=()):
+    def stage(self, name, command, *, cwd=ROOT, partial_codes=(), needs=(), storage_report=None):
+
         """Run one CLI. Exit codes in partial_codes mean usable output with recorded issues."""
         log = self.out / "logs"
         log.mkdir(exist_ok=True)
@@ -61,6 +62,22 @@ class Run:
             entry["state"] = ("ok" if done.returncode == 0 else
                               "partial" if done.returncode in partial_codes else "failed")
             entry["stdout"] = (done.stdout or "").strip()[-2000:]
+            # A writer may exit zero after a per-row Firestore rejection. Only count
+            # expected saved/frozen/skipped results as successful, never silently
+            # report a rejected write as a successful production stage.
+            if entry["state"] == "ok" and storage_report is not None:
+                report_path, accepted = storage_report
+                try:
+                    report = json.loads(Path(report_path).read_text(encoding="utf-8"))
+                    rows = report["rows"]
+                    if not isinstance(rows, list) or report.get("failure"):
+                        raise ValueError("invalid report")
+                    failures = sum(not isinstance(row, dict) or row.get("reason") not in accepted
+                                   for row in rows)
+                    if failures:
+                        entry.update(state="failed", reason="storage_rows_rejected", failed_rows=failures)
+                except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                    entry.update(state="failed", reason="storage_report_missing_or_invalid")
         entry["finished_at"] = now()
         self.status["stages"].append(entry)
         self.save()
@@ -226,7 +243,10 @@ def internal(args, runner=subprocess.run):
         command.append("--write-emulator")
     name = "internal_production" if getattr(args, "production", False) else (
         "internal_emulator" if args.emulator else "internal_dry_run")
-    run.stage(name, command, cwd=REVIEW, needs=[draft])
+    expected = {"stored", "already_stored", "kept_earlier_capture"}
+    run.stage(name, command, cwd=REVIEW, needs=[draft],
+              storage_report=(args.out / "internal-report.json", expected)
+              if getattr(args, "production", False) else None)
     if getattr(args, "prerace", None) and getattr(args, "raw_dir", None):
         # Administrator-only rider figures and line forecasts (kr_admin_v1/source_detail/days).
         detail_command = [str(REVIEW / "source_detail_store.py"), "--detail", str(detail_file),
@@ -235,7 +255,9 @@ def internal(args, runner=subprocess.run):
             detail_command.append("--write-production")
         elif args.emulator:
             detail_command.append("--write-emulator")
-        run.stage(name.replace("internal", "source_detail"), detail_command, cwd=REVIEW, needs=[detail_file])
+        run.stage(name.replace("internal", "source_detail"), detail_command, cwd=REVIEW, needs=[detail_file],
+                  storage_report=(args.out / "source-detail-report.json", expected)
+                  if getattr(args, "production", False) else None)
     return run.finish()
 
 
@@ -310,7 +332,11 @@ def auto(args, runner=subprocess.run):
         command.append("--write-emulator")
     name = "publish_production" if getattr(args, "production", False) else (
         "publish_emulator" if args.emulator else "publish_dry_run")
-    run.stage(name, command, cwd=REVIEW, needs=[export, args.out / "approval.json"])
+    expected = {"published", "already_published", "conflicting_existing_race",
+                "internal_only_rank", "race_already_started"}
+    run.stage(name, command, cwd=REVIEW, needs=[export, args.out / "approval.json"],
+              storage_report=(args.out / "publish-report.json", expected)
+              if getattr(args, "production", False) else None)
     return run.finish()
 
 
