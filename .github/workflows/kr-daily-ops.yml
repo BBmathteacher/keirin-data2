@@ -6,14 +6,14 @@ name: KR Analytics daily operations
 #
 # JST schedule (cron is UTC):
 #   06:20 JST  モーニング・デイ (cron 04:37 JST + wait; schedules start late)  collect -> verify -> score (7 models) -> approve -> admin-only Firestore
-#   11:00 JST  ナイター・ミッドナイト  same
+#   12:30 JST  ナイター・ミッドナイト (cron 11:17 JST + wait); publication target 13:00 JST
 #   01:00 JST  previous day's confirmed results and payouts -> admin-only Firestore
 # The schedule stays inert until the repository variable KR_DAILY_SCHEDULE_ENABLED is "true".
 # Production writes need the "production" input (manual runs) or the enabled schedule.
 on:
   schedule:
     - cron: "37 19 * * *"
-    - cron: "0 2 * * *"
+    - cron: "17 2 * * *"
     - cron: "0 16 * * *"
   workflow_dispatch:
     inputs:
@@ -78,7 +78,7 @@ jobs:
           if [ -n "$SCHEDULE" ]; then production=true; fi
           if [ "$SCHEDULE" = "0 16 * * *" ]; then mode=results; fi
           if [ "$SCHEDULE" = "37 19 * * *" ]; then slot=day; fi
-          if [ "$SCHEDULE" = "0 2 * * *" ]; then slot=night; fi
+          if [ "$SCHEDULE" = "17 2 * * *" ]; then slot=night; fi
           if [ "$mode" = results ]; then slot=all; fi
           if [ -z "$TARGET" ]; then
             if [ "$mode" = results ]; then TARGET=$(date -d yesterday +%F); else TARGET=$(date +%F); fi
@@ -90,7 +90,7 @@ jobs:
           label=manual; trigger=manual; scheduled=""
           case "$SCHEDULE" in
             "37 19 * * *") label=morning; trigger=schedule; scheduled="$(date +%F)T04:37:00+09:00";;
-            "0 2 * * *") label=noon; trigger=schedule; scheduled="$(date +%F)T11:00:00+09:00";;
+            "17 2 * * *") label=noon; trigger=schedule; scheduled="$(date +%F)T11:17:00+09:00";;
             "0 16 * * *") label=night; trigger=schedule; scheduled="$(date +%F)T01:00:00+09:00";;
           esac
           { echo "mode=$mode"; echo "date=$TARGET"; echo "slot=$slot"; echo "venue=$VENUE"
@@ -121,6 +121,19 @@ jobs:
           else
             echo "monthly bank versions unavailable"; echo "BANK_FETCH=unavailable" >> "$GITHUB_ENV"
           fi
+
+      # Prepare the runner and bank data before 12:30; do not fetch race cards early.
+      # The 11:17 JST cron allows 73 minutes for queue/setup delay. Late runs proceed
+      # immediately, with the existing pre-race and publication gates unchanged.
+      - name: Wait for the afternoon collection time
+        if: ${{ github.event.schedule == '17 2 * * *' }}
+        env:
+          TARGET_DATE: ${{ steps.plan.outputs.date }}
+        shell: bash
+        run: |
+          target=$(date -d "$TARGET_DATE 12:30" +%s); now=$(date +%s)
+          wait=$(( target - now ))
+          if [ "$wait" -gt 0 ]; then echo "waiting ${wait}s until 12:30 JST"; sleep "$wait"; fi
 
       - name: Collect from netkeirin (counts only)
         env:
