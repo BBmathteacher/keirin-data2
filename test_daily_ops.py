@@ -32,6 +32,29 @@ def write_csv(path, rows):
 
 
 class DailyOpsTest(unittest.TestCase):
+    def test_production_storage_outcomes_cannot_hide_failed_rows(self):
+        cases = [
+            ({"rows": [{"reason": "stored"}, {"reason": "kept_earlier_capture"}]}, "ok"),
+            ({"rows": []}, "ok"),
+            ({"rows": [{"reason": "stored"}, {"reason": "commit_rejected"}]}, "failed"),
+            ({"rows": [{"reason": "retry_exhausted"}]}, "failed"),
+            ({"rows": [{"reason": "read_failed"}]}, "failed"),
+            ({"rows": [{"unexpected": "value"}]}, "failed"),
+            ({"rows": "invalid"}, "failed"),
+            (None, "failed"),
+        ]
+        for report, expected in cases:
+            with self.subTest(report=report), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                path = root / "report.json"
+                if report is not None:
+                    path.write_text(json.dumps(report), encoding="utf-8")
+                run = ops.Run(root / "run", "internal", fake_runner({}))
+                entry = run.stage("source_detail_production", ["writer"],
+                                  storage_report=(path, {"stored", "already_stored", "kept_earlier_capture"}))
+                self.assertEqual(entry["state"], expected)
+                self.assertEqual(run.finish(), 0 if expected == "ok" else 1)
+
     def test_partial_normalization_continues_and_status_is_saved(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

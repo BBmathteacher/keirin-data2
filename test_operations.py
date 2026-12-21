@@ -117,6 +117,19 @@ class Build(unittest.TestCase):
         self.assertEqual((run["scheduled_for"], run["actions_run"]), ("2026-12-10T06:37:00+09:00", "42"))
         self.assertEqual(run["schedule_variable"], "KR_DAILY_SCHEDULE_ENABLED")
 
+    def test_actual_writer_outcomes_are_counted_as_saved_or_frozen(self):
+        write(self.root / "out" / "internal" / "internal-report.json", {"rows": [
+            {"reason": "stored"}, {"reason": "already_stored"}, {"reason": "kept_earlier_capture"},
+            {"reason": "commit_rejected"}]})
+        write(self.root / "out" / "internal" / "source-detail-report.json", {"rows": [
+            {"reason": "stored"}, {"reason": "kept_earlier_capture"}]})
+        write(self.root / "out" / "auto" / "publish-report.json", {"rows": [
+            {"reason": "published"}, {"reason": "already_published"}, {"reason": "conflicting_existing_race"}]})
+        self.assertEqual(operations.storage(self.root / "out"), {
+            "approved": {"saved": 1, "skipped_duplicate": 2, "planned": 0, "other": 0},
+            "internal": {"saved": 1, "skipped_duplicate": 2, "planned": 0, "other": 1},
+            "source_detail": {"saved": 1, "skipped_duplicate": 1, "planned": 0, "other": 0}})
+
     def test_monthly_and_backfill_runs_are_recorded_from_their_outcome_lines(self):
         log = self.root / "bank-ops.jsonl"
         log.write_text("\n".join(json.dumps(x) for x in [
